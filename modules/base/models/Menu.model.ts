@@ -16,6 +16,7 @@ export class Menu extends BaseModel {
     code: { type: 'string', unique: true, length: 50 },
     description: { type: 'text' },
 
+    app_id: { type: 'uuid', reference: { table: 'apps', field: 'id' } },
     parent_id: { type: 'uuid', reference: { table: 'menus', field: 'id' } },
     sequence: { type: 'integer', default: 10 },
     level: { type: 'integer', default: 0 },
@@ -66,6 +67,7 @@ export class Menu extends BaseModel {
   }
 
   static indexes = [
+    { columns: ['app_id'] },
     { columns: ['parent_id'] },
     { columns: ['sequence'] },
     { columns: ['code'] },

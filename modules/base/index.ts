@@ -79,11 +79,17 @@ export class BaseModule {
     // Seed countries from data file
     await this.seedCountries()
 
+    // Seed apps
+    await this.seedApps()
+
     // Seed default menus
     await this.seedMenus()
 
     // Seed default views
     await this.seedViews()
+
+    // Seed actions
+    await this.seedActions()
 
     logger.info('Base module data seeded successfully')
   }
@@ -143,45 +149,86 @@ export class BaseModule {
     logger.info(`Seeded ${countries.length} countries`)
   }
 
+  private static async seedApps(): Promise<void> {
+    const { ModelRegistry } = await import('@tedred/core')
+    const AppModel = ModelRegistry.getAllModels().get('apps')
+    if (!AppModel) {
+      logger.warn('App model not found in registry, skipping app seed')
+      return
+    }
+
+    const upsertApp = async (data: any) => {
+      try {
+        const existing = await AppModel.findAll({ where: { code: data.code }, limit: 1 })
+        if (existing.length === 0) {
+          return await AppModel.create(data)
+        }
+        const record = existing[0] as any
+        await AppModel.update(record.id, data)
+        return { ...record, ...data, id: record.id }
+      } catch (e) {
+        return null
+      }
+    }
+
+    await upsertApp({
+      name: 'Settings', code: 'settings', icon: 'settings', color: '#6366f1',
+      module: 'base', sequence: 100, status: 'active', category: 'Administration',
+      description: 'System configuration, master data, and administration'
+    })
+  }
+
   private static async seedMenus(): Promise<void> {
     const { ModelRegistry } = await import('@tedred/core')
     const MenuModel = ModelRegistry.getAllModels().get('menus')
+    const AppModel = ModelRegistry.getAllModels().get('apps')
     if (!MenuModel) {
       logger.warn('Menu model not found in registry, skipping menu seed')
       return
     }
 
-    // Helper: create menu if code doesn't already exist
+    // Find the Settings app
+    let settingsApp: any = null
+    if (AppModel) {
+      try {
+        const apps = await AppModel.findAll({ where: { code: 'settings' }, limit: 1 })
+        settingsApp = apps[0] || null
+      } catch (e) {}
+    }
+    const appId = settingsApp?.id || null
+
+    // Remove deprecated menus
+    try {
+      const deprecated = ['dashboard', 'settings']
+      for (const code of deprecated) {
+        const old = await MenuModel.findAll({ where: { code }, limit: 1 })
+        if (old.length > 0) await MenuModel.delete((old[0] as any).id)
+      }
+    } catch (e) {}
+
+    // Helper: create or update menu by code
     const upsertMenu = async (data: any) => {
       try {
         const existing = await MenuModel.findAll({ where: { code: data.code }, limit: 1 })
         if (existing.length === 0) {
           return await MenuModel.create(data)
         }
-        return existing[0]
+        // Update existing menu with new data (e.g. app_id, parent_id)
+        const record = existing[0] as any
+        await MenuModel.update(record.id, data)
+        return { ...record, ...data, id: record.id }
       } catch (e) {
         return null
       }
     }
 
-    // Top-level menus
-    const dashboard = await upsertMenu({
-      name: 'Dashboard', code: 'dashboard', sequence: 1, level: 0,
-      type: 'menu', action_type: 'view', icon: 'layout-dashboard',
-      model: 'Dashboard', view_type: 'dashboard', is_active: true
-    })
-
+    // ── Category: Master Data ──
     const masterData = await upsertMenu({
       name: 'Master Data', code: 'master', sequence: 10, level: 0,
-      type: 'group', icon: 'database', is_active: true
+      type: 'group', icon: 'database', is_active: true, app_id: appId,
+      metadata: { defaultOpen: true }
     })
 
-    const settingsGroup = await upsertMenu({
-      name: 'Settings', code: 'settings_group', sequence: 100, level: 0,
-      type: 'group', icon: 'settings', is_active: true
-    })
-
-    // Master Data children
     const masterChildren = [
       { name: 'Companies', code: 'companies', model: 'Company', view_id: 'company.list', view_type: 'list', icon: 'building', sequence: 1 },
       { name: 'Users', code: 'users', model: 'User', view_id: 'user.list', view_type: 'list', icon: 'users', sequence: 2 },
@@ -198,6 +245,7 @@ export class BaseModule {
       await upsertMenu({
         ...child,
         parent_id: (masterData as any)?.id,
+        app_id: appId,
         level: 1,
         type: 'menu',
         action_type: 'view',
@@ -205,26 +253,161 @@ export class BaseModule {
       })
     }
 
-    // Settings children
-    const settingsChildren = [
+    // ── Category: Configuration ──
+    const configGroup = await upsertMenu({
+      name: 'Configuration', code: 'config_group', sequence: 20, level: 0,
+      type: 'group', icon: 'wrench', is_active: true, app_id: appId,
+      metadata: { defaultOpen: false }
+    })
+
+    const configChildren = [
       { name: 'Configuration', code: 'config', model: 'Config', view_id: 'config.list', view_type: 'list', icon: 'wrench', sequence: 1 },
-      { name: 'Settings', code: 'settings', model: 'Setting', view_id: 'settings.list', view_type: 'list', icon: 'sliders-horizontal', sequence: 2 },
-      { name: 'Sequences', code: 'sequences', model: 'Sequence', view_id: 'sequence.list', view_type: 'list', icon: 'hash', sequence: 3 },
-      { name: 'Actions', code: 'actions', model: 'Action', view_id: 'action.list', view_type: 'list', icon: 'zap', sequence: 4 },
-      { name: 'Activities', code: 'activities', model: 'Activity', view_id: 'activity.list', view_type: 'list', icon: 'activity', sequence: 5 },
-      { name: 'Sessions', code: 'sessions', model: 'Session', view_id: 'session.list', view_type: 'list', icon: 'monitor', sequence: 6 },
+      { name: 'Sequences', code: 'sequences', model: 'Sequence', view_id: 'sequence.list', view_type: 'list', icon: 'hash', sequence: 2 },
+      { name: 'Actions', code: 'actions', model: 'Action', view_id: 'action.list', view_type: 'list', icon: 'zap', sequence: 3 },
+      { name: 'Apps', code: 'apps', model: 'App', view_id: 'app.list', view_type: 'list', icon: 'layout-grid', sequence: 4 },
+      { name: 'Menus', code: 'menus', model: 'Menu', view_id: 'menu.list', view_type: 'list', icon: 'menu', sequence: 5 },
+      { name: 'Modules', code: 'modules', model: 'Module', view_id: 'module.list', view_type: 'list', icon: 'puzzle', sequence: 6 },
     ]
 
-    for (const child of settingsChildren) {
+    for (const child of configChildren) {
       await upsertMenu({
         ...child,
-        parent_id: (settingsGroup as any)?.id,
+        parent_id: (configGroup as any)?.id,
+        app_id: appId,
         level: 1,
         type: 'menu',
         action_type: 'view',
         is_active: true,
       })
     }
+
+    // ── Category: Monitoring ──
+    const monitorGroup = await upsertMenu({
+      name: 'Monitoring', code: 'monitor_group', sequence: 30, level: 0,
+      type: 'group', icon: 'activity', is_active: true, app_id: appId,
+      metadata: { defaultOpen: false }
+    })
+
+    const monitorChildren = [
+      { name: 'Activities', code: 'activities', model: 'Activity', view_id: 'activity.list', view_type: 'list', icon: 'activity', sequence: 1 },
+      { name: 'Sessions', code: 'sessions', model: 'Session', view_id: 'session.list', view_type: 'list', icon: 'monitor', sequence: 2 },
+    ]
+
+    for (const child of monitorChildren) {
+      await upsertMenu({
+        ...child,
+        parent_id: (monitorGroup as any)?.id,
+        app_id: appId,
+        level: 1,
+        type: 'menu',
+        action_type: 'view',
+        is_active: true,
+      })
+    }
+  }
+
+  private static async seedActions(): Promise<void> {
+    const { ModelRegistry } = await import('@tedred/core')
+    const ActionModel = ModelRegistry.getAllModels().get('actions')
+    if (!ActionModel) {
+      logger.warn('Action model not found in registry, skipping action seed')
+      return
+    }
+
+    const upsertAction = async (data: any) => {
+      try {
+        const existing = await ActionModel.findAll({ where: { code: data.code }, limit: 1 })
+        if (existing.length === 0) {
+          return await ActionModel.create(data)
+        }
+        const record = existing[0] as any
+        await ActionModel.update(record.id, data)
+        return { ...record, ...data, id: record.id }
+      } catch (e) {
+        return null
+      }
+    }
+
+    // ── Module actions ──
+    const moduleActions = [
+      {
+        name: 'Install', code: 'module.install', type: 'server',
+        model: 'Module', url: '/api/modules/{code}/install', method: 'POST',
+        binding: 'action', bindingModel: 'Module',
+        bindingViewTypes: ['list', 'kanban', 'form'],
+        domain: [['status', '=', 'available']],
+        options: { variant: 'default' },
+        icon: 'download', sequence: 1, isActive: true,
+      },
+      {
+        name: 'Upgrade', code: 'module.upgrade', type: 'server',
+        model: 'Module', url: '/api/modules/{code}/upgrade', method: 'POST',
+        binding: 'action', bindingModel: 'Module',
+        bindingViewTypes: ['list', 'kanban', 'form'],
+        domain: [['status', 'in', ['installed', 'disabled']]],
+        options: { variant: 'outline' },
+        icon: 'arrow-up-circle', sequence: 2, isActive: true,
+      },
+      {
+        name: 'Deactivate', code: 'module.deactivate', type: 'server',
+        model: 'Module', url: '/api/modules/{code}/toggle', method: 'PATCH',
+        binding: 'action', bindingModel: 'Module',
+        bindingViewTypes: ['list', 'kanban', 'form'],
+        domain: [['isActive', '=', true], ['isSystem', '=', false]],
+        options: { variant: 'outline' },
+        icon: 'pause-circle', sequence: 3, isActive: true,
+      },
+      {
+        name: 'Activate', code: 'module.activate', type: 'server',
+        model: 'Module', url: '/api/modules/{code}/toggle', method: 'PATCH',
+        binding: 'action', bindingModel: 'Module',
+        bindingViewTypes: ['list', 'kanban', 'form'],
+        domain: [['isActive', '=', false], ['isSystem', '=', false]],
+        options: { variant: 'default' },
+        icon: 'play-circle', sequence: 4, isActive: true,
+      },
+      {
+        name: 'Uninstall', code: 'module.uninstall', type: 'server',
+        model: 'Module', url: '/api/modules/{code}/uninstall', method: 'POST',
+        binding: 'action', bindingModel: 'Module',
+        bindingViewTypes: ['list', 'kanban', 'form'],
+        domain: [['status', 'in', ['installed', 'disabled']], ['isSystem', '=', false]],
+        options: { variant: 'destructive' },
+        icon: 'trash-2', sequence: 5, isActive: true,
+      },
+    ]
+
+    for (const action of moduleActions) {
+      await upsertAction(action)
+    }
+
+    // ── App actions ──
+    const appActions = [
+      {
+        name: 'Activate', code: 'app.activate', type: 'server',
+        model: 'App', url: '/api/apps/{code}/toggle', method: 'PATCH',
+        binding: 'action', bindingModel: 'App',
+        bindingViewTypes: ['list', 'form'],
+        domain: [['status', '=', 'inactive']],
+        options: { variant: 'default' },
+        icon: 'play-circle', sequence: 1, isActive: true,
+      },
+      {
+        name: 'Deactivate', code: 'app.deactivate', type: 'server',
+        model: 'App', url: '/api/apps/{code}/toggle', method: 'PATCH',
+        binding: 'action', bindingModel: 'App',
+        bindingViewTypes: ['list', 'form'],
+        domain: [['status', '=', 'active']],
+        options: { variant: 'destructive' },
+        icon: 'pause-circle', sequence: 2, isActive: true,
+      },
+    ]
+
+    for (const action of appActions) {
+      await upsertAction(action)
+    }
+
+    logger.info(`Seeded ${moduleActions.length + appActions.length} actions`)
   }
 
   private static async seedViews(): Promise<void> {
@@ -235,905 +418,20 @@ export class BaseModule {
       return
     }
 
-    // Use registry model for idempotent seeding (avoids decorator/static options issues)
-    const upsertView = async (data: any) => {
+    const { allViews } = await import('./views/index.js')
+
+    for (const viewData of allViews as any[]) {
       try {
-        const existing = await ViewModel.findAll({ where: { id: data.id }, limit: 1 })
+        const existing = await ViewModel.findAll({ where: { id: viewData.id }, limit: 1 })
         if (existing.length > 0) {
-          await ViewModel.update(data.id, data)
+          await ViewModel.update(viewData.id, viewData)
         } else {
-          await ViewModel.create(data)
+          await ViewModel.create(viewData)
         }
       } catch (e) {
         // Silently skip if seed fails for a view
       }
     }
-
-    // ── Company Views ──
-    await upsertView({
-      id: 'company.list', name: 'Companies', model: 'Company', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'company.list', name: 'Companies', type: 'list', model: 'Company',
-        fields: {
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          type: { type: 'selection', string: 'Type', selection: [['corporation','Corporation'],['llc','LLC'],['partnership','Partnership'],['sole_proprietorship','Sole Proprietorship'],['nonprofit','Non-Profit'],['government','Government']] },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive'],['suspended','Suspended'],['dissolved','Dissolved']] },
-          industry: { type: 'string', string: 'Industry' },
-          email: { type: 'email', string: 'Email' },
-          phone: { type: 'phone', string: 'Phone' },
-          website: { type: 'url', string: 'Website' },
-        },
-        search: true, create: true, edit: true, delete: true,
-        filters: [
-          { id: 'active', name: 'Active', domain: [['status','=','active']], default: true },
-          { id: 'inactive', name: 'Inactive', domain: [['status','=','inactive']] },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-        orderBy: ['name'], limit: 20,
-      }
-    })
-
-    await upsertView({
-      id: 'company.form', name: 'Company', model: 'Company', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'company.form', name: 'Company', type: 'form', model: 'Company', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          name: { type: 'string', string: 'Company Name', required: true },
-          legalName: { type: 'string', string: 'Legal Name' },
-          tradeName: { type: 'string', string: 'Trade Name' },
-          type: { type: 'selection', string: 'Type', required: true, selection: [['corporation','Corporation'],['llc','LLC'],['partnership','Partnership'],['sole_proprietorship','Sole Proprietorship'],['nonprofit','Non-Profit'],['government','Government']] },
-          status: { type: 'selection', string: 'Status', required: true, selection: [['active','Active'],['inactive','Inactive'],['suspended','Suspended'],['dissolved','Dissolved']] },
-          registrationNumber: { type: 'string', string: 'Registration Number' },
-          taxId: { type: 'string', string: 'Tax ID' },
-          vatNumber: { type: 'string', string: 'VAT Number' },
-          industry: { type: 'string', string: 'Industry' },
-          employeeCount: { type: 'integer', string: 'Employee Count' },
-          annualRevenue: { type: 'decimal', string: 'Annual Revenue' },
-          fiscalYearEnd: { type: 'string', string: 'Fiscal Year End' },
-          website: { type: 'url', string: 'Website' },
-          email: { type: 'email', string: 'Email' },
-          phone: { type: 'phone', string: 'Phone' },
-          fax: { type: 'string', string: 'Fax' },
-          defaultCurrency: { type: 'string', string: 'Default Currency' },
-          defaultLanguage: { type: 'string', string: 'Default Language' },
-          timezone: { type: 'string', string: 'Timezone' },
-          foundedDate: { type: 'date', string: 'Founded Date' },
-          incorporationDate: { type: 'date', string: 'Incorporation Date' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'name', 'legalName', 'tradeName', 'type', 'status'] }
-          ],
-          tabs: [
-            { name: 'General', groups: [
-              { string: 'Business', columns: 2, fields: ['industry', 'employeeCount', 'annualRevenue', 'fiscalYearEnd'] },
-              { string: 'Dates', columns: 2, fields: ['foundedDate', 'incorporationDate'] },
-            ]},
-            { name: 'Contact', groups: [
-              { columns: 2, fields: ['email', 'phone', 'fax', 'website'] },
-            ]},
-            { name: 'Settings', groups: [
-              { string: 'Legal', columns: 2, fields: ['registrationNumber', 'taxId', 'vatNumber'] },
-              { string: 'Defaults', columns: 2, fields: ['defaultCurrency', 'defaultLanguage', 'timezone'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── User Views ──
-    await upsertView({
-      id: 'user.list', name: 'Users', model: 'User', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'user.list', name: 'Users', type: 'list', model: 'User',
-        fields: {
-          username: { type: 'string', string: 'Username' },
-          email: { type: 'email', string: 'Email' },
-          displayName: { type: 'string', string: 'Display Name' },
-          type: { type: 'selection', string: 'Type', widget: 'badge', selection: [['employee','Employee'],['customer','Customer'],['vendor','Vendor'],['partner','Partner'],['admin','Admin'],['system','System']] },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive'],['suspended','Suspended'],['pending','Pending'],['blocked','Blocked']] },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
-          departmentId: { type: 'many2one', string: 'Department', relation: 'departments' },
-          jobTitle: { type: 'string', string: 'Job Title' },
-          lastLoginAt: { type: 'datetime', string: 'Last Login' },
-        },
-        search: true, create: true, edit: true, delete: true,
-        filters: [
-          { id: 'active', name: 'Active', domain: [['status','=','active']], default: true },
-          { id: 'inactive', name: 'Inactive', domain: [['status','=','inactive']] },
-          { id: 'employees', name: 'Employees', domain: [['type','=','employee']] },
-          { id: 'admins', name: 'Admins', domain: [['type','=','admin']] },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-        orderBy: ['displayName'], limit: 20,
-      }
-    })
-
-    await upsertView({
-      id: 'user.form', name: 'User', model: 'User', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'user.form', name: 'User', type: 'form', model: 'User', edit: true,
-        fields: {
-          username: { type: 'string', string: 'Username', required: true },
-          email: { type: 'email', string: 'Email', required: true },
-          password: { type: 'password', string: 'Password', required: true },
-          firstName: { type: 'string', string: 'First Name', required: true },
-          lastName: { type: 'string', string: 'Last Name', required: true },
-          middleName: { type: 'string', string: 'Middle Name' },
-          displayName: { type: 'string', string: 'Display Name' },
-          phone: { type: 'phone', string: 'Phone' },
-          alternatePhone: { type: 'phone', string: 'Alternate Phone' },
-          dateOfBirth: { type: 'date', string: 'Date of Birth' },
-          gender: { type: 'selection', string: 'Gender', selection: [['male','Male'],['female','Female'],['other','Other'],['prefer_not_to_say','Prefer not to say']] },
-          type: { type: 'selection', string: 'User Type', required: true, selection: [['employee','Employee'],['customer','Customer'],['vendor','Vendor'],['partner','Partner'],['admin','Admin'],['system','System']] },
-          status: { type: 'selection', string: 'Status', required: true, selection: [['active','Active'],['inactive','Inactive'],['suspended','Suspended'],['pending','Pending'],['blocked','Blocked']] },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
-          departmentId: { type: 'many2one', string: 'Department', relation: 'departments' },
-          branchId: { type: 'many2one', string: 'Branch', relation: 'branches' },
-          managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
-          employeeCode: { type: 'string', string: 'Employee Code' },
-          jobTitle: { type: 'string', string: 'Job Title' },
-          employmentType: { type: 'selection', string: 'Employment Type', selection: [['full_time','Full Time'],['part_time','Part Time'],['contract','Contract'],['intern','Intern'],['consultant','Consultant']] },
-          hireDate: { type: 'date', string: 'Hire Date' },
-          language: { type: 'string', string: 'Language' },
-          timezone: { type: 'string', string: 'Timezone' },
-          currency: { type: 'string', string: 'Currency' },
-          twoFactorEnabled: { type: 'boolean', string: 'Two-Factor Authentication' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['username', 'email', 'password', 'type', 'status'] }
-          ],
-          tabs: [
-            { name: 'Personal', groups: [
-              { string: 'Name', columns: 2, fields: ['firstName', 'lastName', 'middleName', 'displayName'] },
-              { string: 'Contact', columns: 2, fields: ['phone', 'alternatePhone'] },
-              { string: 'Details', columns: 2, fields: ['dateOfBirth', 'gender'] },
-            ]},
-            { name: 'Organization', groups: [
-              { string: 'Assignment', columns: 2, fields: ['companyId', 'departmentId', 'branchId', 'managerId'] },
-              { string: 'Employment', columns: 2, fields: ['employeeCode', 'jobTitle', 'employmentType', 'hireDate'] },
-            ]},
-            { name: 'Preferences', groups: [
-              { columns: 2, fields: ['language', 'timezone', 'currency'] },
-            ]},
-            { name: 'Security', groups: [
-              { columns: 2, fields: ['twoFactorEnabled'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Department Views ──
-    await upsertView({
-      id: 'department.list', name: 'Departments', model: 'Department', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'department.list', name: 'Departments', type: 'list', model: 'Department',
-        fields: {
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
-          managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
-          headcount: { type: 'integer', string: 'Headcount' },
-          budget: { type: 'decimal', string: 'Budget' },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive'],['reorganizing','Reorganizing']] },
-        },
-        search: true, create: true, edit: true, delete: true, limit: 20,
-      }
-    })
-
-    await upsertView({
-      id: 'department.form', name: 'Department', model: 'Department', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'department.form', name: 'Department', type: 'form', model: 'Department', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          name: { type: 'string', string: 'Name', required: true },
-          description: { type: 'text', string: 'Description' },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies', required: true },
-          managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive'],['reorganizing','Reorganizing']] },
-          headcount: { type: 'integer', string: 'Headcount' },
-          budget: { type: 'decimal', string: 'Budget' },
-          costCenter: { type: 'string', string: 'Cost Center' },
-          profitCenter: { type: 'string', string: 'Profit Center' },
-          location: { type: 'string', string: 'Location' },
-          email: { type: 'email', string: 'Email' },
-          phone: { type: 'phone', string: 'Phone' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'name', 'companyId', 'managerId', 'status'] }
-          ],
-          tabs: [
-            { name: 'Details', groups: [
-              { string: 'Info', columns: 2, fields: ['headcount', 'budget', 'costCenter', 'profitCenter'] },
-              { string: 'Contact', columns: 2, fields: ['location', 'email', 'phone'] },
-            ]},
-            { name: 'Description', groups: [
-              { columns: 1, fields: ['description'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Branch Views ──
-    await upsertView({
-      id: 'branch.list', name: 'Branches', model: 'Branch', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'branch.list', name: 'Branches', type: 'list', model: 'Branch',
-        fields: {
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          type: { type: 'selection', string: 'Type', selection: [['headquarters','Headquarters'],['branch','Branch'],['office','Office'],['warehouse','Warehouse'],['store','Store'],['factory','Factory']] },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
-          managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
-          employeeCount: { type: 'integer', string: 'Employees' },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive'],['closing','Closing'],['closed','Closed']] },
-        },
-        search: true, create: true, edit: true, delete: true, limit: 20,
-      }
-    })
-
-    await upsertView({
-      id: 'branch.form', name: 'Branch', model: 'Branch', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'branch.form', name: 'Branch', type: 'form', model: 'Branch', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          name: { type: 'string', string: 'Name', required: true },
-          description: { type: 'text', string: 'Description' },
-          type: { type: 'selection', string: 'Type', selection: [['headquarters','Headquarters'],['branch','Branch'],['office','Office'],['warehouse','Warehouse'],['store','Store'],['factory','Factory']] },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive'],['closing','Closing'],['closed','Closed']] },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies', required: true },
-          managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
-          email: { type: 'email', string: 'Email' },
-          phone: { type: 'phone', string: 'Phone' },
-          fax: { type: 'string', string: 'Fax' },
-          timezone: { type: 'string', string: 'Timezone' },
-          currency: { type: 'string', string: 'Currency' },
-          language: { type: 'string', string: 'Language' },
-          employeeCount: { type: 'integer', string: 'Employees' },
-          capacity: { type: 'integer', string: 'Capacity' },
-          openedAt: { type: 'date', string: 'Opened Date' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'name', 'type', 'status', 'companyId', 'managerId'] }
-          ],
-          tabs: [
-            { name: 'Contact', groups: [
-              { columns: 2, fields: ['email', 'phone', 'fax'] },
-            ]},
-            { name: 'Details', groups: [
-              { string: 'Capacity', columns: 2, fields: ['employeeCount', 'capacity', 'openedAt'] },
-              { string: 'Locale', columns: 2, fields: ['timezone', 'currency', 'language'] },
-            ]},
-            { name: 'Description', groups: [
-              { columns: 1, fields: ['description'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Currency Views ──
-    await upsertView({
-      id: 'currency.list', name: 'Currencies', model: 'Currency', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'currency.list', name: 'Currencies', type: 'list', model: 'Currency',
-        fields: {
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          symbol: { type: 'string', string: 'Symbol' },
-          decimals: { type: 'integer', string: 'Decimals' },
-          exchangeRate: { type: 'float', string: 'Exchange Rate' },
-          isDefault: { type: 'boolean', string: 'Default' },
-          isCrypto: { type: 'boolean', string: 'Crypto' },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        search: true, create: true, edit: true, limit: 50,
-        filters: [
-          { id: 'active', name: 'Active', domain: [['status','=','active']], default: true },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-      }
-    })
-
-    await upsertView({
-      id: 'currency.form', name: 'Currency', model: 'Currency', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'currency.form', name: 'Currency', type: 'form', model: 'Currency', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          number: { type: 'string', string: 'ISO Number' },
-          name: { type: 'string', string: 'Name', required: true },
-          symbol: { type: 'string', string: 'Symbol', required: true },
-          nativeSymbol: { type: 'string', string: 'Native Symbol' },
-          decimals: { type: 'integer', string: 'Decimals' },
-          decimalSeparator: { type: 'string', string: 'Decimal Separator' },
-          thousandsSeparator: { type: 'string', string: 'Thousands Separator' },
-          symbolPosition: { type: 'selection', string: 'Symbol Position', selection: [['before','Before'],['after','After']] },
-          negativeFormat: { type: 'string', string: 'Negative Format' },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
-          isDefault: { type: 'boolean', string: 'Default Currency' },
-          isCrypto: { type: 'boolean', string: 'Cryptocurrency' },
-          exchangeRate: { type: 'decimal', string: 'Exchange Rate' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'name', 'symbol', 'status'] }
-          ],
-          tabs: [
-            { name: 'Details', groups: [
-              { string: 'Display', columns: 2, fields: ['nativeSymbol', 'symbolPosition', 'negativeFormat'] },
-              { string: 'Number Format', columns: 2, fields: ['decimals', 'decimalSeparator', 'thousandsSeparator'] },
-            ]},
-            { name: 'Exchange', groups: [
-              { columns: 2, fields: ['number', 'exchangeRate', 'isDefault', 'isCrypto'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Language Views ──
-    await upsertView({
-      id: 'language.list', name: 'Languages', model: 'Language', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'language.list', name: 'Languages', type: 'list', model: 'Language',
-        fields: {
-          flag: { type: 'string', string: 'Flag' },
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          nativeName: { type: 'string', string: 'Native Name' },
-          direction: { type: 'selection', string: 'Direction', selection: [['ltr','LTR'],['rtl','RTL']] },
-          countryCode: { type: 'string', string: 'Country' },
-          region: { type: 'string', string: 'Region' },
-          isDefault: { type: 'boolean', string: 'Default' },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        search: true, create: true, edit: true, limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'language.form', name: 'Language', model: 'Language', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'language.form', name: 'Language', type: 'form', model: 'Language', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          isoCode: { type: 'string', string: 'ISO Code', required: true },
-          name: { type: 'string', string: 'Name', required: true },
-          nativeName: { type: 'string', string: 'Native Name', required: true },
-          flag: { type: 'string', string: 'Flag' },
-          direction: { type: 'selection', string: 'Direction', required: true, selection: [['ltr','LTR'],['rtl','RTL']] },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
-          isDefault: { type: 'boolean', string: 'Default Language' },
-          countryCode: { type: 'string', string: 'Country Code' },
-          region: { type: 'string', string: 'Region' },
-          dateFormat: { type: 'string', string: 'Date Format' },
-          timeFormat: { type: 'string', string: 'Time Format' },
-          numberFormat: { type: 'string', string: 'Number Format' },
-          decimalSeparator: { type: 'string', string: 'Decimal Separator' },
-          thousandsSeparator: { type: 'string', string: 'Thousands Separator' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'isoCode', 'name', 'nativeName', 'flag', 'direction', 'status'] }
-          ],
-          tabs: [
-            { name: 'Regional', groups: [
-              { columns: 2, fields: ['countryCode', 'region', 'isDefault'] },
-            ]},
-            { name: 'Formats', groups: [
-              { string: 'Date & Time', columns: 2, fields: ['dateFormat', 'timeFormat'] },
-              { string: 'Numbers', columns: 2, fields: ['numberFormat', 'decimalSeparator', 'thousandsSeparator'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Country Views ──
-    await upsertView({
-      id: 'country.list', name: 'Countries', model: 'Country', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'country.list', name: 'Countries', type: 'list', model: 'Country',
-        fields: {
-          flagEmoji: { type: 'string', string: 'Flag' },
-          code: { type: 'string', string: 'Code' },
-          code3: { type: 'string', string: 'Code3' },
-          name: { type: 'string', string: 'Name' },
-          capital: { type: 'string', string: 'Capital' },
-          region: { type: 'string', string: 'Region' },
-          phoneCode: { type: 'string', string: 'Phone Code' },
-          continent: { type: 'selection', string: 'Continent', selection: [['africa','Africa'],['antarctica','Antarctica'],['asia','Asia'],['europe','Europe'],['north_america','North America'],['oceania','Oceania'],['south_america','South America']] },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        search: true, create: true, edit: true, limit: 100,
-        filters: [
-          { id: 'active', name: 'Active', domain: [['status','=','active']], default: true },
-          { id: 'eu', name: 'EU', domain: [['isEU','=',true]] },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-      }
-    })
-
-    await upsertView({
-      id: 'country.form', name: 'Country', model: 'Country', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'country.form', name: 'Country', type: 'form', model: 'Country', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code (2)', required: true },
-          code3: { type: 'string', string: 'Code (3)', required: true },
-          numericCode: { type: 'string', string: 'Numeric Code' },
-          name: { type: 'string', string: 'Name', required: true },
-          officialName: { type: 'string', string: 'Official Name' },
-          nativeName: { type: 'string', string: 'Native Name' },
-          capital: { type: 'string', string: 'Capital' },
-          continent: { type: 'selection', string: 'Continent', selection: [['africa','Africa'],['antarctica','Antarctica'],['asia','Asia'],['europe','Europe'],['north_america','North America'],['oceania','Oceania'],['south_america','South America']] },
-          region: { type: 'string', string: 'Region' },
-          subregion: { type: 'string', string: 'Sub-Region' },
-          phoneCode: { type: 'string', string: 'Phone Code' },
-          postalCodeFormat: { type: 'string', string: 'Postal Code Format' },
-          population: { type: 'integer', string: 'Population' },
-          area: { type: 'float', string: 'Area (km²)' },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
-          isEU: { type: 'boolean', string: 'EU Member' },
-          isUN: { type: 'boolean', string: 'UN Member' },
-          flagEmoji: { type: 'string', string: 'Flag' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'code3', 'name', 'officialName', 'status'] }
-          ],
-          tabs: [
-            { name: 'General', groups: [
-              { string: 'Names', columns: 2, fields: ['nativeName', 'flagEmoji'] },
-              { string: 'Geography', columns: 2, fields: ['capital', 'continent', 'region', 'subregion'] },
-              { string: 'Stats', columns: 2, fields: ['population', 'area'] },
-            ]},
-            { name: 'Details', groups: [
-              { string: 'Codes', columns: 2, fields: ['numericCode', 'phoneCode', 'postalCodeFormat'] },
-              { string: 'Membership', columns: 2, fields: ['isEU', 'isUN'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── State Views ──
-    await upsertView({
-      id: 'state.list', name: 'States', model: 'State', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'state.list', name: 'States / Provinces', type: 'list', model: 'State',
-        fields: {
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          countryCode: { type: 'string', string: 'Country' },
-          type: { type: 'string', string: 'Type' },
-          capital: { type: 'string', string: 'Capital' },
-          population: { type: 'integer', string: 'Population' },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        search: true, create: true, edit: true, limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'state.form', name: 'State', model: 'State', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'state.form', name: 'State', type: 'form', model: 'State', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          name: { type: 'string', string: 'Name', required: true },
-          countryCode: { type: 'string', string: 'Country Code', required: true },
-          type: { type: 'string', string: 'Type' },
-          capital: { type: 'string', string: 'Capital' },
-          largestCity: { type: 'string', string: 'Largest City' },
-          population: { type: 'integer', string: 'Population' },
-          area: { type: 'float', string: 'Area (km²)' },
-          timezone: { type: 'string', string: 'Timezone' },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'name', 'countryCode', 'type', 'status'] }
-          ],
-          tabs: [
-            { name: 'Details', groups: [
-              { columns: 2, fields: ['capital', 'largestCity', 'timezone'] },
-              { string: 'Stats', columns: 2, fields: ['population', 'area'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── City Views ──
-    await upsertView({
-      id: 'city.list', name: 'Cities', model: 'City', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'city.list', name: 'Cities', type: 'list', model: 'City',
-        fields: {
-          name: { type: 'string', string: 'Name' },
-          countryCode: { type: 'string', string: 'Country' },
-          stateCode: { type: 'string', string: 'State' },
-          population: { type: 'integer', string: 'Population' },
-          isCapital: { type: 'boolean', string: 'Capital' },
-          timezone: { type: 'string', string: 'Timezone' },
-          status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        search: true, create: true, edit: true, limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'city.form', name: 'City', model: 'City', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'city.form', name: 'City', type: 'form', model: 'City', edit: true,
-        fields: {
-          name: { type: 'string', string: 'Name', required: true },
-          localName: { type: 'string', string: 'Local Name' },
-          countryCode: { type: 'string', string: 'Country Code', required: true },
-          stateCode: { type: 'string', string: 'State Code' },
-          population: { type: 'integer', string: 'Population' },
-          elevation: { type: 'float', string: 'Elevation (m)' },
-          timezone: { type: 'string', string: 'Timezone' },
-          isCapital: { type: 'boolean', string: 'National Capital' },
-          isStateCapital: { type: 'boolean', string: 'State Capital' },
-          status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['name', 'localName', 'countryCode', 'stateCode', 'status'] }
-          ],
-          tabs: [
-            { name: 'Details', groups: [
-              { columns: 2, fields: ['population', 'elevation', 'timezone'] },
-              { string: 'Flags', columns: 2, fields: ['isCapital', 'isStateCapital'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Sequence Views ──
-    await upsertView({
-      id: 'sequence.list', name: 'Sequences', model: 'Sequence', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'sequence.list', name: 'Sequences', type: 'list', model: 'Sequence',
-        fields: {
-          code: { type: 'string', string: 'Code' },
-          name: { type: 'string', string: 'Name' },
-          prefix: { type: 'string', string: 'Prefix' },
-          currentValue: { type: 'integer', string: 'Current Value' },
-          paddingLength: { type: 'integer', string: 'Padding' },
-          resetPeriod: { type: 'selection', string: 'Reset', selection: [['never','Never'],['daily','Daily'],['monthly','Monthly'],['yearly','Yearly']] },
-          isActive: { type: 'boolean', string: 'Active' },
-        },
-        search: true, create: true, edit: true, delete: true, limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'sequence.form', name: 'Sequence', model: 'Sequence', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'sequence.form', name: 'Sequence', type: 'form', model: 'Sequence', edit: true,
-        fields: {
-          code: { type: 'string', string: 'Code', required: true },
-          name: { type: 'string', string: 'Name', required: true },
-          description: { type: 'text', string: 'Description' },
-          prefix: { type: 'string', string: 'Prefix' },
-          suffix: { type: 'string', string: 'Suffix' },
-          separator: { type: 'string', string: 'Separator' },
-          currentValue: { type: 'integer', string: 'Current Value' },
-          minValue: { type: 'integer', string: 'Min Value' },
-          maxValue: { type: 'integer', string: 'Max Value' },
-          increment: { type: 'integer', string: 'Increment' },
-          paddingLength: { type: 'integer', string: 'Padding Length' },
-          paddingChar: { type: 'string', string: 'Padding Char' },
-          resetPeriod: { type: 'selection', string: 'Reset Period', selection: [['never','Never'],['daily','Daily'],['monthly','Monthly'],['yearly','Yearly']] },
-          format: { type: 'string', string: 'Format Pattern' },
-          isActive: { type: 'boolean', string: 'Active' },
-          isLocked: { type: 'boolean', string: 'Locked' },
-          companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
-          branchId: { type: 'many2one', string: 'Branch', relation: 'branches' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['code', 'name', 'isActive', 'isLocked'] }
-          ],
-          tabs: [
-            { name: 'Numbering', groups: [
-              { string: 'Format', columns: 2, fields: ['prefix', 'suffix', 'separator', 'format'] },
-              { string: 'Counter', columns: 2, fields: ['currentValue', 'minValue', 'maxValue', 'increment'] },
-              { string: 'Padding', columns: 2, fields: ['paddingLength', 'paddingChar'] },
-            ]},
-            { name: 'Reset', groups: [
-              { columns: 2, fields: ['resetPeriod'] },
-            ]},
-            { name: 'Scope', groups: [
-              { columns: 2, fields: ['companyId', 'branchId'] },
-              { columns: 1, fields: ['description'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Session Views ──
-    await upsertView({
-      id: 'session.list', name: 'Sessions', model: 'Session', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'session.list', name: 'Sessions', type: 'list', model: 'Session',
-        fields: {
-          userId: { type: 'many2one', string: 'User', relation: 'users' },
-          device: { type: 'string', string: 'Device' },
-          browser: { type: 'string', string: 'Browser' },
-          ipAddress: { type: 'string', string: 'IP Address' },
-          isActive: { type: 'boolean', string: 'Active' },
-          lastActivityAt: { type: 'datetime', string: 'Last Activity' },
-          expiresAt: { type: 'datetime', string: 'Expires' },
-          createdAt: { type: 'datetime', string: 'Created' },
-        },
-        search: true, create: false, edit: false, delete: true,
-        filters: [
-          { id: 'active', name: 'Active', domain: [['isActive','=',true]], default: true },
-          { id: 'expired', name: 'Expired', domain: [['isActive','=',false]] },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-        orderBy: ['-lastActivityAt'], limit: 50,
-      }
-    })
-
-    // ── Activity Views ──
-    await upsertView({
-      id: 'activity.list', name: 'Activities', model: 'Activity', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'activity.list', name: 'Activities', type: 'list', model: 'Activity',
-        fields: {
-          type: { type: 'selection', string: 'Type', widget: 'badge', selection: [['login','Login'],['logout','Logout'],['create','Create'],['read','Read'],['update','Update'],['delete','Delete'],['export','Export'],['import','Import'],['api_call','API Call'],['other','Other']] },
-          userId: { type: 'many2one', string: 'User', relation: 'users' },
-          resource: { type: 'string', string: 'Resource' },
-          action: { type: 'string', string: 'Action' },
-          method: { type: 'string', string: 'Method' },
-          statusCode: { type: 'integer', string: 'Status' },
-          ipAddress: { type: 'string', string: 'IP Address' },
-          duration: { type: 'integer', string: 'Duration (ms)' },
-          createdAt: { type: 'datetime', string: 'Date' },
-        },
-        search: true, create: false, edit: false, delete: false,
-        filters: [
-          { id: 'logins', name: 'Logins', domain: [['type','=','login']] },
-          { id: 'writes', name: 'Writes', domain: [['type','in',['create','update','delete']]] },
-          { id: 'errors', name: 'Errors', domain: [['statusCode','>=',400]] },
-          { id: 'all', name: 'All', domain: [], default: true },
-        ],
-        orderBy: ['-createdAt'], limit: 50,
-      }
-    })
-
-    // ── Action Views ──
-    await upsertView({
-      id: 'action.list', name: 'Actions', model: 'Action', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'action.list', name: 'Actions', type: 'list', model: 'Action',
-        fields: {
-          name: { type: 'string', string: 'Name' },
-          code: { type: 'string', string: 'Code' },
-          type: { type: 'selection', string: 'Type', widget: 'badge', selection: [['window','Window'],['url','URL'],['server','Server'],['client','Client'],['report','Report'],['wizard','Wizard']] },
-          model: { type: 'string', string: 'Model' },
-          target: { type: 'selection', string: 'Target', selection: [['current','Current'],['new','New'],['modal','Modal'],['fullscreen','Fullscreen']] },
-          isActive: { type: 'boolean', string: 'Active' },
-          sequence: { type: 'integer', string: 'Sequence' },
-        },
-        search: true, create: true, edit: true, delete: true, limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'action.form', name: 'Action', model: 'Action', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'action.form', name: 'Action', type: 'form', model: 'Action', edit: true,
-        fields: {
-          name: { type: 'string', string: 'Name', required: true },
-          code: { type: 'string', string: 'Code' },
-          description: { type: 'text', string: 'Description' },
-          type: { type: 'selection', string: 'Type', required: true, selection: [['window','Window'],['url','URL'],['server','Server'],['client','Client'],['report','Report'],['wizard','Wizard']] },
-          model: { type: 'string', string: 'Model' },
-          viewId: { type: 'string', string: 'View ID' },
-          viewMode: { type: 'string', string: 'View Mode' },
-          target: { type: 'selection', string: 'Target', selection: [['current','Current'],['new','New'],['modal','Modal'],['fullscreen','Fullscreen']] },
-          url: { type: 'url', string: 'URL' },
-          method: { type: 'string', string: 'Method' },
-          icon: { type: 'string', string: 'Icon' },
-          isActive: { type: 'boolean', string: 'Active' },
-          sequence: { type: 'integer', string: 'Sequence' },
-          binding: { type: 'selection', string: 'Binding', selection: [['action','Action'],['action_multi','Multi Action'],['report','Report'],['none','None']] },
-          bindingModel: { type: 'string', string: 'Binding Model' },
-          context: { type: 'json', string: 'Context' },
-          domain: { type: 'json', string: 'Domain' },
-          params: { type: 'json', string: 'Parameters' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['name', 'code', 'type', 'target', 'isActive', 'sequence'] }
-          ],
-          tabs: [
-            { name: 'Action', groups: [
-              { string: 'View', columns: 2, fields: ['model', 'viewId', 'viewMode'] },
-              { string: 'URL / Server', columns: 2, fields: ['url', 'method', 'icon'] },
-            ]},
-            { name: 'Binding', groups: [
-              { columns: 2, fields: ['binding', 'bindingModel'] },
-            ]},
-            { name: 'Advanced', groups: [
-              { columns: 1, fields: ['context', 'domain', 'params', 'description'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Settings Views ──
-    await upsertView({
-      id: 'settings.list', name: 'Settings', model: 'Setting', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'settings.list', name: 'Settings', type: 'list', model: 'Setting',
-        fields: {
-          scope: { type: 'selection', string: 'Scope', widget: 'badge', selection: [['system','System'],['company','Company'],['branch','Branch'],['department','Department'],['user','User']] },
-          module: { type: 'string', string: 'Module' },
-          category: { type: 'string', string: 'Category' },
-          key: { type: 'string', string: 'Key' },
-          label: { type: 'string', string: 'Label' },
-          type: { type: 'selection', string: 'Type', selection: [['string','String'],['number','Number'],['boolean','Boolean'],['date','Date'],['json','JSON'],['array','Array']] },
-          isPublic: { type: 'boolean', string: 'Public' },
-          isReadOnly: { type: 'boolean', string: 'Read-Only' },
-        },
-        search: true, create: true, edit: true, delete: true,
-        filters: [
-          { id: 'system', name: 'System', domain: [['scope','=','system']], default: true },
-          { id: 'company', name: 'Company', domain: [['scope','=','company']] },
-          { id: 'user', name: 'User', domain: [['scope','=','user']] },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-        orderBy: ['module', 'category', 'key'], limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'settings.form', name: 'Setting', model: 'Setting', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'settings.form', name: 'Setting', type: 'form', model: 'Setting', edit: true,
-        fields: {
-          scope: { type: 'selection', string: 'Scope', required: true, selection: [['system','System'],['company','Company'],['branch','Branch'],['department','Department'],['user','User']] },
-          scopeId: { type: 'string', string: 'Scope ID' },
-          module: { type: 'string', string: 'Module', required: true },
-          category: { type: 'string', string: 'Category', required: true },
-          key: { type: 'string', string: 'Key', required: true },
-          label: { type: 'string', string: 'Label' },
-          description: { type: 'text', string: 'Description' },
-          help: { type: 'text', string: 'Help Text' },
-          type: { type: 'selection', string: 'Value Type', required: true, selection: [['string','String'],['number','Number'],['boolean','Boolean'],['date','Date'],['json','JSON'],['array','Array']] },
-          value: { type: 'json', string: 'Value', required: true },
-          defaultValue: { type: 'json', string: 'Default Value' },
-          validation: { type: 'json', string: 'Validation Rules' },
-          options: { type: 'json', string: 'Options' },
-          isPublic: { type: 'boolean', string: 'Public' },
-          isReadOnly: { type: 'boolean', string: 'Read-Only' },
-          isRequired: { type: 'boolean', string: 'Required' },
-          isEncrypted: { type: 'boolean', string: 'Encrypted' },
-          sortOrder: { type: 'integer', string: 'Sort Order' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['scope', 'scopeId', 'module', 'category', 'key', 'label'] }
-          ],
-          tabs: [
-            { name: 'Value', groups: [
-              { columns: 2, fields: ['type', 'sortOrder'] },
-              { columns: 1, fields: ['value', 'defaultValue'] },
-            ]},
-            { name: 'Validation', groups: [
-              { columns: 1, fields: ['validation', 'options'] },
-            ]},
-            { name: 'Options', groups: [
-              { string: 'Flags', columns: 2, fields: ['isPublic', 'isReadOnly', 'isRequired', 'isEncrypted'] },
-              { columns: 1, fields: ['description', 'help'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Config Views ──
-    await upsertView({
-      id: 'config.list', name: 'Configuration', model: 'Config', type: 'list', module: 'base', is_default: true,
-      definition: {
-        id: 'config.list', name: 'Configuration', type: 'list', model: 'Config',
-        fields: {
-          key: { type: 'string', string: 'Key' },
-          label: { type: 'string', string: 'Label' },
-          module: { type: 'string', string: 'Module' },
-          category: { type: 'string', string: 'Category' },
-          valueType: { type: 'selection', string: 'Type', selection: [['string','String'],['number','Number'],['boolean','Boolean'],['json','JSON'],['text','Text'],['url','URL'],['email','Email'],['color','Color'],['selection','Selection']] },
-          isSystem: { type: 'boolean', string: 'System' },
-          isReadOnly: { type: 'boolean', string: 'Read-Only' },
-          sequence: { type: 'integer', string: 'Seq' },
-        },
-        search: true, create: true, edit: true, delete: true,
-        filters: [
-          { id: 'general', name: 'General', domain: [['category','=','general']], default: true },
-          { id: 'email', name: 'Email', domain: [['category','=','email']] },
-          { id: 'security', name: 'Security', domain: [['category','=','security']] },
-          { id: 'appearance', name: 'Appearance', domain: [['category','=','appearance']] },
-          { id: 'all', name: 'All', domain: [] },
-        ],
-        orderBy: ['module', 'category', 'sequence'], limit: 50,
-      }
-    })
-
-    await upsertView({
-      id: 'config.form', name: 'Config', model: 'Config', type: 'form', module: 'base', is_default: true,
-      definition: {
-        id: 'config.form', name: 'Configuration', type: 'form', model: 'Config', edit: true,
-        fields: {
-          key: { type: 'string', string: 'Key', required: true },
-          label: { type: 'string', string: 'Label', required: true },
-          description: { type: 'text', string: 'Description' },
-          module: { type: 'string', string: 'Module', required: true },
-          category: { type: 'string', string: 'Category', required: true },
-          subcategory: { type: 'string', string: 'Subcategory' },
-          valueType: { type: 'selection', string: 'Value Type', required: true, selection: [['string','String'],['number','Number'],['boolean','Boolean'],['json','JSON'],['text','Text'],['url','URL'],['email','Email'],['color','Color'],['selection','Selection']] },
-          value: { type: 'json', string: 'Value', required: true },
-          defaultValue: { type: 'json', string: 'Default Value' },
-          options: { type: 'json', string: 'Options (for selection type)' },
-          validation: { type: 'json', string: 'Validation Rules' },
-          icon: { type: 'string', string: 'Icon' },
-          help: { type: 'text', string: 'Help Text' },
-          placeholder: { type: 'string', string: 'Placeholder' },
-          isSystem: { type: 'boolean', string: 'System Config' },
-          isReadOnly: { type: 'boolean', string: 'Read-Only' },
-          isRequired: { type: 'boolean', string: 'Required' },
-          isVisible: { type: 'boolean', string: 'Visible' },
-          sequence: { type: 'integer', string: 'Sequence' },
-        },
-        layout: {
-          header: [
-            { columns: 2, fields: ['key', 'label', 'module', 'category', 'valueType', 'sequence'] }
-          ],
-          tabs: [
-            { name: 'Value', groups: [
-              { columns: 1, fields: ['value', 'defaultValue'] },
-              { columns: 1, fields: ['options'] },
-            ]},
-            { name: 'Display', groups: [
-              { columns: 2, fields: ['subcategory', 'icon', 'placeholder'] },
-              { columns: 1, fields: ['description', 'help'] },
-            ]},
-            { name: 'Flags', groups: [
-              { columns: 2, fields: ['isSystem', 'isReadOnly', 'isRequired', 'isVisible'] },
-              { columns: 1, fields: ['validation'] },
-            ]},
-          ],
-        },
-      }
-    })
-
-    // ── Dashboard View ──
-    await upsertView({
-      id: 'dashboard.dashboard', name: 'Dashboard', model: 'Dashboard', type: 'dashboard', module: 'base', is_default: true,
-      definition: {
-        id: 'dashboard.dashboard', name: 'Dashboard', type: 'dashboard', model: 'Dashboard',
-        fields: {},
-      }
-    })
   }
 }
 

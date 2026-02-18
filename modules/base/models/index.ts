@@ -19,6 +19,7 @@ export { Menu } from './Menu.model'
 export { Action } from './Action.model'
 export { View } from './View.model'
 export { Config } from './Config.model'
+export { App } from './App.model'
 
 // Import for registration
 import { Company } from './Company.model'
@@ -38,6 +39,7 @@ import { Menu } from './Menu.model'
 import { Action } from './Action.model'
 import { View } from './View.model'
 import { Config } from './Config.model'
+import { App } from './App.model'
 
 // Register all models with the registry
 export const registerBaseModels = async (): Promise<void> => {
@@ -58,7 +60,8 @@ export const registerBaseModels = async (): Promise<void> => {
     Menu,
     Action,
     View,
-    Config
+    Config,
+    App
   ]
 
   for (const model of models) {

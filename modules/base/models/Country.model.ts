@@ -11,15 +11,16 @@ export class Country extends BaseModel {
   static schema = {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
-    code: { type: 'string', required: true, unique: true, length: 2 },
-    code3: { type: 'string', required: true, unique: true, length: 3 },
-    numericCode: { type: 'string', length: 3 },
+    // ISO 3166-1
+    code: { type: 'string', required: true, unique: true, length: 2 },        // ISO 3166-1 alpha-2 (US, GB)
+    code3: { type: 'string', required: true, unique: true, length: 3 },       // ISO 3166-1 alpha-3 (USA, GBR)
+    numericCode: { type: 'string', required: true, length: 3 },               // ISO 3166-1 numeric (840, 826)
     name: { type: 'string', required: true, length: 100 },
-    officialName: { type: 'string', length: 200 },
+    officialName: { type: 'string', required: true, length: 200 },
     nativeName: { type: 'string', length: 100 },
 
-    capital: { type: 'string', length: 100 },
-    region: { type: 'string', length: 100 },
+    capital: { type: 'string', required: true, length: 100 },
+    region: { type: 'string', required: true, length: 100 },
     subregion: { type: 'string', length: 100 },
     continent: {
       type: 'enum',
@@ -35,7 +36,7 @@ export class Country extends BaseModel {
     currencies: { type: 'array', arrayType: 'string' },
     borders: { type: 'array', arrayType: 'string' },
 
-    phoneCode: { type: 'string', length: 10 },
+    phoneCode: { type: 'string', required: true, length: 10 },
     postalCodeFormat: { type: 'string', length: 100 },
     postalCodeRegex: { type: 'string', length: 500 },
 

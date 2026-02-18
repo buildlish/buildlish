@@ -82,6 +82,66 @@ export function registerRoutes(app: Express): void {
     }
   })
 
+  // Uninstall a module
+  app.post('/api/modules/:code/uninstall', async (req: Request, res: Response) => {
+    try {
+      const { code } = req.params
+      const module = await ModuleModel.findOne<ModuleInterface>({ code })
+
+      if (!module) {
+        return res.status(404).json({ success: false, error: 'Module not found' })
+      }
+
+      if (module.isSystem) {
+        return res.status(400).json({ success: false, error: 'Cannot uninstall system modules' })
+      }
+
+      if (module.status !== 'installed' && module.status !== 'disabled') {
+        return res.status(400).json({ success: false, error: 'Module is not installed' })
+      }
+
+      await ModuleModel.update(module.id!, {
+        status: 'available',
+        isActive: false,
+        installDate: null
+      })
+
+      res.json({ success: true, message: 'Module uninstalled successfully' })
+    } catch (error) {
+      console.error('Error uninstalling module:', error)
+      res.status(500).json({ success: false, error: 'Failed to uninstall module' })
+    }
+  })
+
+  // Upgrade a module
+  app.post('/api/modules/:code/upgrade', async (req: Request, res: Response) => {
+    try {
+      const { code } = req.params
+      const module = await ModuleModel.findOne<ModuleInterface>({ code })
+
+      if (!module) {
+        return res.status(404).json({ success: false, error: 'Module not found' })
+      }
+
+      if (module.status !== 'installed' && module.status !== 'disabled') {
+        return res.status(400).json({ success: false, error: 'Module must be installed to upgrade' })
+      }
+
+      await ModuleModel.update(module.id!, { status: 'updating' })
+
+      // Simulate upgrade process — in production this would run migration hooks
+      await ModuleModel.update(module.id!, {
+        status: 'installed',
+        updateDate: new Date()
+      })
+
+      res.json({ success: true, message: 'Module upgraded successfully' })
+    } catch (error) {
+      console.error('Error upgrading module:', error)
+      res.status(500).json({ success: false, error: 'Failed to upgrade module' })
+    }
+  })
+
   // Get module details
   app.get('/api/modules/:code', async (req: Request, res: Response) => {
     try {

@@ -5,6 +5,7 @@ import { LoginView } from '../components/auth/LoginView.tsx'
 import { Dashboard } from '../components/foundation/Dashboard.tsx'
 import { Toaster } from '@/components/ui/sonner'
 import { useThemeStore } from '@/stores/theme'
+import { useNavigationStore } from '@/stores/navigation'
 
 function ThemeInitializer() {
   const applyTheme = useThemeStore((s) => s.applyTheme)
@@ -53,6 +54,7 @@ function App() {
   }
 
   React.useEffect(() => {
+    useNavigationStore.getState().initFromHash()
     const token = localStorage.getItem('authToken')
     if (token) {
       setAuthToken(token)

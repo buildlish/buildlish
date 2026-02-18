@@ -5,6 +5,8 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
 import { Plus, Eye, Pencil } from 'lucide-react'
+import { useRecordActions } from '@/hooks/useRecordActions'
+import { RecordActions } from './RecordActions'
 
 interface KanbanViewProps {
   definition: any
@@ -30,6 +32,11 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token }) => 
   const [draggedFromColumn, setDraggedFromColumn] = useState<string | null>(null)
   const [_showCreateModal, setShowCreateModal] = useState(false)
   const [_selectedColumn, setSelectedColumn] = useState<string | null>(null)
+
+  // Fetch bound actions from Action model (DB-driven)
+  const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
+    definition.model, 'kanban', token, () => fetchData()
+  )
 
   useEffect(() => {
     fetchData()
@@ -197,14 +204,26 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token }) => 
             )
           })}
 
-          {definition.showActions && (
-            <div className="mt-3 pt-3 border-t flex justify-end gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7">
-                <Eye className="h-3.5 w-3.5" />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7">
-                <Pencil className="h-3.5 w-3.5" />
-              </Button>
+          {(definition.showActions || boundActions.length > 0) && (
+            <div className="mt-3 pt-3 border-t flex flex-wrap justify-end gap-1">
+              <RecordActions
+                record={card}
+                actions={boundActions}
+                onExecute={executeAction}
+                isLoading={isActionLoading}
+                size="sm"
+                className="flex-wrap"
+              />
+              {definition.showActions && (
+                <>
+                  <Button variant="ghost" size="icon" className="h-7 w-7">
+                    <Eye className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-7 w-7">
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
             </div>
           )}
         </CardContent>

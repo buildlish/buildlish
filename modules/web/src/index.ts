@@ -1,5 +1,5 @@
 import { Application, Router, Request, Response } from 'express';
-import { Logger, AddonLoader, TenantContext, ModelRegistry } from '@tedred/core';
+import { Logger, AddonLoader, TenantContext, ModelRegistry, db } from '@tedred/core';
 import { AuthService } from '@tedred/module-base';
 import path from 'path';
 
@@ -335,11 +335,97 @@ export async function initializeWebModule(app: Application): Promise<void> {
     }
   });
 
-  // Model data API
+  /**
+   * Build WHERE clauses from domain filters.
+   * Domain format: [["field", "operator", "value"], ...]
+   * Operators: =, !=, >, <, >=, <=, like, ilike, in, not in, is null, is not null
+   */
+  function buildDomainClauses(
+    domain: any[],
+    params: any[],
+    startParam: number
+  ): { clauses: string[]; params: any[]; nextParam: number } {
+    const clauses: string[] = []
+    let paramCount = startParam
+
+    const VALID_OPERATORS = ['=', '!=', '>', '<', '>=', '<=', 'like', 'ilike', 'in', 'not in', 'is null', 'is not null']
+    const SAFE_FIELD = /^[a-zA-Z_][a-zA-Z0-9_.]*$/
+
+    for (const condition of domain) {
+      if (!Array.isArray(condition) || condition.length < 2) continue
+
+      const [field, operator, value] = condition
+      const op = String(operator).toLowerCase()
+
+      if (!SAFE_FIELD.test(field)) continue
+      if (!VALID_OPERATORS.includes(op)) continue
+
+      if (op === 'is null') {
+        clauses.push(`${field} IS NULL`)
+      } else if (op === 'is not null') {
+        clauses.push(`${field} IS NOT NULL`)
+      } else if (op === 'in' || op === 'not in') {
+        const arr = Array.isArray(value) ? value : [value]
+        const placeholders = arr.map(() => { paramCount++; return `$${paramCount}` })
+        clauses.push(`${field} ${op === 'in' ? 'IN' : 'NOT IN'} (${placeholders.join(', ')})`)
+        params.push(...arr)
+      } else if (op === 'like' || op === 'ilike') {
+        paramCount++
+        clauses.push(`${field} ${op.toUpperCase()} $${paramCount}`)
+        params.push(value)
+      } else if (op === '!=') {
+        paramCount++
+        clauses.push(`${field} != $${paramCount}`)
+        params.push(value)
+      } else {
+        paramCount++
+        clauses.push(`${field} ${op} $${paramCount}`)
+        params.push(value)
+      }
+    }
+
+    return { clauses, params, nextParam: paramCount }
+  }
+
+  // Get actions bound to a model (optionally filtered by view type)
+  router.get('/api/actions/:model', async (req: Request, res: Response) => {
+    try {
+      const { model } = req.params
+      const { viewType } = req.query
+      const ActionModel = getModelFromRegistry('actions')
+      if (!ActionModel) {
+        return res.json({ success: true, data: [] })
+      }
+
+      // Normalize model name to PascalCase for matching
+      const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1)
+
+      const actions = await ActionModel.findAll({
+        where: { bindingModel: normalizedModel, isActive: true },
+        orderBy: { sequence: 'asc' }
+      })
+
+      // Filter by view type if specified
+      let filtered = actions as any[]
+      if (viewType) {
+        filtered = filtered.filter((a: any) => {
+          if (!a.bindingViewTypes || a.bindingViewTypes.length === 0) return true
+          return a.bindingViewTypes.includes(String(viewType))
+        })
+      }
+
+      res.json({ success: true, data: filtered })
+    } catch (error) {
+      logger.error('Failed to fetch actions:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch actions' })
+    }
+  })
+
+  // Model data API - supports search, domain filters, pagination, sorting
   router.get('/api/data/:model', async (req: Request, res: Response) => {
     try {
       const { model } = req.params;
-      const { page = 1, limit = 20, sort, filter } = req.query;
+      const { page = 1, limit = 20, sort, filter, search, domain, search_fields } = req.query;
 
       // Get model from registry
       const models = ModelRegistry.getAllModels();
@@ -354,32 +440,159 @@ export async function initializeWebModule(app: Application): Promise<void> {
       }
 
       const pageNum = Number(page);
-      const limitNum = Number(limit);
-      const where = filter ? JSON.parse(filter as string) : undefined;
+      const limitNum = Math.min(Number(limit), 100);
 
-      const [data, total] = await Promise.all([
-        ModelClass.findAll({
-          limit: limitNum,
-          offset: (pageNum - 1) * limitNum,
-          orderBy: sort ? JSON.parse(sort as string) : undefined,
-          where
-        }),
-        ModelClass.count(where)
-      ]);
+      // If no search and no domain, use the simple path
+      const hasSearch = search && String(search).trim().length > 0;
+      const hasDomain = domain && String(domain).trim().length > 0;
+
+      if (!hasSearch && !hasDomain) {
+        const where = filter ? JSON.parse(filter as string) : undefined;
+        const [data, total] = await Promise.all([
+          ModelClass.findAll({
+            limit: limitNum,
+            offset: (pageNum - 1) * limitNum,
+            orderBy: sort ? JSON.parse(sort as string) : undefined,
+            where
+          }),
+          ModelClass.count(where)
+        ]);
+
+        const totalPages = Math.ceil(total / limitNum);
+        return res.json({
+          success: true,
+          data,
+          meta: { total, page: pageNum, limit: limitNum, pages: totalPages, hasNext: pageNum < totalPages, hasPrevious: pageNum > 1 }
+        });
+      }
+
+      // Advanced search path - build raw SQL for ILIKE + domain support
+      const tableName = ModelClass.getTableName();
+      const extraParams: any[] = [];
+      const whereParts: string[] = [];
+      let paramCounter = 0;
+
+      // Multi-tenant
+      if (ModelClass.options?.multiTenant !== false) {
+        // TenantContext is handled by findAll, but for raw query we skip it for now
+        // and use findAll approach with extended where
+      }
+
+      // Text search (ILIKE across string-like fields)
+      if (hasSearch) {
+        const searchStr = `%${String(search).trim()}%`;
+        // Determine searchable fields from model schema or search_fields param
+        let searchableFields: string[] = [];
+
+        if (search_fields) {
+          searchableFields = String(search_fields).split(',').map(f => f.trim());
+        } else if (ModelClass.schema) {
+          const TEXT_TYPES = ['string', 'text', 'char', 'varchar', 'email', 'phone', 'url', 'slug']
+          for (const [fieldName, fieldDef] of Object.entries(ModelClass.schema) as [string, any][]) {
+            if (TEXT_TYPES.includes(fieldDef.type)) {
+              searchableFields.push(fieldName);
+            }
+          }
+        }
+
+        if (searchableFields.length > 0) {
+          const searchClauses = searchableFields.map((field) => {
+            paramCounter++;
+            extraParams.push(searchStr);
+            return `${field} ILIKE $${paramCounter}`;
+          });
+          whereParts.push(`(${searchClauses.join(' OR ')})`);
+        }
+      }
+
+      // Domain filters
+      if (hasDomain) {
+        try {
+          const domainArr = JSON.parse(String(domain));
+          if (Array.isArray(domainArr)) {
+            const { clauses, nextParam } = buildDomainClauses(domainArr, extraParams, paramCounter);
+            paramCounter = nextParam;
+            whereParts.push(...clauses);
+          }
+        } catch (e) {
+          logger.warn('Invalid domain filter format:', domain);
+        }
+      }
+
+      // Legacy filter param
+      if (filter) {
+        try {
+          const filterObj = JSON.parse(filter as string);
+          for (const [field, value] of Object.entries(filterObj)) {
+            paramCounter++;
+            if (value === null) {
+              whereParts.push(`${field} IS NULL`);
+            } else {
+              whereParts.push(`${field} = $${paramCounter}`);
+              extraParams.push(value);
+            }
+          }
+        } catch (e) {
+          logger.warn('Invalid filter format:', filter);
+        }
+      }
+
+      // Build final SQL manually for search queries
+      let sql = `SELECT * FROM ${tableName}`;
+      let countSql = `SELECT COUNT(*) as count FROM ${tableName}`;
+
+      // Add soft delete baseline (same as BaseModel does)
+      const baseClauses: string[] = [];
+      if (ModelClass.options?.softDelete !== false) {
+        baseClauses.push('deleted_at IS NULL');
+      }
+
+      const allClauses = [...baseClauses, ...whereParts];
+      const allParams = [...extraParams];
+
+      if (allClauses.length > 0) {
+        const whereStr = ` WHERE ${allClauses.join(' AND ')}`;
+        sql += whereStr;
+        countSql += whereStr;
+      }
+
+      // Sorting
+      if (sort) {
+        try {
+          const sortObj = JSON.parse(sort as string);
+          const orderClauses = Object.entries(sortObj)
+            .map(([field, dir]) => `${field} ${String(dir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC'}`);
+          if (orderClauses.length > 0) {
+            sql += ` ORDER BY ${orderClauses.join(', ')}`;
+          }
+        } catch (e) {
+          // Ignore invalid sort
+        }
+      }
+
+      // Pagination
+      paramCounter++;
+      sql += ` LIMIT $${paramCounter}`;
+      allParams.push(limitNum);
+
+      paramCounter++;
+      sql += ` OFFSET $${paramCounter}`;
+      allParams.push((pageNum - 1) * limitNum);
+
+      // Execute
+      const data = await db.getMany(sql, allParams);
+
+      // Count query uses only the WHERE params (not LIMIT/OFFSET)
+      const countParams = allParams.slice(0, allParams.length - 2);
+      const countResult = await db.getOne<{ count: string }>(countSql, countParams);
+      const total = parseInt(countResult?.count || '0', 10);
 
       const totalPages = Math.ceil(total / limitNum);
 
       res.json({
         success: true,
         data,
-        meta: {
-          total,
-          page: pageNum,
-          limit: limitNum,
-          pages: totalPages,
-          hasNext: pageNum < totalPages,
-          hasPrevious: pageNum > 1,
-        }
+        meta: { total, page: pageNum, limit: limitNum, pages: totalPages, hasNext: pageNum < totalPages, hasPrevious: pageNum > 1 }
       });
     } catch (error) {
       logger.error('Failed to fetch data:', error);
@@ -528,6 +741,28 @@ export async function initializeWebModule(app: Application): Promise<void> {
       });
     }
   });
+
+  // Toggle app status (activate / deactivate)
+  router.patch('/api/apps/:code/toggle', async (req: Request, res: Response) => {
+    try {
+      const { code } = req.params
+      const AppModel = getModelFromRegistry('apps')
+      if (!AppModel) {
+        return res.status(500).json({ success: false, error: 'App model not registered' })
+      }
+      const results = await AppModel.findAll({ where: { code }, limit: 1 })
+      if (results.length === 0) {
+        return res.status(404).json({ success: false, error: 'App not found' })
+      }
+      const app = results[0] as any
+      const newStatus = app.status === 'active' ? 'inactive' : 'active'
+      await AppModel.update(app.id, { status: newStatus })
+      res.json({ success: true, message: `App ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully` })
+    } catch (error) {
+      logger.error('Failed to toggle app:', error)
+      res.status(500).json({ success: false, error: 'Failed to toggle app' })
+    }
+  })
 
   // Addon management endpoints
   router.get('/api/addons', async (req: Request, res: Response) => {

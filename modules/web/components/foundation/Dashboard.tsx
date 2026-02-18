@@ -1,5 +1,6 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { Navigation } from '../layout/Navigation'
+import { AppList } from './AppList'
 import {
   Sidebar,
   SidebarContent,
@@ -28,8 +29,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { LogOut, ChevronsUpDown, Settings, Moon, Sun, Languages } from 'lucide-react'
+import { LogOut, ChevronsUpDown, Moon, Sun, Languages, ArrowLeft, LayoutGrid } from 'lucide-react'
+import * as LucideIcons from 'lucide-react'
 import { useThemeStore } from '@/stores/theme'
+import { useNavigationStore } from '@/stores/navigation'
 import { ViewRenderer } from '../views/ViewRenderer'
 
 interface DashboardProps {
@@ -38,38 +41,83 @@ interface DashboardProps {
   onLogout: () => void
 }
 
-interface MenuItem {
-  id: string
-  name: string
-  code: string
-  path?: string
-  description?: string
-  model?: string
-  view_type?: string
-  view_id?: string
+function getIconComponent(iconName?: string): React.ElementType {
+  if (!iconName) return LayoutGrid
+  const pascalName = iconName
+    .split('-')
+    .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
+    .join('')
+  return (LucideIcons as any)[pascalName] || LayoutGrid
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) => {
-  const [activeMenuItem, setActiveMenuItem] = useState<MenuItem | null>(null)
-  const [viewInfo, setViewInfo] = useState<{ viewType: string; recordId?: string }>({ viewType: 'list' })
   const { theme, setTheme, direction, setDirection } = useThemeStore()
+  const activeAppCode = useNavigationStore((s) => s.activeAppCode)
+  const activeMenuCode = useNavigationStore((s) => s.activeMenuCode)
+  const viewType = useNavigationStore((s) => s.viewType)
+  const recordId = useNavigationStore((s) => s.recordId)
+  const getActiveApp = useNavigationStore((s) => s.getActiveApp)
+  const getActiveMenuItem = useNavigationStore((s) => s.getActiveMenuItem)
+  const navigateToHome = useNavigationStore((s) => s.navigateToHome)
+  const navigateToList = useNavigationStore((s) => s.navigateToList)
 
-  const handleMenuClick = (_path: string, item: MenuItem) => {
-    setActiveMenuItem(item)
-    setViewInfo({ viewType: 'list' })
+  const activeApp = getActiveApp()
+  const activeMenuItem = getActiveMenuItem()
+
+  // No app selected → show app launcher grid
+  if (!activeAppCode) {
+    return (
+      <div className="h-screen flex flex-col bg-background">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b px-6">
+          <div className="ms-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm" className="gap-2">
+                  <Avatar className="h-6 w-6">
+                    <AvatarFallback className="text-xs">
+                      {(user?.username || 'A').charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="text-sm hidden sm:inline">{user?.username || 'Admin'}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel>My Account</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+                  {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDirection(direction === 'ltr' ? 'rtl' : 'ltr')}>
+                  <Languages className="h-4 w-4" />
+                  {direction === 'ltr' ? 'RTL Mode' : 'LTR Mode'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={onLogout} className="text-destructive">
+                  <LogOut className="h-4 w-4" />
+                  Logout
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
+        <main className="flex-1 overflow-auto">
+          <AppList token={token} />
+        </main>
+      </div>
+    )
   }
 
-  const handleViewChange = (info: { viewType: string; recordId?: string }) => {
-    setViewInfo(info)
-  }
+  // App selected → show sidebar with app menus + content
+  const AppIcon = getIconComponent(activeApp?.icon)
 
   const renderContent = () => {
-    if (!activeMenuItem) {
+    if (!activeMenuCode || !activeMenuItem) {
       return (
         <div className="flex items-center justify-center h-full">
           <div className="text-center">
-            <h2 className="text-2xl font-semibold text-foreground mb-2">Welcome to Tedred ERP</h2>
-            <p className="text-muted-foreground">Select a menu item from the sidebar to get started</p>
+            <h2 className="text-2xl font-semibold text-foreground mb-2">{activeApp?.name || 'App'}</h2>
+            <p className="text-muted-foreground">{activeApp?.description || 'Select a menu item to get started'}</p>
           </div>
         </div>
       )
@@ -77,11 +125,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
 
     return (
       <ViewRenderer
-        model={(activeMenuItem as any).model || activeMenuItem.code}
-        viewType={(activeMenuItem as any).view_type || 'list'}
-        viewId={(activeMenuItem as any).view_id}
+        model={activeMenuItem.model || activeMenuItem.code}
+        viewType={activeMenuItem.view_type || 'list'}
+        viewId={activeMenuItem.view_id}
         token={token}
-        onViewChange={handleViewChange}
       />
     )
   }
@@ -91,22 +138,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
       <Sidebar side={direction === 'rtl' ? 'right' : 'left'}>
         <SidebarHeader>
           <div className="flex items-center gap-2 px-2 py-1">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-              <span className="text-sm font-bold text-primary-foreground">T</span>
+            <button
+              onClick={navigateToHome}
+              className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-accent transition-colors"
+              title="Back to Apps"
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </button>
+            <div
+              className="flex h-8 w-8 items-center justify-center rounded-lg"
+              style={{ backgroundColor: activeApp?.color || 'hsl(var(--primary))' }}
+            >
+              <AppIcon className="h-4 w-4 text-white" />
             </div>
             <div className="flex flex-col">
-              <span className="text-sm font-semibold">Tedred</span>
-              <span className="text-xs text-muted-foreground">ERP</span>
+              <span className="text-sm font-semibold">{activeApp?.name || activeAppCode}</span>
             </div>
           </div>
         </SidebarHeader>
 
         <SidebarContent>
-          <Navigation
-            token={token}
-            onMenuClick={handleMenuClick}
-            activeMenu={activeMenuItem?.code}
-          />
+          <Navigation token={token} />
         </SidebarContent>
 
         <SidebarFooter>
@@ -133,10 +185,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
                 <Languages className="h-4 w-4" />
                 {direction === 'ltr' ? 'RTL Mode' : 'LTR Mode'}
               </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Settings className="h-4 w-4" />
-                Settings
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={onLogout} className="text-destructive">
                 <LogOut className="h-4 w-4" />
@@ -155,36 +203,35 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem>
-                {viewInfo.viewType === 'form' && activeMenuItem ? (
+                <button
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  onClick={navigateToHome}
+                >
+                  Apps
+                </button>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                {viewType === 'form' && activeMenuItem ? (
                   <button
                     className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                    onClick={() => setViewInfo({ viewType: 'list' })}
+                    onClick={navigateToList}
                   >
                     {activeMenuItem.name}
                   </button>
                 ) : (
                   <BreadcrumbPage>
-                    {activeMenuItem?.name || 'Dashboard'}
+                    {activeMenuItem?.name || activeApp?.name || activeAppCode}
                   </BreadcrumbPage>
                 )}
               </BreadcrumbItem>
-              {viewInfo.viewType === 'form' && (
+              {viewType === 'form' && (
                 <>
                   <BreadcrumbSeparator />
                   <BreadcrumbItem>
                     <BreadcrumbPage>
-                      {viewInfo.recordId ? 'Edit' : 'New'}
+                      {recordId ? 'Edit' : 'New'}
                     </BreadcrumbPage>
-                  </BreadcrumbItem>
-                </>
-              )}
-              {viewInfo.viewType !== 'form' && activeMenuItem?.description && (
-                <>
-                  <BreadcrumbSeparator />
-                  <BreadcrumbItem>
-                    <span className="text-xs text-muted-foreground">
-                      {activeMenuItem.description}
-                    </span>
                   </BreadcrumbItem>
                 </>
               )}

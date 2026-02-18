@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { useNavigationStore } from '@/stores/navigation'
 import { ListView } from './ListView'
 import { FormView } from './FormView'
 import { KanbanView } from './KanbanView'
@@ -11,7 +12,6 @@ interface ViewRendererProps {
   viewType: string
   viewId?: string
   token: string
-  onViewChange?: (info: { viewType: string; recordId?: string }) => void
 }
 
 interface ViewDefinition {
@@ -29,24 +29,19 @@ interface ViewDefinition {
   limit?: number
 }
 
-interface NavigationState {
-  activeView: 'list' | 'form' | 'kanban'
-  recordId?: string
-  formMode?: 'create' | 'edit' | 'view'
-}
-
-export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId, token, onViewChange }) => {
+export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId, token }) => {
   const [viewDef, setViewDef] = useState<ViewDefinition | null>(null)
   const [formViewDef, setFormViewDef] = useState<ViewDefinition | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [nav, setNav] = useState<NavigationState>({
-    activeView: viewType as any || 'list'
-  })
 
-  // Reset navigation and cached form view when model changes
+  const navViewType = useNavigationStore((s) => s.viewType)
+  const navRecordId = useNavigationStore((s) => s.recordId)
+  const navigateToForm = useNavigationStore((s) => s.navigateToForm)
+  const navigateToList = useNavigationStore((s) => s.navigateToList)
+
+  // Reset cached form view when model changes
   useEffect(() => {
-    setNav({ activeView: viewType as any || 'list' })
     setFormViewDef(null)
   }, [model, viewType])
 
@@ -89,7 +84,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
 
   // Fetch form view definition when navigating to form
   useEffect(() => {
-    if (nav.activeView !== 'form' || formViewDef) return
+    if (navViewType !== 'form' || formViewDef) return
 
     const fetchFormView = async () => {
       try {
@@ -111,17 +106,19 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     }
 
     fetchFormView()
-  }, [nav.activeView, model, token])
+  }, [navViewType, model, token])
 
-  const handleNavigate = useCallback((target: 'list' | 'form', recordId?: string, mode?: 'create' | 'edit' | 'view') => {
-    setNav({ activeView: target, recordId, formMode: mode })
-    onViewChange?.({ viewType: target, recordId })
-  }, [onViewChange])
+  const handleNavigate = useCallback((target: 'list' | 'form', recordId?: string) => {
+    if (target === 'form') {
+      navigateToForm(recordId)
+    } else {
+      navigateToList()
+    }
+  }, [navigateToForm, navigateToList])
 
   const handleBack = useCallback(() => {
-    setNav({ activeView: viewType as any || 'list' })
-    onViewChange?.({ viewType: viewType || 'list' })
-  }, [viewType, onViewChange])
+    navigateToList()
+  }, [navigateToList])
 
   if (loading) {
     return (
@@ -168,14 +165,14 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
   }
 
   // If navigated to form view from list
-  if (nav.activeView === 'form' && viewDef.type === 'list') {
+  if (navViewType === 'form' && viewDef.type === 'list') {
     const formDef = formViewDef || viewDef
     return (
       <FormView
         definition={formDef}
         token={token}
-        recordId={nav.recordId}
-        mode={nav.formMode}
+        recordId={navRecordId}
+        mode={navRecordId ? 'edit' : 'create'}
         onBack={handleBack}
       />
     )

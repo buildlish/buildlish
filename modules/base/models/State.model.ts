@@ -11,8 +11,10 @@ export class State extends BaseModel {
   static schema = {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
+    // ISO 3166-2
     countryCode: { type: 'string', required: true, length: 2, reference: { table: 'countries', field: 'code' } },
-    code: { type: 'string', required: true, length: 10 },
+    code: { type: 'string', required: true, length: 10 },                     // State code (CA, TX)
+    isoCode: { type: 'string', length: 10 },                                   // ISO 3166-2 full (US-CA, GB-ENG)
     name: { type: 'string', required: true, length: 100 },
     type: { type: 'string', length: 50 },
 
@@ -41,6 +43,7 @@ export class State extends BaseModel {
   static indexes = [
     { columns: ['countryCode'] },
     { columns: ['code'] },
+    { columns: ['isoCode'] },
     { columns: ['name'] },
     { columns: ['countryCode', 'code'], unique: true }
   ]

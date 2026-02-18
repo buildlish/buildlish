@@ -1,0 +1,58 @@
+export { appViews } from './app.views'
+export { companyViews } from './company.views'
+export { userViews } from './user.views'
+export { departmentViews } from './department.views'
+export { branchViews } from './branch.views'
+export { currencyViews } from './currency.views'
+export { languageViews } from './language.views'
+export { countryViews } from './country.views'
+export { stateViews } from './state.views'
+export { cityViews } from './city.views'
+export { sequenceViews } from './sequence.views'
+export { sessionViews } from './session.views'
+export { activityViews } from './activity.views'
+export { actionViews } from './action.views'
+export { settingsViews } from './settings.views'
+export { configViews } from './config.views'
+export { menuViews } from './menu.views'
+export { moduleViews } from './module.views'
+
+import { appViews } from './app.views'
+import { companyViews } from './company.views'
+import { userViews } from './user.views'
+import { departmentViews } from './department.views'
+import { branchViews } from './branch.views'
+import { currencyViews } from './currency.views'
+import { languageViews } from './language.views'
+import { countryViews } from './country.views'
+import { stateViews } from './state.views'
+import { cityViews } from './city.views'
+import { sequenceViews } from './sequence.views'
+import { sessionViews } from './session.views'
+import { activityViews } from './activity.views'
+import { actionViews } from './action.views'
+import { settingsViews } from './settings.views'
+import { configViews } from './config.views'
+import { menuViews } from './menu.views'
+import { moduleViews } from './module.views'
+
+export const allViews = [
+  ...appViews,
+  ...companyViews,
+  ...userViews,
+  ...departmentViews,
+  ...branchViews,
+  ...currencyViews,
+  ...languageViews,
+  ...countryViews,
+  ...stateViews,
+  ...cityViews,
+  ...sequenceViews,
+  ...sessionViews,
+  ...activityViews,
+  ...actionViews,
+  ...settingsViews,
+  ...configViews,
+  ...menuViews,
+  ...moduleViews,
+]

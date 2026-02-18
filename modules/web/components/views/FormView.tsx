@@ -6,6 +6,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
 import { ArrowLeft, Pencil, Save, X } from 'lucide-react'
+import { useRecordActions } from '@/hooks/useRecordActions'
+import { RecordActions } from './RecordActions'
 import {
   StringField,
   EmailField,
@@ -89,6 +91,11 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<any>({})
   const [mode, setMode] = useState<'create' | 'edit' | 'view'>(initialMode || (recordId ? 'view' : 'create'))
+
+  // Fetch bound actions from Action model (DB-driven)
+  const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
+    definition.model, 'form', token, () => fetchRecord()
+  )
 
   useEffect(() => {
     if (recordId) {
@@ -427,6 +434,15 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
               <Button type="button" variant="outline" onClick={onBack}>
                 Back to List
               </Button>
+            )}
+            {mode === 'view' && boundActions.length > 0 && recordId && (
+              <RecordActions
+                record={formData}
+                actions={boundActions}
+                onExecute={executeAction}
+                isLoading={isActionLoading}
+                size="sm"
+              />
             )}
             {mode === 'view' && definition.edit && (
               <Button type="button" onClick={() => setMode('edit')}>

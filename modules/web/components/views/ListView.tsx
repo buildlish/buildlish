@@ -55,7 +55,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { DataPagination } from '@/components/ui/data-pagination'
 import { Plus, Search, Trash2 } from 'lucide-react'
+
 import { toast } from 'sonner'
+import { useRecordActions } from '@/hooks/useRecordActions'
+import { RecordActions } from './RecordActions'
 
 interface ListViewProps {
   definition: any
@@ -71,7 +74,10 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
-  const [selectedFilter, setSelectedFilter] = useState(definition.filters?.[0]?.id || 'all')
+  const [selectedFilter, setSelectedFilter] = useState(() => {
+    const defaultFilter = definition.filters?.find((f: any) => f.default)
+    return defaultFilter?.id || 'all'
+  })
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [formDefinition, setFormDefinition] = useState<any>(null)
   const [editingRecord, setEditingRecord] = useState<any>(null)
@@ -81,6 +87,23 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [recordToDelete, setRecordToDelete] = useState<any>(null)
   const [formState, setFormState] = useState<Record<string, any>>({})
+
+  // Fetch bound actions from Action model (DB-driven)
+  const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
+    definition.model, 'list', token, () => fetchData()
+  )
+
+  // Debounced search: trigger fetchData 300ms after user stops typing
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (page === 1) {
+        fetchData()
+      } else {
+        setPage(1) // Reset to page 1 on search, which triggers fetchData via next effect
+      }
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchTerm])
 
   useEffect(() => {
     fetchData()
@@ -204,8 +227,26 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const fetchData = async () => {
     try {
       setLoading(true)
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(pageSize),
+      })
+
+      // Text search
+      if (searchTerm.trim()) {
+        params.set('search', searchTerm.trim())
+      }
+
+      // Domain filter from selected filter button
+      if (selectedFilter && selectedFilter !== 'all') {
+        const filter = definition.filters?.find((f: any) => f.id === selectedFilter)
+        if (filter?.domain) {
+          params.set('domain', JSON.stringify(filter.domain))
+        }
+      }
+
       const response = await fetch(
-        `http://localhost:3000/api/data/${definition.model}?page=${page}&limit=${pageSize}`,
+        `http://localhost:3000/api/data/${definition.model}?${params.toString()}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -228,6 +269,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
+    setPage(1)
     fetchData()
   }
 
@@ -265,15 +307,20 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       case 'active':
       case 'approved':
       case 'done':
+      case 'installed':
         return 'default'
       case 'inactive':
       case 'draft':
+      case 'available':
         return 'secondary'
       case 'suspended':
       case 'blocked':
       case 'cancelled':
       case 'rejected':
+      case 'disabled':
         return 'destructive'
+      case 'updating':
+        return 'outline'
       default:
         return 'outline'
     }
@@ -494,7 +541,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       {/* Search, Filters and Pagination */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          {definition.search && (
+          {definition.search !== false && (
             <form onSubmit={handleSearch} className="relative flex-1 max-w-sm">
               <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -506,7 +553,14 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
             </form>
           )}
           {definition.filters && definition.filters.length > 0 && (
-            <div className="flex gap-1">
+            <div className="flex gap-1 flex-wrap">
+              <Button
+                variant={selectedFilter === 'all' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setSelectedFilter('all')}
+              >
+                All
+              </Button>
               {definition.filters.map((filter: any) => (
                 <Button
                   key={filter.id}
@@ -553,8 +607,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               {Object.entries(definition.fields).map(([fieldName, fieldDef]: [string, any]) => (
                 <TableHead key={fieldName}>{fieldDef.string}</TableHead>
               ))}
-              {(definition.edit || definition.delete) && (
-                <TableHead className="w-10" />
+              {(definition.edit || definition.delete || boundActions.length > 0) && (
+                <TableHead className="text-end">Actions</TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -566,8 +620,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                   {Object.keys(definition.fields).map((_, j) => (
                     <TableCell key={j}><Skeleton className="h-4 w-24" /></TableCell>
                   ))}
-                  {(definition.edit || definition.delete) && (
-                    <TableCell><Skeleton className="h-4 w-4" /></TableCell>
+                  {(definition.edit || definition.delete || boundActions.length > 0) && (
+                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
                   )}
                 </TableRow>
               ))
@@ -588,7 +642,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                   className={onNavigate ? 'cursor-pointer hover:bg-muted/50' : ''}
                   onClick={() => onNavigate?.('form', item.id, 'view')}
                 >
-                  <TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selectedRecords.includes(item.id)}
                       onCheckedChange={(checked) => {
@@ -605,19 +659,29 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                       {renderFieldValue(item, fieldName, fieldDef)}
                     </TableCell>
                   ))}
-                  {(definition.edit || definition.delete) && (
+                  {(definition.edit || definition.delete || boundActions.length > 0) && (
                     <TableCell>
-                      <ActionButtons
-                        record={item}
-                        onOpen={onNavigate ? (record) => onNavigate('form', record.id, 'view') : undefined}
-                        onEdit={handleEdit}
-                        onDelete={handleDelete}
-                        onDuplicate={handleDuplicate}
-                        showOpen={!!onNavigate}
-                        showEdit={definition.edit !== false}
-                        showDelete={definition.delete !== false}
-                        showDuplicate={true}
-                      />
+                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                        <RecordActions
+                          record={item}
+                          actions={boundActions}
+                          onExecute={executeAction}
+                          isLoading={isActionLoading}
+                        />
+                        {(definition.edit || definition.delete) && (
+                          <ActionButtons
+                            record={item}
+                            onOpen={onNavigate ? (record) => onNavigate('form', record.id, 'view') : undefined}
+                            onEdit={handleEdit}
+                            onDelete={handleDelete}
+                            onDuplicate={handleDuplicate}
+                            showOpen={!!onNavigate}
+                            showEdit={definition.edit !== false}
+                            showDelete={definition.delete !== false}
+                            showDuplicate={true}
+                          />
+                        )}
+                      </div>
                     </TableCell>
                   )}
                 </TableRow>

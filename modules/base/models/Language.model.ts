@@ -11,8 +11,12 @@ export class Language extends BaseModel {
   static schema = {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
-    code: { type: 'string', required: true, unique: true, length: 10 },
-    isoCode: { type: 'string', required: true, unique: true, length: 10 },
+    // ISO 639
+    code: { type: 'string', required: true, unique: true, length: 10 },       // Short code (en, ar, fr)
+    isoCode: { type: 'string', required: true, unique: true, length: 10 },    // Locale code (en_US, ar_SA)
+    iso639_1: { type: 'string', length: 2 },                                   // ISO 639-1 two-letter (en, ar)
+    iso639_2: { type: 'string', length: 3 },                                   // ISO 639-2 three-letter (eng, ara)
+    iso639_3: { type: 'string', length: 3 },                                   // ISO 639-3 three-letter (eng, ara)
     name: { type: 'string', required: true, length: 100 },
     nativeName: { type: 'string', required: true, length: 100 },
 

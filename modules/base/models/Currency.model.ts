@@ -11,11 +11,13 @@ export class Currency extends BaseModel {
   static schema = {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
-    code: { type: 'string', required: true, unique: true, length: 3 },
-    number: { type: 'string', length: 3 },
+    // ISO 4217
+    code: { type: 'string', required: true, unique: true, length: 3 },       // ISO 4217 alpha (USD, EUR)
+    isoNumber: { type: 'string', length: 3 },                                 // ISO 4217 numeric (840, 978)
     name: { type: 'string', required: true, length: 100 },
     symbol: { type: 'string', required: true, length: 10 },
     nativeSymbol: { type: 'string', length: 10 },
+    minorUnit: { type: 'string', length: 50 },                                // e.g. "Cent", "Penny"
 
     decimals: { type: 'integer', default: 2 },
     decimalSeparator: { type: 'string', length: 1, default: '.' },
@@ -51,6 +53,7 @@ export class Currency extends BaseModel {
 
   static indexes = [
     { columns: ['code'] },
+    { columns: ['isoNumber'] },
     { columns: ['status'] },
     { columns: ['isDefault'] }
   ]
