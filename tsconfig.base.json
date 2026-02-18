@@ -1,0 +1,39 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "allowJs": false,
+    "noEmit": true,
+    "incremental": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "allowSyntheticDefaultImports": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "baseUrl": ".",
+    "paths": {
+      "@tedred/core": ["packages/core/src"],
+      "@tedred/database": ["packages/database/src"],
+      "@tedred/ui-core": ["packages/ui-core/src"],
+      "@tedred/ui-components": ["packages/ui-components/src"],
+      "@tedred/auth": ["packages/auth/src"],
+      "@tedred/config": ["packages/config/src"],
+      "@tedred/*": ["packages/*/src", "modules/*/src", "services/*/src"]
+    }
+  },
+  "exclude": ["node_modules", "dist", ".turbo", ".next", "coverage"]
+}

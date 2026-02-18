@@ -1,0 +1,77 @@
+import { BaseModel, Model } from '@tedred/core'
+
+@Model({
+  tableName: 'actions',
+  timestamps: true,
+  softDelete: false,
+  audit: true,
+  multiTenant: false
+})
+export class Action extends BaseModel {
+  static schema = {
+    id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
+
+    name: { type: 'string', required: true, length: 100 },
+    code: { type: 'string', unique: true, length: 100 },
+    description: { type: 'text' },
+
+    type: {
+      type: 'enum',
+      enumName: 'action_type_enum',
+      enum: ['window', 'url', 'server', 'client', 'report', 'wizard'],
+      required: true
+    },
+
+    model: { type: 'string', length: 100 },
+    viewId: { type: 'string', length: 100 },
+    viewMode: { type: 'string', length: 100, default: 'list,form' },
+    target: {
+      type: 'enum',
+      enumName: 'action_target_enum',
+      enum: ['current', 'new', 'modal', 'fullscreen'],
+      default: 'current'
+    },
+
+    url: { type: 'url' },
+    method: { type: 'string', length: 100 },
+    function: { type: 'string', length: 100 },
+
+    context: { type: 'jsonb' },
+    domain: { type: 'jsonb' },
+    options: { type: 'jsonb' },
+    params: { type: 'jsonb' },
+
+    groups: { type: 'array', arrayType: 'string' },
+    permissions: { type: 'array', arrayType: 'string' },
+
+    binding: {
+      type: 'enum',
+      enumName: 'action_binding_enum',
+      enum: ['action', 'action_multi', 'report', 'none'],
+      default: 'none'
+    },
+    bindingModel: { type: 'string', length: 100 },
+    bindingViewTypes: { type: 'array', arrayType: 'string' },
+
+    isActive: { type: 'boolean', default: true },
+    sequence: { type: 'integer', default: 10 },
+
+    icon: { type: 'string', length: 50 },
+    help: { type: 'text' },
+
+    metadata: { type: 'jsonb' },
+
+    createdAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
+    updatedAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
+
+    createdBy: { type: 'uuid' },
+    updatedBy: { type: 'uuid' }
+  }
+
+  static indexes = [
+    { columns: ['code'] },
+    { columns: ['model'] },
+    { columns: ['type'] },
+    { columns: ['bindingModel'] }
+  ]
+}

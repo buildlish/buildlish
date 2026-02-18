@@ -1,0 +1,59 @@
+import { AsyncLocalStorage } from 'async_hooks'
+import { db } from './connection'
+
+interface TenantInfo {
+  tenantId: string
+  userId?: string
+  permissions?: string[]
+}
+
+class TenantContextManager {
+  private storage = new AsyncLocalStorage<TenantInfo>()
+
+  run<T>(tenantInfo: TenantInfo, callback: () => T): T {
+    return this.storage.run(tenantInfo, callback)
+  }
+
+  async runAsync<T>(
+    tenantInfo: TenantInfo,
+    callback: () => Promise<T>
+  ): Promise<T> {
+    return this.storage.run(tenantInfo, callback)
+  }
+
+  getCurrentTenant(): TenantInfo | undefined {
+    return this.storage.getStore()
+  }
+
+  getTenantId(): string {
+    const tenant = this.getCurrentTenant()
+    if (!tenant?.tenantId) {
+      if (process.env.NODE_ENV === 'development') {
+        // Return default tenant in development
+        return process.env.DEFAULT_TENANT_ID || '00000000-0000-0000-0000-000000000000'
+      }
+      throw new Error('No tenant context available')
+    }
+    return tenant.tenantId
+  }
+
+  getUserId(): string | undefined {
+    return this.getCurrentTenant()?.userId
+  }
+
+  hasPermission(permission: string): boolean {
+    const tenant = this.getCurrentTenant()
+    return tenant?.permissions?.includes(permission) ?? false
+  }
+
+  setTenant(tenantInfo: TenantInfo): void {
+    // For testing and initial setup
+    (this.storage as any)._store = tenantInfo
+  }
+
+  clear(): void {
+    (this.storage as any)._store = undefined
+  }
+}
+
+export const TenantContext = new TenantContextManager()

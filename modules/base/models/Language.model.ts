@@ -1,0 +1,56 @@
+import { BaseModel, Model } from '@tedred/core'
+
+@Model({
+  tableName: 'languages',
+  timestamps: true,
+  softDelete: false,
+  audit: false,
+  multiTenant: false
+})
+export class Language extends BaseModel {
+  static schema = {
+    id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
+
+    code: { type: 'string', required: true, unique: true, length: 10 },
+    isoCode: { type: 'string', required: true, unique: true, length: 5 },
+    name: { type: 'string', required: true, length: 100 },
+    nativeName: { type: 'string', required: true, length: 100 },
+
+    direction: {
+      type: 'enum',
+      enumName: 'language_direction_enum',
+      enum: ['ltr', 'rtl'],
+      default: 'ltr'
+    },
+
+    status: {
+      type: 'enum',
+      enumName: 'language_status_enum',
+      enum: ['active', 'inactive'],
+      default: 'active'
+    },
+
+    isDefault: { type: 'boolean', default: false },
+
+    countryCode: { type: 'string', length: 2 },
+    region: { type: 'string', length: 100 },
+
+    dateFormat: { type: 'string', length: 50, default: 'MM/DD/YYYY' },
+    timeFormat: { type: 'string', length: 50, default: '12h' },
+    numberFormat: { type: 'string', length: 50 },
+    decimalSeparator: { type: 'string', length: 1, default: '.' },
+    thousandsSeparator: { type: 'string', length: 1, default: ',' },
+
+    translations: { type: 'jsonb' },
+
+    createdAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
+    updatedAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' }
+  }
+
+  static indexes = [
+    { columns: ['code'] },
+    { columns: ['isoCode'] },
+    { columns: ['status'] },
+    { columns: ['isDefault'] }
+  ]
+}

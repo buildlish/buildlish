@@ -1,0 +1,178 @@
+import type { Express, Request, Response } from 'express'
+import { ModuleModel } from '../models/Module.model'
+import type { ModuleInterface } from '../models/Module.model'
+import * as fs from 'fs'
+import * as path from 'path'
+
+export function registerRoutes(app: Express): void {
+  // Get all modules
+  app.get('/api/modules', async (req: Request, res: Response) => {
+    try {
+      const modules = await ModuleModel.findAll({
+        orderBy: { name: 'asc' }
+      })
+      res.json({ success: true, data: modules })
+    } catch (error) {
+      console.error('Error fetching modules:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch modules' })
+    }
+  })
+
+  // Discover modules from filesystem
+  app.get('/api/modules/discover', async (req: Request, res: Response) => {
+    try {
+      const discoveredModules = await discoverModules()
+      res.json({ success: true, data: discoveredModules })
+    } catch (error) {
+      console.error('Error discovering modules:', error)
+      res.status(500).json({ success: false, error: 'Failed to discover modules' })
+    }
+  })
+
+  // Install a module
+  app.post('/api/modules/:code/install', async (req: Request, res: Response) => {
+    try {
+      const { code } = req.params
+      const module = await ModuleModel.findOne<ModuleInterface>({ code })
+
+      if (!module) {
+        return res.status(404).json({ success: false, error: 'Module not found' })
+      }
+
+      if (module.status === 'installed') {
+        return res.status(400).json({ success: false, error: 'Module already installed' })
+      }
+
+      await ModuleModel.update(module.id!, {
+        status: 'installed',
+        installDate: new Date(),
+        isActive: true
+      })
+
+      res.json({ success: true, message: 'Module installed successfully' })
+    } catch (error) {
+      console.error('Error installing module:', error)
+      res.status(500).json({ success: false, error: 'Failed to install module' })
+    }
+  })
+
+  // Enable/disable a module
+  app.patch('/api/modules/:code/toggle', async (req: Request, res: Response) => {
+    try {
+      const { code } = req.params
+      const module = await ModuleModel.findOne<ModuleInterface>({ code })
+
+      if (!module) {
+        return res.status(404).json({ success: false, error: 'Module not found' })
+      }
+
+      if (module.isSystem) {
+        return res.status(400).json({ success: false, error: 'Cannot disable system modules' })
+      }
+
+      await ModuleModel.update(module.id!, {
+        isActive: !module.isActive,
+        status: !module.isActive ? 'installed' : 'disabled'
+      })
+
+      res.json({ success: true, message: `Module ${!module.isActive ? 'enabled' : 'disabled'} successfully` })
+    } catch (error) {
+      console.error('Error toggling module:', error)
+      res.status(500).json({ success: false, error: 'Failed to toggle module' })
+    }
+  })
+
+  // Get module details
+  app.get('/api/modules/:code', async (req: Request, res: Response) => {
+    try {
+      const { code } = req.params
+      const module = await ModuleModel.findOne({ code })
+
+      if (!module) {
+        return res.status(404).json({ success: false, error: 'Module not found' })
+      }
+
+      res.json({ success: true, data: module })
+    } catch (error) {
+      console.error('Error fetching module:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch module' })
+    }
+  })
+}
+
+async function discoverModules(): Promise<any[]> {
+  const discovered: any[] = []
+  const projectRoot = process.cwd()
+
+  // Check modules directory
+  const modulesPath = path.join(projectRoot, 'modules')
+  if (fs.existsSync(modulesPath)) {
+    const moduleDirectories = fs.readdirSync(modulesPath, { withFileTypes: true })
+      .filter(dirent => dirent.isDirectory())
+      .map(dirent => dirent.name)
+
+    for (const moduleName of moduleDirectories) {
+      const modulePath = path.join(modulesPath, moduleName)
+      const packageJsonPath = path.join(modulePath, 'package.json')
+
+      if (fs.existsSync(packageJsonPath)) {
+        try {
+          const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
+          discovered.push({
+            name: packageJson.description || moduleName,
+            code: moduleName,
+            description: packageJson.description,
+            version: packageJson.version || '1.0.0',
+            type: 'application',
+            status: 'available',
+            isActive: false,
+            isSystem: ['base', 'web', 'apps'].includes(moduleName),
+            path: `/modules/${moduleName}`,
+            dependencies: [],
+            author: packageJson.author || 'Unknown',
+            category: 'Application'
+          })
+        } catch (error) {
+          console.error(`Error reading package.json for module ${moduleName}:`, error)
+        }
+      }
+    }
+  }
+
+  // Check addons directory
+  const addonsPath = path.join(projectRoot, 'addons')
+  if (fs.existsSync(addonsPath)) {
+    const addonDirectories = fs.readdirSync(addonsPath, { withFileTypes: true })
+      .filter(dirent => dirent.isDirectory())
+      .map(dirent => dirent.name)
+
+    for (const addonName of addonDirectories) {
+      const addonPath = path.join(addonsPath, addonName)
+      const packageJsonPath = path.join(addonPath, 'package.json')
+
+      if (fs.existsSync(packageJsonPath)) {
+        try {
+          const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'))
+          discovered.push({
+            name: packageJson.description || addonName,
+            code: addonName,
+            description: packageJson.description,
+            version: packageJson.version || '1.0.0',
+            type: 'addon',
+            status: 'available',
+            isActive: false,
+            isSystem: false,
+            path: `/addons/${addonName}`,
+            dependencies: [],
+            author: packageJson.author || 'Unknown',
+            category: 'Addon'
+          })
+        } catch (error) {
+          console.error(`Error reading package.json for addon ${addonName}:`, error)
+        }
+      }
+    }
+  }
+
+  return discovered
+}

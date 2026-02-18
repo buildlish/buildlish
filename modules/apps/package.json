@@ -1,0 +1,21 @@
+{
+  "name": "@tedred/module-apps",
+  "version": "1.0.0",
+  "description": "Apps management module for Tedred ERP",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@tedred/core": "workspace:*",
+    "@tedred/module-base": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^20.19.33",
+    "@types/express": "^4.17.21"
+  }
+}

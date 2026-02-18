@@ -1,0 +1,189 @@
+import React from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import { Separator } from '@/components/ui/separator'
+
+interface Module {
+  id: string
+  name: string
+  version: string
+  description: string
+  status: 'installed' | 'available' | 'upgrading' | 'installing'
+  enabled: boolean
+  category: string
+  author: string
+  dependencies: string[]
+  models: string[]
+  fields: Record<string, any>
+  views: string[]
+  size?: string
+  lastUpdated?: string
+}
+
+interface ModuleDetailsProps {
+  module: Module
+  onClose: () => void
+  onAction: (moduleId: string, action: 'install' | 'uninstall' | 'enable' | 'disable' | 'upgrade') => void
+}
+
+export const ModuleDetails: React.FC<ModuleDetailsProps> = ({ module, onClose, onAction }) => {
+  const isSystemModule = (moduleId: string) => {
+    return moduleId === 'base' || moduleId === 'web'
+  }
+
+  return (
+    <Dialog open onOpenChange={onClose}>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{module.name}</DialogTitle>
+          <p className="text-sm text-muted-foreground">
+            {module.category} &bull; v{module.version}
+          </p>
+        </DialogHeader>
+
+        <div className="space-y-6">
+          {/* Overview */}
+          <div>
+            <h3 className="text-base font-semibold mb-3">Overview</h3>
+            <p className="text-muted-foreground mb-4">{module.description}</p>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card>
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Version</div>
+                  <div className="font-medium text-sm">{module.version}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Author</div>
+                  <div className="font-medium text-sm">{module.author}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Size</div>
+                  <div className="font-medium text-sm">{module.size}</div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-3">
+                  <div className="text-xs text-muted-foreground">Last Updated</div>
+                  <div className="font-medium text-sm">{module.lastUpdated}</div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Dependencies */}
+          {module.dependencies.length > 0 && (
+            <>
+              <div>
+                <h3 className="text-base font-semibold mb-3">Dependencies</h3>
+                <div className="flex flex-wrap gap-2">
+                  {module.dependencies.map((dep) => (
+                    <Badge key={dep} variant="outline">{dep}</Badge>
+                  ))}
+                </div>
+              </div>
+              <Separator />
+            </>
+          )}
+
+          {/* Models */}
+          <div>
+            <h3 className="text-base font-semibold mb-3">Data Models</h3>
+            <div className="space-y-3">
+              {module.models.map((model) => (
+                <Card key={model}>
+                  <CardContent className="p-4">
+                    <h4 className="font-medium mb-2">{model}</h4>
+                    {module.fields[model] && (
+                      <div className="flex flex-wrap gap-2">
+                        {module.fields[model].map((field: string) => (
+                          <Badge key={field} variant="secondary" className="text-xs">
+                            {field}
+                          </Badge>
+                        ))}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+
+          <Separator />
+
+          {/* Views */}
+          <div>
+            <h3 className="text-base font-semibold mb-3">Views</h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {module.views.map((view) => (
+                <Card key={view}>
+                  <CardContent className="p-3">
+                    <span className="font-medium text-sm">{view.replace(/_/g, ' ')}</span>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2 sm:gap-0">
+          {module.status === 'available' && (
+            <Button
+              onClick={() => {
+                onAction(module.id, 'install')
+                onClose()
+              }}
+            >
+              Install Module
+            </Button>
+          )}
+          {module.status === 'installed' && (
+            <>
+              {!isSystemModule(module.id) ? (
+                <Button
+                  variant={module.enabled ? 'destructive' : 'default'}
+                  onClick={() => {
+                    onAction(module.id, module.enabled ? 'disable' : 'enable')
+                    onClose()
+                  }}
+                >
+                  {module.enabled ? 'Disable' : 'Enable'}
+                </Button>
+              ) : (
+                <Button variant="secondary" disabled>
+                  System Module
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => {
+                  onAction(module.id, 'upgrade')
+                  onClose()
+                }}
+              >
+                Upgrade
+              </Button>
+            </>
+          )}
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
