@@ -30,10 +30,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { LogOut, ChevronsUpDown, Moon, Sun, Languages, ArrowLeft, LayoutGrid } from 'lucide-react'
+import { NotificationBell } from '../notifications/NotificationBell'
 import * as LucideIcons from 'lucide-react'
 import { useThemeStore } from '@/stores/theme'
 import { useNavigationStore } from '@/stores/navigation'
 import { ViewRenderer } from '../views/ViewRenderer'
+import { DiscussPage } from '../discuss/DiscussPage'
 
 interface DashboardProps {
   user: any
@@ -60,6 +62,27 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
   const getActiveMenuItem = useNavigationStore((s) => s.getActiveMenuItem)
   const navigateToHome = useNavigationStore((s) => s.navigateToHome)
   const navigateToList = useNavigationStore((s) => s.navigateToList)
+  const apps = useNavigationStore((s) => s.apps)
+  const setApps = useNavigationStore((s) => s.setApps)
+
+  // Always fetch apps on mount so navigation works after page reload
+  React.useEffect(() => {
+    if (apps.length > 0) return
+    fetch('http://localhost:3000/api/data/apps?limit=100', {
+      headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+    })
+      .then((r) => r.json())
+      .then((result) => {
+        const appData = (result.data || []).map((a: any) => ({
+          id: a.id, name: a.name, code: a.code, description: a.description,
+          icon: a.icon, color: a.color, category: a.category,
+          module: a.module, sequence: a.sequence || 10, status: a.status || 'active',
+        }))
+        appData.sort((a: any, b: any) => a.sequence - b.sequence)
+        setApps(appData)
+      })
+      .catch(() => {})
+  }, [token])
 
   const activeApp = getActiveApp()
   const activeMenuItem = getActiveMenuItem()
@@ -69,7 +92,8 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
     return (
       <div className="h-screen flex flex-col bg-background">
         <header className="flex h-14 shrink-0 items-center gap-3 border-b px-6">
-          <div className="ms-auto">
+          <div className="ms-auto flex items-center gap-1">
+            <NotificationBell token={token} />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="sm" className="gap-2">
@@ -112,6 +136,11 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
   const AppIcon = getIconComponent(activeApp?.icon)
 
   const renderContent = () => {
+    // Special-case: Discuss app renders its own full-page component
+    if (activeAppCode === 'discuss') {
+      return <DiscussPage token={token} />
+    }
+
     if (!activeMenuCode || !activeMenuItem) {
       return (
         <div className="flex items-center justify-center h-full">
@@ -196,7 +225,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
         <SidebarRail />
       </Sidebar>
 
-      <SidebarInset>
+      <SidebarInset className="overflow-hidden">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <SidebarTrigger className="-ms-1" />
           <Separator orientation="vertical" className="me-2 h-4" />
@@ -237,9 +266,12 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
               )}
             </BreadcrumbList>
           </Breadcrumb>
+          <div className="ms-auto">
+            <NotificationBell token={token} />
+          </div>
         </header>
 
-        <main className="flex-1 overflow-auto p-4 md:p-6">
+        <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           {renderContent()}
         </main>
       </SidebarInset>

@@ -1,9 +1,9 @@
 import React from 'react'
 import { ViewRegistry } from './core/ViewRegistry'
-import { ListView } from './components/views/ListView'
-import { FormView } from './components/views/FormView'
-import { KanbanView } from './components/views/KanbanView'
-import { CalendarView } from './components/views/CalendarView'
+import { ListView } from './components/views/list/ListView'
+import { FormView } from './components/views/form/FormView'
+import { KanbanView } from './components/views/kanban/KanbanView'
+import { CalendarView } from './components/views/calendar/CalendarView'
 
 // Register default view components
 ViewRegistry.registerDefaultComponent('list', ListView)
@@ -19,10 +19,10 @@ export { ViewBuilder, DynamicView } from './core/ViewBuilder'
 export * from './types/view.types'
 
 // Export components
-export { ListView } from './components/views/ListView'
-export { FormView } from './components/views/FormView'
-export { KanbanView } from './components/views/KanbanView'
-export { CalendarView } from './components/views/CalendarView'
+export { ListView } from './components/views/list/ListView'
+export { FormView } from './components/views/form/FormView'
+export { KanbanView } from './components/views/kanban/KanbanView'
+export { CalendarView } from './components/views/calendar/CalendarView'
 
 // Main App component for rendering views
 export const ViewRenderer: React.FC<{

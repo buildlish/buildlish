@@ -163,7 +163,7 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
     const { menuItems, activeAppCode, apps } = get()
     if (!activeAppCode) return []
     const app = apps.find((a) => a.code === activeAppCode)
-    if (!app) return menuItems
+    if (!app) return []
     return menuItems.filter((m) => m.appId === app.id)
   },
 

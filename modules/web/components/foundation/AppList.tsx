@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useCallback } from 'react'
 import { useNavigationStore, type AppItem } from '@/stores/navigation'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Search } from 'lucide-react'
+import { Search, GripVertical } from 'lucide-react'
 import * as LucideIcons from 'lucide-react'
+import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd'
 
 interface AppListProps {
   token: string
@@ -26,6 +27,10 @@ export const AppList: React.FC<AppListProps> = ({ token }) => {
   const navigateToApp = useNavigationStore((s) => s.navigateToApp)
 
   useEffect(() => {
+    if (apps.length > 0) {
+      setLoading(false)
+      return
+    }
     const fetchApps = async () => {
       try {
         const response = await fetch('http://localhost:3000/api/data/apps?limit=100', {
@@ -59,7 +64,7 @@ export const AppList: React.FC<AppListProps> = ({ token }) => {
     }
 
     fetchApps()
-  }, [token])
+  }, [token, apps.length])
 
   const activeApps = apps.filter((a) => a.status === 'active')
   const filtered = search
@@ -70,19 +75,43 @@ export const AppList: React.FC<AppListProps> = ({ token }) => {
       )
     : activeApps
 
-  // Group apps by category
-  const grouped = new Map<string, AppItem[]>()
-  for (const app of filtered) {
-    const cat = app.category || ''
-    if (!grouped.has(cat)) grouped.set(cat, [])
-    grouped.get(cat)!.push(app)
-  }
+  const onDragEnd = useCallback(
+    (result: DropResult) => {
+      if (!result.destination || result.source.index === result.destination.index) return
+      if (search) return // Don't reorder while searching
+
+      const reordered = Array.from(activeApps)
+      const [moved] = reordered.splice(result.source.index, 1)
+      if (!moved) return
+      reordered.splice(result.destination.index, 0, moved)
+
+      // Update sequences
+      const updated = reordered.map((app, idx) => ({ ...app, sequence: (idx + 1) * 10 }))
+
+      // Merge back with inactive apps
+      const inactive = apps.filter((a) => a.status !== 'active')
+      setApps([...updated, ...inactive])
+
+      // Persist to backend
+      for (const app of updated) {
+        fetch(`http://localhost:3000/api/data/apps/${app.id}`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ sequence: app.sequence }),
+        }).catch(() => {})
+      }
+    },
+    [activeApps, apps, search, token, setApps]
+  )
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center min-h-full bg-background px-4 py-12">
+      <div className="flex flex-col items-center min-h-full bg-background px-6 py-12">
         <Skeleton className="h-10 w-full max-w-md mb-10" />
-        <div className="w-full max-w-5xl grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
+        <div className="w-full max-w-3xl mx-auto grid grid-cols-6 gap-4">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <Skeleton key={i} className="h-28 rounded-xl" />
           ))}
@@ -91,8 +120,10 @@ export const AppList: React.FC<AppListProps> = ({ token }) => {
     )
   }
 
+  const isDragDisabled = !!search
+
   return (
-    <div className="flex flex-col items-center min-h-full bg-background px-4 py-12">
+    <div className="flex flex-col items-center min-h-full bg-background px-6 py-12">
       {/* Search */}
       <div className="w-full max-w-md mb-10">
         <div className="relative">
@@ -106,39 +137,57 @@ export const AppList: React.FC<AppListProps> = ({ token }) => {
         </div>
       </div>
 
-      {/* App grid grouped by category */}
-      <div className="w-full max-w-5xl space-y-10">
-        {Array.from(grouped.entries()).map(([category, categoryApps]) => (
-          <div key={category || '__uncategorized'}>
-            {category && (
-              <h3 className="text-sm font-medium text-muted-foreground uppercase tracking-wider mb-4 px-1">
-                {category}
-              </h3>
+      {/* App grid with drag-and-drop */}
+      <div className="w-full">
+        <DragDropContext onDragEnd={onDragEnd}>
+          <Droppable droppableId="app-grid" direction="horizontal">
+            {(provided) => (
+              <div
+                ref={provided.innerRef}
+                {...provided.droppableProps}
+                className="grid grid-cols-6 gap-4 max-w-3xl mx-auto"
+              >
+                {filtered.map((app, index) => {
+                  const Icon = getIconComponent(app.icon)
+                  return (
+                    <Draggable key={app.id} draggableId={app.id} index={index} isDragDisabled={isDragDisabled}>
+                      {(provided, snapshot) => (
+                        <div
+                          ref={provided.innerRef}
+                          {...provided.draggableProps}
+                          className={`group relative flex flex-col items-center gap-2 p-4 rounded-xl border bg-card hover:bg-accent hover:shadow-md transition-all duration-200 cursor-pointer ${
+                            snapshot.isDragging ? 'shadow-lg ring-2 ring-primary/30 z-50' : ''
+                          }`}
+                          onClick={() => !snapshot.isDragging && navigateToApp(app.code)}
+                        >
+                          {/* Drag handle */}
+                          <div
+                            {...provided.dragHandleProps}
+                            className="absolute top-1 right-1 p-0.5 rounded opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <GripVertical className="h-3.5 w-3.5 text-muted-foreground" />
+                          </div>
+
+                          <div
+                            className="flex h-12 w-12 items-center justify-center rounded-xl transition-transform group-hover:scale-110"
+                            style={{ backgroundColor: app.color || 'hsl(var(--primary))' }}
+                          >
+                            <Icon className="h-6 w-6 text-white" />
+                          </div>
+                          <span className="text-xs font-medium text-center text-foreground leading-tight">
+                            {app.name}
+                          </span>
+                        </div>
+                      )}
+                    </Draggable>
+                  )
+                })}
+                {provided.placeholder}
+              </div>
             )}
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
-              {categoryApps.map((app) => {
-                const Icon = getIconComponent(app.icon)
-                return (
-                  <button
-                    key={app.id}
-                    onClick={() => navigateToApp(app.code)}
-                    className="group flex flex-col items-center gap-2 p-4 rounded-xl border bg-card hover:bg-accent hover:shadow-md transition-all duration-200 cursor-pointer"
-                  >
-                    <div
-                      className="flex h-14 w-14 items-center justify-center rounded-xl transition-transform group-hover:scale-110"
-                      style={{ backgroundColor: app.color || 'hsl(var(--primary))' }}
-                    >
-                      <Icon className="h-7 w-7 text-white" />
-                    </div>
-                    <span className="text-xs font-medium text-center text-foreground leading-tight">
-                      {app.name}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-        ))}
+          </Droppable>
+        </DragDropContext>
 
         {filtered.length === 0 && (
           <div className="text-center py-16 text-muted-foreground">

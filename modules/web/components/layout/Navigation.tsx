@@ -45,7 +45,7 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
   useEffect(() => {
     const fetchMenus = async () => {
       try {
-        const response = await fetch('http://localhost:3000/api/menus', {
+        const response = await fetch('http://localhost:3000/api/menus?limit=100', {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -113,11 +113,11 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
     fetchMenus()
   }, [token])
 
-  // Filter menus by active app
+  // Filter menus by active app — only show menus belonging to the selected app
   const getFilteredMenus = (): MenuItem[] => {
-    if (!activeAppCode) return allMenus
+    if (!activeAppCode) return []
     const app = apps.find((a) => a.code === activeAppCode)
-    if (!app) return allMenus
+    if (!app) return []
     return allMenus.filter((m) => m.appId === app.id)
   }
 

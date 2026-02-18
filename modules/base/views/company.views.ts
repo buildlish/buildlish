@@ -49,6 +49,7 @@ export const companyViews = [
         timezone: { type: 'string', string: 'Timezone' },
         foundedDate: { type: 'date', string: 'Founded Date' },
         incorporationDate: { type: 'date', string: 'Incorporation Date' },
+        chatter: { widget: 'chatter' },
       },
       layout: {
         header: [
@@ -66,6 +67,9 @@ export const companyViews = [
             { string: 'Legal', columns: 2, fields: ['registrationNumber', 'taxId', 'vatNumber'] },
             { string: 'Defaults', columns: 2, fields: ['defaultCurrency', 'defaultLanguage', 'timezone'] },
           ]},
+        ],
+        footer: [
+          { fields: ['chatter'] }
         ],
       },
     }

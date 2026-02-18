@@ -30,6 +30,12 @@ export class BaseModule {
       const { BaseModel } = await import('@tedred/core')
       await BaseModel.createAllTables()
 
+      // Create audit_logs table if audit logging is enabled
+      if (process.env.ENABLE_AUDIT_LOG === 'true') {
+        const { AuditLog } = await import('@tedred/core')
+        await AuditLog.createAuditTable()
+      }
+
       this.initialized = true
       logger.info('✅ Base module initialized successfully with automatic table creation')
     } catch (error) {
@@ -90,6 +96,9 @@ export class BaseModule {
 
     // Seed actions
     await this.seedActions()
+
+    // Seed permissions, roles, groups
+    await this.seedPermissions()
 
     logger.info('Base module data seeded successfully')
   }
@@ -199,7 +208,7 @@ export class BaseModule {
 
     // Remove deprecated menus
     try {
-      const deprecated = ['dashboard', 'settings']
+      const deprecated = ['dashboard', 'settings', 'settings_group']
       for (const code of deprecated) {
         const old = await MenuModel.findAll({ where: { code }, limit: 1 })
         if (old.length > 0) await MenuModel.delete((old[0] as any).id)
@@ -281,6 +290,31 @@ export class BaseModule {
       })
     }
 
+    // ── Category: Access Control ──
+    const accessGroup = await upsertMenu({
+      name: 'Access Control', code: 'access_control', sequence: 25, level: 0,
+      type: 'group', icon: 'shield', is_active: true, app_id: appId,
+      metadata: { defaultOpen: false }
+    })
+
+    const accessChildren = [
+      { name: 'Groups', code: 'groups', model: 'Group', view_id: 'group.list', view_type: 'list', icon: 'users', sequence: 1 },
+      { name: 'Roles', code: 'roles', model: 'Role', view_id: 'role.list', view_type: 'list', icon: 'shield-check', sequence: 2 },
+      { name: 'Permissions', code: 'permissions', model: 'Permission', view_id: 'permission.list', view_type: 'list', icon: 'key', sequence: 3 },
+    ]
+
+    for (const child of accessChildren) {
+      await upsertMenu({
+        ...child,
+        parent_id: (accessGroup as any)?.id,
+        app_id: appId,
+        level: 1,
+        type: 'menu',
+        action_type: 'view',
+        is_active: true,
+      })
+    }
+
     // ── Category: Monitoring ──
     const monitorGroup = await upsertMenu({
       name: 'Monitoring', code: 'monitor_group', sequence: 30, level: 0,
@@ -291,6 +325,7 @@ export class BaseModule {
     const monitorChildren = [
       { name: 'Activities', code: 'activities', model: 'Activity', view_id: 'activity.list', view_type: 'list', icon: 'activity', sequence: 1 },
       { name: 'Sessions', code: 'sessions', model: 'Session', view_id: 'session.list', view_type: 'list', icon: 'monitor', sequence: 2 },
+      { name: 'Log Messages', code: 'log_messages', model: 'LogMessage', view_id: 'logmessage.list', view_type: 'list', icon: 'message-square', sequence: 3 },
     ]
 
     for (const child of monitorChildren) {
@@ -314,16 +349,23 @@ export class BaseModule {
       return
     }
 
+    logger.info('Starting action seed...')
+
     const upsertAction = async (data: any) => {
       try {
         const existing = await ActionModel.findAll({ where: { code: data.code }, limit: 1 })
         if (existing.length === 0) {
-          return await ActionModel.create(data)
+          const result = await ActionModel.create(data)
+          logger.info(`  Created action: ${data.code}`)
+          return result
         }
         const record = existing[0] as any
         await ActionModel.update(record.id, data)
+        logger.info(`  Updated action: ${data.code}`)
         return { ...record, ...data, id: record.id }
-      } catch (e) {
+      } catch (e: any) {
+        logger.error(`Failed to upsert action "${data.code}": ${e.message}`)
+        logger.error(`  Stack: ${e.stack}`)
         return null
       }
     }
@@ -408,6 +450,199 @@ export class BaseModule {
     }
 
     logger.info(`Seeded ${moduleActions.length + appActions.length} actions`)
+  }
+
+  private static async seedPermissions(): Promise<void> {
+    const { ModelRegistry } = await import('@tedred/core')
+    const PermissionModel = ModelRegistry.getAllModels().get('permissions')
+    const RoleModel = ModelRegistry.getAllModels().get('roles')
+    const GroupModel = ModelRegistry.getAllModels().get('groups')
+    const RolePermissionModel = ModelRegistry.getAllModels().get('role_permissions')
+    const GroupRoleModel = ModelRegistry.getAllModels().get('group_roles')
+    const UserGroupModel = ModelRegistry.getAllModels().get('user_groups')
+
+    if (!PermissionModel || !RoleModel || !GroupModel || !RolePermissionModel || !GroupRoleModel || !UserGroupModel) {
+      logger.warn('Permission models not found, skipping permission seed')
+      return
+    }
+
+    // 1. Generate CRUD permissions for ALL registered models
+    const allModels = ModelRegistry.getAllModels()
+    const actions = ['create', 'read', 'update', 'delete', 'list', 'export', 'import']
+    const permissionIds: Record<string, string> = {}
+
+    for (const [tableName] of allModels) {
+      for (const action of actions) {
+        const code = `${tableName}:${action}`
+        const name = `${action.charAt(0).toUpperCase() + action.slice(1)} ${tableName}`
+        try {
+          const existing = await PermissionModel.findAll({ where: { code }, limit: 1 })
+          let perm: any
+          if (existing.length === 0) {
+            perm = await PermissionModel.create({ name, code, resource: tableName, action, module: 'base', is_active: true })
+          } else {
+            perm = existing[0]
+          }
+          permissionIds[code] = perm.id
+        } catch {
+          // Skip duplicates
+        }
+      }
+    }
+
+    // 2. Seed default roles
+    const defaultRoles = [
+      { name: 'Super Admin', code: 'super_admin', description: 'Full system access', sequence: 1 },
+      { name: 'Admin', code: 'admin', description: 'Administrative access', sequence: 2 },
+      { name: 'Manager', code: 'manager', description: 'Manager level access', sequence: 3 },
+      { name: 'User', code: 'user', description: 'Basic user access', sequence: 4 },
+      { name: 'Guest', code: 'guest', description: 'Read-only access', sequence: 5 },
+    ]
+
+    const roleIds: Record<string, string> = {}
+    for (const roleData of defaultRoles) {
+      try {
+        const existing = await RoleModel.findAll({ where: { code: roleData.code }, limit: 1 })
+        let role: any
+        if (existing.length === 0) {
+          role = await RoleModel.create({ ...roleData, is_active: true })
+        } else {
+          role = existing[0]
+        }
+        roleIds[roleData.code] = role.id
+      } catch {
+        // Skip
+      }
+    }
+
+    // 3. Assign permissions to roles
+    const assignPermToRole = async (roleCode: string, permCode: string) => {
+      if (!roleIds[roleCode] || !permissionIds[permCode]) return
+      try {
+        const exists = await RolePermissionModel.findAll({
+          where: { role_id: roleIds[roleCode], permission_id: permissionIds[permCode] }, limit: 1
+        })
+        if (exists.length === 0) {
+          await RolePermissionModel.create({ role_id: roleIds[roleCode], permission_id: permissionIds[permCode] })
+        }
+      } catch {
+        // Skip duplicates
+      }
+    }
+
+    // super_admin gets ALL permissions
+    for (const code of Object.keys(permissionIds)) {
+      await assignPermToRole('super_admin', code)
+    }
+
+    // admin gets permissions for admin-relevant resources
+    const adminResources = ['users', 'roles', 'permissions', 'groups', 'user_groups', 'group_roles', 'role_permissions',
+      'settings', 'menus', 'views', 'configs', 'activities', 'sessions', 'apps', 'actions', 'log_messages',
+      'companies', 'departments', 'branches']
+    for (const resource of adminResources) {
+      for (const action of actions) {
+        await assignPermToRole('admin', `${resource}:${action}`)
+      }
+    }
+
+    // manager gets all CRUD on data resources
+    const managerResources = ['companies', 'departments', 'branches', 'users', 'currencies', 'languages', 'countries', 'states', 'cities', 'sequences']
+    for (const resource of managerResources) {
+      for (const action of actions) {
+        await assignPermToRole('manager', `${resource}:${action}`)
+      }
+    }
+
+    // user gets read/list on most resources
+    for (const [tableName] of allModels) {
+      await assignPermToRole('user', `${tableName}:read`)
+      await assignPermToRole('user', `${tableName}:list`)
+    }
+
+    // 4. Seed default groups
+    const defaultGroups = [
+      { name: 'Administration / Settings', code: 'admin_settings', category: 'Administration', description: 'Full administrative access', sequence: 1 },
+      { name: 'Administration / Access Rights', code: 'admin_access', category: 'Administration', description: 'Manage users, groups, and permissions', sequence: 2 },
+      { name: 'Internal User', code: 'internal_user', category: 'General', description: 'Basic internal user access', sequence: 3 },
+      { name: 'Portal User', code: 'portal_user', category: 'General', description: 'External portal access', sequence: 4 },
+    ]
+
+    const groupIds: Record<string, string> = {}
+    for (const groupData of defaultGroups) {
+      try {
+        const existing = await GroupModel.findAll({ where: { code: groupData.code }, limit: 1 })
+        let group: any
+        if (existing.length === 0) {
+          group = await GroupModel.create({ ...groupData, is_active: true })
+        } else {
+          group = existing[0]
+        }
+        groupIds[groupData.code] = group.id
+      } catch {
+        // Skip
+      }
+    }
+
+    // 5. Assign roles to groups
+    const assignRoleToGroup = async (groupCode: string, roleCode: string) => {
+      if (!groupIds[groupCode] || !roleIds[roleCode]) return
+      try {
+        const exists = await GroupRoleModel.findAll({
+          where: { group_id: groupIds[groupCode], role_id: roleIds[roleCode] }, limit: 1
+        })
+        if (exists.length === 0) {
+          await GroupRoleModel.create({ group_id: groupIds[groupCode], role_id: roleIds[roleCode] })
+        }
+      } catch {
+        // Skip
+      }
+    }
+
+    await assignRoleToGroup('admin_settings', 'super_admin')
+    await assignRoleToGroup('admin_access', 'admin')
+    await assignRoleToGroup('internal_user', 'user')
+    await assignRoleToGroup('portal_user', 'guest')
+
+    // 6. Migrate existing users: assign all users to internal_user, admins to admin_settings
+    const UserModel = ModelRegistry.getAllModels().get('users')
+    if (UserModel) {
+      try {
+        const allUsers = await UserModel.findAll({ limit: 1000 })
+        for (const user of allUsers as any[]) {
+          // All users get internal_user group
+          if (groupIds['internal_user']) {
+            try {
+              const exists = await UserGroupModel.findAll({
+                where: { user_id: user.id, group_id: groupIds['internal_user'] }, limit: 1
+              })
+              if (exists.length === 0) {
+                await UserGroupModel.create({ user_id: user.id, group_id: groupIds['internal_user'] })
+              }
+            } catch { /* skip */ }
+          }
+
+          // Users with legacy admin roles get admin_settings group
+          const legacyRoles = user.roles || []
+          if (legacyRoles.includes('super_admin') || legacyRoles.includes('admin') || user.type === 'admin') {
+            if (groupIds['admin_settings']) {
+              try {
+                const exists = await UserGroupModel.findAll({
+                  where: { user_id: user.id, group_id: groupIds['admin_settings'] }, limit: 1
+                })
+                if (exists.length === 0) {
+                  await UserGroupModel.create({ user_id: user.id, group_id: groupIds['admin_settings'] })
+                }
+              } catch { /* skip */ }
+            }
+          }
+        }
+      } catch {
+        // Skip migration errors
+      }
+    }
+
+    const permCount = Object.keys(permissionIds).length
+    logger.info(`Seeded ${permCount} permissions, ${defaultRoles.length} roles, ${defaultGroups.length} groups`)
   }
 
   private static async seedViews(): Promise<void> {

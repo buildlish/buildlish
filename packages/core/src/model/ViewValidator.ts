@@ -87,7 +87,7 @@ export class ViewValidator {
   }
 
   private static validateFieldConfig(
-    modelName: string,
+    _modelName: string,
     viewName: string,
     fieldName: string,
     fieldConfig: any,
@@ -113,10 +113,10 @@ export class ViewValidator {
   }
 
   private static validateViewTypeSpecificFields(
-    modelName: string,
+    _modelName: string,
     viewName: string,
     viewDef: ViewDefinition[string],
-    errors: string[],
+    _errors: string[],
     warnings: string[]
   ): void {
     switch (viewDef.type) {
@@ -139,7 +139,7 @@ export class ViewValidator {
   }
 
   private static validateActions(
-    modelName: string,
+    _modelName: string,
     viewName: string,
     actions: any[],
     errors: string[],
@@ -241,7 +241,7 @@ export class ViewValidator {
   }
 
   private static validateFieldDefinition(
-    modelName: string,
+    _modelName: string,
     fieldName: string,
     fieldDef: any,
     errors: string[],
@@ -295,7 +295,7 @@ export class ViewValidator {
   }
 
   private static validateIndexes(
-    modelName: string,
+    _modelName: string,
     indexes: any[],
     schema: any,
     errors: string[],

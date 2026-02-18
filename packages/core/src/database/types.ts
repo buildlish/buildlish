@@ -1,4 +1,5 @@
-import type { PrismaClient } from '@prisma/client'
+// Prisma client removed — using raw pg driver
+// import type { PrismaClient } from '@prisma/client'
 
 export type DatabaseTransaction = any
 

@@ -16,6 +16,10 @@ export { settingsViews } from './settings.views'
 export { configViews } from './config.views'
 export { menuViews } from './menu.views'
 export { moduleViews } from './module.views'
+export { groupViews } from './group.views'
+export { roleViews } from './role.views'
+export { permissionViews } from './permission.views'
+export { logMessageViews } from './logmessage.views'
 
 import { appViews } from './app.views'
 import { companyViews } from './company.views'
@@ -35,6 +39,10 @@ import { settingsViews } from './settings.views'
 import { configViews } from './config.views'
 import { menuViews } from './menu.views'
 import { moduleViews } from './module.views'
+import { groupViews } from './group.views'
+import { roleViews } from './role.views'
+import { permissionViews } from './permission.views'
+import { logMessageViews } from './logmessage.views'
 
 export const allViews = [
   ...appViews,
@@ -55,4 +63,8 @@ export const allViews = [
   ...configViews,
   ...menuViews,
   ...moduleViews,
+  ...groupViews,
+  ...roleViews,
+  ...permissionViews,
+  ...logMessageViews,
 ]

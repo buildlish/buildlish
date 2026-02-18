@@ -3,7 +3,7 @@ import { logger } from '../logger'
 
 export class CacheClient {
   private client: RedisClient
-  private isConnected = false
+  private retryExhausted = false
   private defaultTTL = 3600
 
   constructor(options?: RedisOptions) {
@@ -13,16 +13,20 @@ export class CacheClient {
       maxRetriesPerRequest: 0,
       enableOfflineQueue: false,
       lazyConnect: true,
-      retryStrategy(times) {
-        if (times > 10) return null // stop reconnecting after 10 attempts
-        return Math.min(times * 200, 5000)
+      retryStrategy: (times) => {
+        if (times > 3) {
+          this.retryExhausted = true
+          logger.warn('Redis unavailable after 3 attempts — running without cache')
+          return null // stop reconnecting
+        }
+        return Math.min(times * 500, 2000)
       },
       ...options
     })
 
     // Attempt initial connection without blocking
     this.client.connect().catch(() => {
-      logger.warn('Redis not available — running without cache')
+      // Handled by retryStrategy
     })
 
     this.setupEventHandlers()
@@ -30,21 +34,26 @@ export class CacheClient {
 
   private setupEventHandlers() {
     this.client.on('connect', () => {
-      this.isConnected = true
+
+      this.retryExhausted = false
       logger.info('Redis connected successfully')
     })
 
-    this.client.on('error', (error) => {
-      logger.error('Redis error', error)
+    this.client.on('error', () => {
+      // Suppress error logs once retries are exhausted
+      if (!this.retryExhausted) {
+        logger.warn('Redis connection error')
+      }
     })
 
     this.client.on('close', () => {
-      this.isConnected = false
-      logger.warn('Redis connection closed')
+      // connection closed
     })
 
     this.client.on('reconnecting', () => {
-      logger.info('Redis reconnecting...')
+      if (!this.retryExhausted) {
+        logger.info('Redis reconnecting...')
+      }
     })
   }
 
@@ -205,7 +214,6 @@ export class CacheClient {
 
   async disconnect(): Promise<void> {
     await this.client.quit()
-    this.isConnected = false
   }
 
   getClient(): RedisClient {

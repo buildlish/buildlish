@@ -91,6 +91,7 @@ export interface FieldDefinition {
   enum?: string[]
   enumName?: string
   array?: boolean
+  arrayType?: string
   check?: string
   validation?: z.ZodSchema
   computed?: string
@@ -149,7 +150,7 @@ export interface QueryOptions {
   distinct?: boolean | string[]
 }
 
-export abstract class BaseModel<T = any> {
+export abstract class BaseModel<_T = unknown> {
   protected static tableName: string
   static schema: any = {}
   static options: ModelOptions = {}
@@ -164,7 +165,7 @@ export abstract class BaseModel<T = any> {
     const dependencies: string[] = []
     const schema = modelClass.schema
 
-    for (const [field, definition] of Object.entries(schema) as [string, FieldDefinition][]) {
+    for (const [_field, definition] of Object.entries(schema) as [string, FieldDefinition][]) {
       if (definition.reference) {
         dependencies.push(definition.reference.table)
       }
@@ -322,7 +323,10 @@ export abstract class BaseModel<T = any> {
         logger.info(`✅ Table ${tableName} created successfully`)
       }
     } catch (error: any) {
-      if (!error.message.includes('already exists')) {
+      // Handle "already exists" (42P07) and pg_type duplicate (23505) from concurrent createAllTables calls
+      if (error.code === '42P07' || error.code === '23505' || error.message.includes('already exists')) {
+        this.tablesCreated.add(tableName)
+      } else {
         logger.error(`❌ Failed to create table ${tableName}:`, error)
         throw error
       }
@@ -365,7 +369,7 @@ export abstract class BaseModel<T = any> {
 
     const sql = `
       ALTER TABLE ${tableName}
-      ADD CONSTRAINT IF NOT EXISTS ${constraintName}
+      ADD CONSTRAINT ${constraintName}
       FOREIGN KEY (${field}) REFERENCES ${ref.table}(${refField})
       ON DELETE ${ref.onDelete || 'CASCADE'}
       ON UPDATE ${ref.onUpdate || 'CASCADE'}
@@ -377,7 +381,8 @@ export abstract class BaseModel<T = any> {
         logger.debug(`🔗 Added FK constraint: ${tableName}.${field} → ${ref.table}.${refField}`)
       }
     } catch (error: any) {
-      if (!error.message.includes('already exists')) {
+      // 42710 = duplicate_object (constraint already exists)
+      if (error.code !== '42710' && !error.message.includes('already exists')) {
         throw error
       }
     }
@@ -450,24 +455,24 @@ export abstract class BaseModel<T = any> {
       columns.push('tenant_id UUID NOT NULL')
     }
 
-    // Add schema fields
+    // Timestamp-related fields managed by the framework — skip from schema iteration
+    // to avoid column name mismatch (e.g. schema 'createdAt' → PG 'createdat' vs create() using 'created_at')
+    const managedTimestampFields = new Set([
+      'createdAt', 'updatedAt', 'createdBy', 'updatedBy',
+      'created_at', 'updated_at', 'created_by', 'updated_by'
+    ])
+
+    // Add schema fields (skip managed timestamp fields — they're added below with correct names)
     for (const [field, definition] of Object.entries(schema)) {
-      if (!definition.virtual) {
+      if (!definition.virtual && !(options.timestamps !== false && managedTimestampFields.has(field))) {
         columns.push(this.buildColumnSQL(field, definition))
       }
     }
 
-    // Add timestamp fields only if not already defined in schema
+    // Add timestamp fields with consistent snake_case names (matching create()/update() methods)
     if (options.timestamps !== false) {
-      const hasCreatedAt = 'created_at' in schema || 'createdAt' in schema
-      const hasUpdatedAt = 'updated_at' in schema || 'updatedAt' in schema
-
-      if (!hasCreatedAt) {
-        columns.push('created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP')
-      }
-      if (!hasUpdatedAt) {
-        columns.push('updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP')
-      }
+      columns.push('created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP')
+      columns.push('updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP')
       columns.push('created_by UUID')
       columns.push('updated_by UUID')
     }
@@ -698,6 +703,18 @@ export abstract class BaseModel<T = any> {
       case 'enum':
         return def.enumName || `${this.getTableName()}_${field}_enum`
 
+      // Array types
+      case 'array': {
+        const innerType = def.arrayType || 'string'
+        switch (innerType) {
+          case 'string': return 'TEXT[]'
+          case 'integer': return 'INTEGER[]'
+          case 'uuid': return 'UUID[]'
+          case 'boolean': return 'BOOLEAN[]'
+          default: return 'TEXT[]'
+        }
+      }
+
       // Relation
       case 'relation':
         return 'UUID'
@@ -769,8 +786,18 @@ export abstract class BaseModel<T = any> {
       const existingColumns = new Set(result.rows.map((row: any) => row.column_name))
       const columnsToAdd: string[] = []
 
+      // Timestamp fields managed by the framework — skip to avoid creating duplicate columns
+      const managedTimestampFields = new Set([
+        'createdAt', 'updatedAt', 'createdBy', 'updatedBy',
+        'created_at', 'updated_at', 'created_by', 'updated_by'
+      ])
+
       for (const [field, definition] of Object.entries(schema)) {
         if (definition.virtual) continue
+
+        // Skip managed timestamp fields — handled by ensureTimestampColumns
+        const options = modelClass.options || {}
+        if (options.timestamps !== false && managedTimestampFields.has(field)) continue
 
         // Convert camelCase field name to snake_case column name if underscored
         const underscored = modelClass.options?.underscored
@@ -865,6 +892,32 @@ export abstract class BaseModel<T = any> {
 
   // CRUD Operations
 
+  /**
+   * Maps lowercase PostgreSQL column names back to camelCase schema field names.
+   * PostgreSQL lowercases all unquoted identifiers, so "stageId" becomes "stageid".
+   * This method restores the original casing defined in the model schema.
+   */
+  static transformRow<T>(row: any): T {
+    if (!row) return row
+    const schema = (this as any).schema || {}
+
+    // Build lowercase → camelCase mapping from schema keys
+    const columnToField: Record<string, string> = {}
+    for (const field of Object.keys(schema)) {
+      columnToField[field.toLowerCase()] = field
+    }
+
+    const result: any = {}
+    for (const [key, value] of Object.entries(row)) {
+      result[columnToField[key] || key] = value
+    }
+    return result as T
+  }
+
+  static transformRows<T>(rows: any[]): T[] {
+    return rows.map(row => this.transformRow<T>(row))
+  }
+
   static async create<T>(data: Partial<T>): Promise<T> {
     const tableName = this.getTableName()
     const tenantId = TenantContext.getTenantId()
@@ -891,6 +944,20 @@ export abstract class BaseModel<T = any> {
       record.updated_by = userId
     }
 
+    // Serialize JSONB values — the pg driver converts JS arrays to PG array literals,
+    // which fails for JSONB columns. Stringify objects/arrays for JSONB fields.
+    const schema = (this as any).schema || {}
+    for (const key of Object.keys(record)) {
+      const val = record[key]
+      if (val !== null && val !== undefined && typeof val === 'object' && !(val instanceof Date)) {
+        // Check schema for this field (try exact key and lowercased)
+        const def = schema[key] || schema[key.toLowerCase()]
+        if (def && (def.type === 'jsonb' || def.type === 'json')) {
+          record[key] = JSON.stringify(val)
+        }
+      }
+    }
+
     // Build INSERT query
     const fields = Object.keys(record)
     const values = Object.values(record)
@@ -902,7 +969,8 @@ export abstract class BaseModel<T = any> {
       RETURNING *
     `
 
-    const result = await db.getOne(sql, values)
+    const rawResult = await db.getOne(sql, values)
+    const result = this.transformRow<any>(rawResult)
 
     // Emit event
     await eventBus.publish(`${tableName}:created`, result, { tenantId, userId })
@@ -948,7 +1016,8 @@ export abstract class BaseModel<T = any> {
       sql += ` AND deleted_at IS NULL`
     }
 
-    const result = await db.getOne<T>(sql, params)
+    const rawResult = await db.getOne<T>(sql, params)
+    const result = rawResult ? this.transformRow<T>(rawResult) : null
 
     // Cache result
     if (result && this.options.cache !== false) {
@@ -1070,11 +1139,12 @@ export abstract class BaseModel<T = any> {
       }
     }
 
-    const results = await db.getMany<T>(sql, params)
+    const rawResults = await db.getMany<T>(sql, params)
+    const results = this.transformRows<T>(rawResults)
 
     // Handle includes (relations)
     if (options.include) {
-      for (const [relation, includeOptions] of Object.entries(options.include)) {
+      for (const [_relation, _includeOptions] of Object.entries(options.include)) {
         // Load related data
         // This would need to be implemented based on relation definitions
       }
@@ -1104,6 +1174,18 @@ export abstract class BaseModel<T = any> {
       updateData.updated_by = userId
     }
 
+    // Serialize JSONB values (same as create)
+    const schema = (this as any).schema || {}
+    for (const key of Object.keys(updateData)) {
+      const val = updateData[key]
+      if (val !== null && val !== undefined && typeof val === 'object' && !(val instanceof Date)) {
+        const def = schema[key] || schema[key.toLowerCase()]
+        if (def && (def.type === 'jsonb' || def.type === 'json')) {
+          updateData[key] = JSON.stringify(val)
+        }
+      }
+    }
+
     // Build UPDATE query
     const fields = Object.keys(updateData)
     const values = Object.values(updateData)
@@ -1128,7 +1210,8 @@ export abstract class BaseModel<T = any> {
     params.push(...(values as any[]))
     sql += ' RETURNING *'
 
-    const updated = await db.getOne<T>(sql, params)
+    const rawUpdated = await db.getOne<T>(sql, params)
+    const updated = rawUpdated ? this.transformRow<T>(rawUpdated) : null
 
     if (updated) {
       // Emit event

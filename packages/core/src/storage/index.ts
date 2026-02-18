@@ -163,39 +163,39 @@ class LocalStorageProvider implements StorageProvider {
 }
 
 class S3StorageProvider implements StorageProvider {
-  async upload(file: Buffer | NodeJS.ReadableStream, path: string, options?: any): Promise<StorageFile> {
+  async upload(_file: Buffer | NodeJS.ReadableStream, _path: string, _options?: any): Promise<StorageFile> {
     throw new Error('S3 storage not implemented')
   }
 
-  async download(path: string): Promise<Buffer> {
+  async download(_path: string): Promise<Buffer> {
     throw new Error('S3 storage not implemented')
   }
 
-  stream(path: string): NodeJS.ReadableStream {
+  stream(_path: string): NodeJS.ReadableStream {
     throw new Error('S3 storage not implemented')
   }
 
-  async delete(path: string): Promise<boolean> {
+  async delete(_path: string): Promise<boolean> {
     throw new Error('S3 storage not implemented')
   }
 
-  async exists(path: string): Promise<boolean> {
+  async exists(_path: string): Promise<boolean> {
     throw new Error('S3 storage not implemented')
   }
 
-  getUrl(path: string): string {
+  getUrl(_path: string): string {
     throw new Error('S3 storage not implemented')
   }
 
-  async list(prefix: string): Promise<StorageFile[]> {
+  async list(_prefix: string): Promise<StorageFile[]> {
     throw new Error('S3 storage not implemented')
   }
 
-  async copy(source: string, destination: string): Promise<boolean> {
+  async copy(_source: string, _destination: string): Promise<boolean> {
     throw new Error('S3 storage not implemented')
   }
 
-  async move(source: string, destination: string): Promise<boolean> {
+  async move(_source: string, _destination: string): Promise<boolean> {
     throw new Error('S3 storage not implemented')
   }
 }

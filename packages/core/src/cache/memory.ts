@@ -1,4 +1,4 @@
-import { logger } from '../logger'
+import { logger as _logger } from '../logger'
 
 interface CacheEntry<T> {
   value: T

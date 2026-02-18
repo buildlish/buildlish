@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigationStore } from '@/stores/navigation'
-import { ListView } from './ListView'
-import { FormView } from './FormView'
-import { KanbanView } from './KanbanView'
+import { ViewPage } from './ViewPage'
+import { ListView } from './list/ListView'
+import { FormView } from './form/FormView'
+import { KanbanView } from './kanban/KanbanView'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent } from '@/components/ui/card'
-import { AlertCircle, AlertTriangle } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar } from 'lucide-react'
 
 interface ViewRendererProps {
   model: string
@@ -29,29 +31,76 @@ interface ViewDefinition {
   limit?: number
 }
 
+const VIEW_TYPE_ICONS: Record<string, React.ReactNode> = {
+  list: <List className="h-4 w-4" />,
+  kanban: <Columns3 className="h-4 w-4" />,
+  calendar: <Calendar className="h-4 w-4" />,
+  dashboard: <LayoutGrid className="h-4 w-4" />,
+}
+
+const VIEW_TYPE_LABELS: Record<string, string> = {
+  list: 'List',
+  kanban: 'Kanban',
+  calendar: 'Calendar',
+  dashboard: 'Dashboard',
+}
+
 export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId, token }) => {
   const [viewDef, setViewDef] = useState<ViewDefinition | null>(null)
   const [formViewDef, setFormViewDef] = useState<ViewDefinition | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // View type switching
+  const [availableViewTypes, setAvailableViewTypes] = useState<string[]>([])
+  const [activeViewType, setActiveViewType] = useState(viewType)
+  const [viewDefCache, setViewDefCache] = useState<Record<string, ViewDefinition>>({})
+
   const navViewType = useNavigationStore((s) => s.viewType)
   const navRecordId = useNavigationStore((s) => s.recordId)
   const navigateToForm = useNavigationStore((s) => s.navigateToForm)
   const navigateToList = useNavigationStore((s) => s.navigateToList)
 
-  // Reset cached form view when model changes
+  // Reset when model changes
   useEffect(() => {
     setFormViewDef(null)
+    setViewDefCache({})
+    setAvailableViewTypes([])
+    setActiveViewType(viewType)
   }, [model, viewType])
 
+  // Fetch view definition + discover available view types
   useEffect(() => {
-    const fetchViewDefinition = async () => {
+    const fetchViewData = async () => {
       try {
         setLoading(true)
         setError(null)
 
-        const response = await fetch(`http://localhost:3000/api/views/${model}/${viewType}`, {
+        const allViewsResp = await fetch(`http://localhost:3000/api/views?model=${encodeURIComponent(model)}&is_active=true&limit=50`, {
+          headers: { 'Authorization': `Bearer ${token}` },
+        })
+
+        if (allViewsResp.ok) {
+          const allResult = await allViewsResp.json()
+          const viewRecords = allResult.data || []
+          const types = new Set<string>()
+          for (const v of viewRecords) {
+            const t = v.type || v.definition?.type
+            if (t && t !== 'form') types.add(t)
+          }
+          setAvailableViewTypes(Array.from(types))
+
+          const cache: Record<string, ViewDefinition> = {}
+          for (const v of viewRecords) {
+            const def = v.definition || v
+            const t = v.type || def.type
+            if (t && !cache[t]) cache[t] = def
+          }
+          setViewDefCache(cache)
+        }
+
+        const targetType = activeViewType || viewType
+        const response = await fetch(`http://localhost:3000/api/views/${model}/${targetType}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -63,7 +112,6 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
         }
 
         const result = await response.json()
-
         if (result.success && result.data) {
           setViewDef(result.data)
         } else {
@@ -78,47 +126,90 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     }
 
     if (model && viewType) {
-      fetchViewDefinition()
+      fetchViewData()
     }
   }, [model, viewType, viewId, token])
+
+  // Switch view type
+  const switchViewType = useCallback(async (newType: string) => {
+    if (newType === activeViewType) return
+    setActiveViewType(newType)
+
+    if (viewDefCache[newType]) {
+      setViewDef(viewDefCache[newType])
+      return
+    }
+
+    try {
+      setLoading(true)
+      const response = await fetch(`http://localhost:3000/api/views/${model}/${newType}`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+      })
+      if (response.ok) {
+        const result = await response.json()
+        if (result.success && result.data) {
+          setViewDef(result.data)
+          setViewDefCache(prev => ({ ...prev, [newType]: result.data }))
+        }
+      }
+    } catch (err) {
+      console.error('Error switching view type:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [activeViewType, viewDefCache, model, token])
 
   // Fetch form view definition when navigating to form
   useEffect(() => {
     if (navViewType !== 'form' || formViewDef) return
-
     const fetchFormView = async () => {
       try {
         const response = await fetch(`http://localhost:3000/api/views/${model}/form`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
+          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
         })
         if (response.ok) {
           const result = await response.json()
-          if (result.success && result.data) {
-            setFormViewDef(result.data)
-          }
+          if (result.success && result.data) setFormViewDef(result.data)
         }
       } catch (err) {
         console.error('Error fetching form view:', err)
       }
     }
-
     fetchFormView()
   }, [navViewType, model, token])
 
   const handleNavigate = useCallback((target: 'list' | 'form', recordId?: string) => {
-    if (target === 'form') {
-      navigateToForm(recordId)
-    } else {
-      navigateToList()
-    }
+    if (target === 'form') navigateToForm(recordId)
+    else navigateToList()
   }, [navigateToForm, navigateToList])
 
   const handleBack = useCallback(() => {
     navigateToList()
   }, [navigateToList])
+
+  // View type switcher
+  const renderViewTypeSwitcher = () => {
+    if (availableViewTypes.length <= 1) return null
+    return (
+      <div className="flex items-center border rounded-lg p-0.5 gap-0.5">
+        {availableViewTypes.map(type => (
+          <Button
+            key={type}
+            variant={activeViewType === type ? 'default' : 'ghost'}
+            size="sm"
+            className="h-7 px-2.5 gap-1.5"
+            onClick={() => switchViewType(type)}
+            title={VIEW_TYPE_LABELS[type] || type}
+          >
+            {VIEW_TYPE_ICONS[type] || null}
+            <span className="text-xs hidden sm:inline">{VIEW_TYPE_LABELS[type] || type}</span>
+          </Button>
+        ))}
+      </div>
+    )
+  }
+
+  // --- Render states ---
 
   if (loading) {
     return (
@@ -164,8 +255,8 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     )
   }
 
-  // If navigated to form view from list
-  if (navViewType === 'form' && viewDef.type === 'list') {
+  // Form navigation from list or kanban
+  if (navViewType === 'form' && (viewDef.type === 'list' || viewDef.type === 'kanban')) {
     const formDef = formViewDef || viewDef
     return (
       <FormView
@@ -178,29 +269,51 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     )
   }
 
+  const switcher = renderViewTypeSwitcher()
+
+  // --- Render views inside ViewPage ---
+
   switch (viewDef.type) {
     case 'list':
       return (
-        <ListView
-          definition={viewDef}
-          token={token}
-          onNavigate={handleNavigate}
-        />
+        <ViewPage title={viewDef.name} topBarActions={switcher}>
+          <ListView
+            definition={viewDef}
+            token={token}
+            onNavigate={handleNavigate}
+          />
+        </ViewPage>
       )
+
+    case 'kanban':
+      return (
+        <ViewPage
+          title={viewDef.name}
+          fillHeight
+          topBarActions={switcher}
+        >
+          <KanbanView
+            definition={viewDef}
+            token={token}
+            onNavigate={handleNavigate}
+          />
+        </ViewPage>
+      )
+
     case 'form':
       return <FormView definition={viewDef} token={token} onBack={handleBack} />
-    case 'kanban':
-      return <KanbanView definition={viewDef} token={token} />
+
     default:
       return (
-        <Card>
-          <CardContent className="p-8">
-            <h2 className="text-2xl font-semibold mb-2">{viewDef.name}</h2>
-            <p className="text-muted-foreground">
-              View type &quot;{viewDef.type}&quot; is not yet implemented
-            </p>
-          </CardContent>
-        </Card>
+        <ViewPage title={viewDef.name}>
+          <Card>
+            <CardContent className="p-8">
+              <p className="text-muted-foreground">
+                View type &quot;{viewDef.type}&quot; is not yet implemented
+              </p>
+            </CardContent>
+          </Card>
+        </ViewPage>
       )
   }
 }

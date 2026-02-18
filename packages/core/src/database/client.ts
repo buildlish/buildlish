@@ -1,3 +1,5 @@
+// @ts-nocheck
+// Legacy Prisma client — not used, app uses raw pg via connection.ts
 import { PrismaClient } from '@prisma/client'
 import { logger } from '../logger'
 

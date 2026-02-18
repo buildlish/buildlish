@@ -25,7 +25,16 @@ function resolveModel(models: Map<string, any>, model: string): any | undefined 
   ModelClass = models.get(lower + 's')
   if (ModelClass) return ModelClass
 
-  // 4. Try match by class name (e.g. "Company" → Company.name === "Company")
+  // 4. PascalCase → snake_case (e.g. "WebPage" → "web_pages", "WebTheme" → "web_themes")
+  const snake = model.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
+  ModelClass = models.get(snake)
+  if (ModelClass) return ModelClass
+  ModelClass = models.get(pluralize(snake))
+  if (ModelClass) return ModelClass
+  ModelClass = models.get(snake + 's')
+  if (ModelClass) return ModelClass
+
+  // 5. Try match by class name (e.g. "Company" → Company.name === "Company")
   for (const [, value] of models) {
     if (value.name === model || value.name?.toLowerCase() === lower) {
       return value
@@ -238,7 +247,8 @@ export async function initializeWebModule(app: Application): Promise<void> {
       }
       const menus = await MenuModel.findAll({
         where: { is_active: true },
-        orderBy: { sequence: 'asc' }
+        orderBy: { sequence: 'asc' },
+        limit: 500
       })
 
       res.json({
@@ -263,13 +273,21 @@ export async function initializeWebModule(app: Application): Promise<void> {
         return res.status(500).json({ success: false, error: 'View model not registered' })
       }
 
-      // Views are stored with PascalCase model names (e.g. "Company")
-      const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1).toLowerCase()
-
-      const views = await ViewModel.findAll({
-        where: { model: normalizedModel, is_active: true },
+      // Try exact model name first (e.g. "CrmLead"), then case-insensitive fallback
+      let views: any[] = await ViewModel.findAll({
+        where: { model, is_active: true },
         orderBy: { sequence: 'asc' }
       })
+
+      if (views.length === 0) {
+        // Fallback: search all active views and match case-insensitively
+        const allViews: any[] = await ViewModel.findAll({
+          where: { is_active: true },
+          orderBy: { sequence: 'asc' }
+        })
+        const lower = model.toLowerCase()
+        views = allViews.filter((v: any) => v.model?.toLowerCase() === lower)
+      }
 
       const definitions = views.map((v: any) => v.definition)
 
@@ -306,12 +324,22 @@ export async function initializeWebModule(app: Application): Promise<void> {
       })
 
       if (results.length === 0) {
-        // Try with PascalCase model match
-        const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1).toLowerCase()
+        // Try exact model name match (preserves casing like "WebTheme")
         results = await ViewModel.findAll({
-          where: { model: normalizedModel, type, is_active: true },
+          where: { model, type, is_active: true },
           limit: 1
         })
+      }
+
+      if (results.length === 0) {
+        // Try case-insensitive model match via all views for this type
+        const allViews: any[] = await ViewModel.findAll({
+          where: { type, is_active: true }
+        })
+        const match = allViews.find((v: any) =>
+          v.model?.toLowerCase() === lower
+        )
+        if (match) results = [match]
       }
 
       if (results.length === 0) {
@@ -580,7 +608,8 @@ export async function initializeWebModule(app: Application): Promise<void> {
       allParams.push((pageNum - 1) * limitNum);
 
       // Execute
-      const data = await db.getMany(sql, allParams);
+      const rawData = await db.getMany(sql, allParams);
+      const data = ModelClass.transformRows(rawData);
 
       // Count query uses only the WHERE params (not LIMIT/OFFSET)
       const countParams = allParams.slice(0, allParams.length - 2);
@@ -687,6 +716,37 @@ export async function initializeWebModule(app: Application): Promise<void> {
       const data = req.body;
 
       // Get model from registry
+      const models = ModelRegistry.getAllModels();
+      const ModelClass = resolveModel(models, model);
+
+      if (!ModelClass) {
+        return res.status(404).json({
+          success: false,
+          error: `Model ${model} not found`
+        });
+      }
+
+      const result = await ModelClass.update(id, data);
+
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      logger.error('Failed to update data:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to update data'
+      });
+    }
+  });
+
+  // PATCH /api/data/:model/:id — partial update (same as PUT, for drag-and-drop etc.)
+  router.patch('/api/data/:model/:id', async (req: Request, res: Response) => {
+    try {
+      const { model, id } = req.params;
+      const data = req.body;
+
       const models = ModelRegistry.getAllModels();
       const ModelClass = resolveModel(models, model);
 
@@ -993,6 +1053,380 @@ export async function initializeWebModule(app: Application): Promise<void> {
       });
     }
   });
+
+  // ── Notification API routes ──
+  router.get('/api/notifications/me', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+      const limit = Math.min(Number(req.query.limit) || 30, 100)
+      const offset = Number(req.query.offset) || 0
+
+      const NotifModel = getModelFromRegistry('notifications')
+      if (!NotifModel) {
+        return res.json({ success: true, data: [] })
+      }
+
+      const data = await NotifModel.findAll({
+        where: { user_id: decoded.userId },
+        orderBy: { created_at: 'desc' },
+        limit,
+        offset,
+      })
+
+      res.json({ success: true, data })
+    } catch (error) {
+      logger.error('Failed to fetch notifications:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch notifications' })
+    }
+  })
+
+  router.get('/api/notifications/me/count', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+
+      const NotifModel = getModelFromRegistry('notifications')
+      if (!NotifModel) {
+        return res.json({ success: true, count: 0 })
+      }
+
+      const count = await NotifModel.count({ user_id: decoded.userId, is_read: false })
+      res.json({ success: true, count })
+    } catch (error) {
+      logger.error('Failed to fetch unread count:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch unread count' })
+    }
+  })
+
+  router.post('/api/notifications/:id/read', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+      const { id } = req.params
+
+      const NotifModel = getModelFromRegistry('notifications')
+      if (!NotifModel) {
+        return res.status(404).json({ success: false, error: 'Notification model not found' })
+      }
+
+      const record = await NotifModel.findById(id)
+      if (!record || (record as any).user_id !== decoded.userId) {
+        return res.status(404).json({ success: false, error: 'Notification not found' })
+      }
+
+      await NotifModel.update(id, { is_read: true, read_at: new Date().toISOString() })
+      res.json({ success: true })
+    } catch (error) {
+      logger.error('Failed to mark notification read:', error)
+      res.status(500).json({ success: false, error: 'Failed to mark read' })
+    }
+  })
+
+  router.post('/api/notifications/read-all', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+
+      const sql = `UPDATE notifications SET is_read = true, read_at = NOW() WHERE user_id = $1 AND is_read = false`
+      await db.execute(sql, [decoded.userId])
+      res.json({ success: true })
+    } catch (error) {
+      logger.error('Failed to mark all read:', error)
+      res.status(500).json({ success: false, error: 'Failed to mark all read' })
+    }
+  })
+
+  // ── Follower API routes ──
+  router.get('/api/followers/:model/:recordId', async (req: Request, res: Response) => {
+    try {
+      const { model: modelParam, recordId } = req.params
+      const models = ModelRegistry.getAllModels()
+      const ModelClass = resolveModel(models, modelParam)
+      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+
+      const FollowerModel = getModelFromRegistry('mail_followers')
+      if (!FollowerModel) {
+        return res.json({ success: true, data: [] })
+      }
+
+      const sql = `
+        SELECT mf.*, u.username, u."displayName"
+        FROM mail_followers mf
+        LEFT JOIN users u ON u.id = mf.user_id
+        WHERE mf.model = $1 AND mf.record_id = $2
+      `
+      const followers = await db.getMany(sql, [tableName, recordId])
+      res.json({ success: true, data: followers })
+    } catch (error) {
+      logger.error('Failed to fetch followers:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch followers' })
+    }
+  })
+
+  router.post('/api/followers/:model/:recordId', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+      const { model: modelParam, recordId } = req.params
+      const models = ModelRegistry.getAllModels()
+      const ModelClass = resolveModel(models, modelParam)
+      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+
+      const FollowerModel = getModelFromRegistry('mail_followers')
+      if (!FollowerModel) {
+        return res.status(500).json({ success: false, error: 'Follower model not registered' })
+      }
+
+      // Check if already following
+      const existing = await FollowerModel.findAll({
+        where: { model: tableName, record_id: recordId, user_id: decoded.userId },
+        limit: 1,
+      })
+      if ((existing as any[]).length > 0) {
+        return res.json({ success: true, message: 'Already following' })
+      }
+
+      await FollowerModel.create({
+        model: tableName,
+        record_id: recordId,
+        user_id: decoded.userId,
+      })
+      res.json({ success: true, message: 'Now following' })
+    } catch (error) {
+      logger.error('Failed to follow:', error)
+      res.status(500).json({ success: false, error: 'Failed to follow' })
+    }
+  })
+
+  router.delete('/api/followers/:model/:recordId', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+      const { model: modelParam, recordId } = req.params
+      const models = ModelRegistry.getAllModels()
+      const ModelClass = resolveModel(models, modelParam)
+      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+
+      const sql = `DELETE FROM mail_followers WHERE model = $1 AND record_id = $2 AND user_id = $3`
+      await db.execute(sql, [tableName, recordId, decoded.userId])
+      res.json({ success: true, message: 'Unfollowed' })
+    } catch (error) {
+      logger.error('Failed to unfollow:', error)
+      res.status(500).json({ success: false, error: 'Failed to unfollow' })
+    }
+  })
+
+  // ── Channel message API routes ──
+  router.get('/api/channels/:channelId/messages', async (req: Request, res: Response) => {
+    try {
+      const { channelId } = req.params
+      const limit = Math.min(Number(req.query.limit) || 50, 200)
+      const offset = Number(req.query.offset) || 0
+
+      const sql = `
+        SELECT mm.*, u.username as author_name, u."displayName" as author_display_name
+        FROM mail_messages mm
+        LEFT JOIN users u ON u.id = mm.author_id
+        WHERE mm.channel_id = $1 AND mm.deleted_at IS NULL
+        ORDER BY mm.created_at ASC
+        LIMIT $2 OFFSET $3
+      `
+      const messages = await db.getMany(sql, [channelId, limit, offset])
+      res.json({ success: true, data: messages })
+    } catch (error) {
+      logger.error('Failed to fetch channel messages:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch messages' })
+    }
+  })
+
+  router.post('/api/channels/:channelId/messages', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
+      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+      const { channelId } = req.params
+      const { body, subject } = req.body
+
+      if (!body?.trim()) {
+        return res.status(400).json({ success: false, error: 'Message body is required' })
+      }
+
+      const MsgModel = getModelFromRegistry('mail_messages')
+      if (!MsgModel) {
+        return res.status(500).json({ success: false, error: 'MailMessage model not registered' })
+      }
+
+      const message = await MsgModel.create({
+        subject: subject || null,
+        body: body.trim(),
+        message_type: 'internal',
+        author_id: decoded.userId,
+        channel_id: channelId,
+        status: 'sent',
+      })
+
+      res.json({ success: true, data: message })
+    } catch (error) {
+      logger.error('Failed to post channel message:', error)
+      res.status(500).json({ success: false, error: 'Failed to post message' })
+    }
+  })
+
+  // ── Chatter API: Fetch timeline for a record ──
+  router.get('/api/chatter/:model/:recordId', async (req: Request, res: Response) => {
+    try {
+      const { model: modelParam, recordId } = req.params
+      const limit = Math.min(Number(req.query.limit) || 50, 200)
+
+      const models = ModelRegistry.getAllModels()
+      const ModelClass = resolveModel(models, modelParam)
+      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+
+      // 1. Fetch audit logs for this record
+      let auditLogs: any[] = []
+      try {
+        const auditSql = `
+          SELECT al.*, u.username as author_name, u."displayName" as author_display_name
+          FROM audit_logs al
+          LEFT JOIN users u ON u.id = al.user_id
+          WHERE al.entity_type = $1 AND al.entity_id = $2
+          ORDER BY al.created_at DESC
+          LIMIT $3
+        `
+        auditLogs = await db.getMany(auditSql, [tableName, recordId, limit])
+      } catch {
+        // audit_logs table may not exist if ENABLE_AUDIT_LOG is false
+      }
+
+      // 2. Fetch log messages for this record
+      let messages: any[] = []
+      try {
+        const msgSql = `
+          SELECT lm.*, u.username as author_name, u."displayName" as author_display_name
+          FROM log_messages lm
+          LEFT JOIN users u ON u.id = lm.author_id
+          WHERE lm.model = $1 AND lm.record_id = $2 AND lm.deleted_at IS NULL
+          ORDER BY lm.created_at DESC
+          LIMIT $3
+        `
+        messages = await db.getMany(msgSql, [tableName, recordId, limit])
+      } catch {
+        // log_messages table may not exist yet
+      }
+
+      // 3. Merge and sort by date (newest first)
+      const timeline = [
+        ...auditLogs.map((log: any) => ({
+          id: log.id,
+          type: 'audit' as const,
+          action: log.action,
+          old_value: log.old_value,
+          new_value: log.new_value,
+          author_name: log.author_display_name || log.author_name || 'System',
+          user_id: log.user_id,
+          created_at: log.created_at,
+        })),
+        ...messages.map((msg: any) => ({
+          id: msg.id,
+          type: 'message' as const,
+          message_type: msg.type,
+          body: msg.body,
+          author_name: msg.author_display_name || msg.author_name || 'Unknown',
+          user_id: msg.author_id,
+          parent_id: msg.parent_id,
+          created_at: msg.created_at,
+        })),
+      ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+
+      res.json({ success: true, data: timeline })
+    } catch (error) {
+      logger.error('Failed to fetch chatter data:', error)
+      res.status(500).json({ success: false, error: 'Failed to fetch chatter data' })
+    }
+  })
+
+  // ── Chatter API: Post a message/note ──
+  router.post('/api/chatter/:model/:recordId', async (req: Request, res: Response) => {
+    try {
+      const { model: modelParam, recordId } = req.params
+      const { body, type = 'note', parent_id } = req.body
+
+      if (!body || !body.trim()) {
+        return res.status(400).json({ success: false, error: 'Message body is required' })
+      }
+
+      const models = ModelRegistry.getAllModels()
+      const ModelClass = resolveModel(models, modelParam)
+      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+
+      // Get user ID from auth token
+      let authorId: string | null = null
+      const authHeader = req.headers.authorization
+      if (authHeader?.startsWith('Bearer ')) {
+        try {
+          const decoded = await AuthService.verifyToken(authHeader.substring(7))
+          authorId = decoded.userId
+        } catch {
+          // Continue without author
+        }
+      }
+
+      const LogMessageModel = models.get('log_messages')
+      if (!LogMessageModel) {
+        return res.status(500).json({ success: false, error: 'LogMessage model not registered' })
+      }
+
+      const message = await LogMessageModel.create({
+        model: tableName,
+        record_id: recordId,
+        type,
+        body: body.trim(),
+        author_id: authorId,
+        parent_id: parent_id || null,
+      })
+
+      // Notify followers via MailService (fire and forget)
+      if (authorId) {
+        try {
+          const { MailService } = await import('@tedred/module-mail')
+          await MailService.postMessage({
+            model: tableName,
+            record_id: recordId,
+            body: body.trim(),
+            author_id: authorId,
+          })
+        } catch {
+          // Mail module may not be available
+        }
+      }
+
+      res.json({ success: true, data: message })
+    } catch (error) {
+      logger.error('Failed to post chatter message:', error)
+      res.status(500).json({ success: false, error: 'Failed to post message' })
+    }
+  })
 
   // Mount router
   app.use(router);

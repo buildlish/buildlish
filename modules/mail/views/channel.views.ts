@@ -1,0 +1,77 @@
+export const channelViews = [
+  {
+    id: 'mailchannel.list',
+    name: 'Channels',
+    model: 'MailChannel',
+    type: 'list',
+    module: 'mail',
+    is_default: true,
+    definition: {
+      id: 'mailchannel.list',
+      name: 'Channels',
+      type: 'list',
+      model: 'MailChannel',
+      fields: {
+        name: { type: 'string', string: 'Name' },
+        description: { type: 'text', string: 'Description' },
+        type: {
+          type: 'selection',
+          string: 'Type',
+          widget: 'badge',
+          selection: [
+            ['channel', 'Channel'],
+            ['direct', 'Direct'],
+            ['group', 'Group'],
+          ],
+        },
+        is_active: { type: 'boolean', string: 'Active' },
+        created_by: { type: 'many2one', string: 'Created By', relation: 'users' },
+        createdAt: { type: 'datetime', string: 'Created' },
+      },
+      search: true,
+      create: true,
+      edit: true,
+      delete: true,
+      filters: [
+        { id: 'active', name: 'Active', domain: [['is_active', '=', true]], default: true },
+        { id: 'all', name: 'All', domain: [] },
+      ],
+      orderBy: ['name'],
+      limit: 20,
+    },
+  },
+  {
+    id: 'mailchannel.form',
+    name: 'Channel',
+    model: 'MailChannel',
+    type: 'form',
+    module: 'mail',
+    is_default: true,
+    definition: {
+      id: 'mailchannel.form',
+      name: 'Channel',
+      type: 'form',
+      model: 'MailChannel',
+      edit: true,
+      fields: {
+        name: { type: 'string', string: 'Channel Name', required: true },
+        description: { type: 'text', string: 'Description' },
+        type: {
+          type: 'selection',
+          string: 'Type',
+          required: true,
+          selection: [
+            ['channel', 'Channel'],
+            ['direct', 'Direct Message'],
+            ['group', 'Group'],
+          ],
+        },
+        is_active: { type: 'boolean', string: 'Active' },
+      },
+      layout: {
+        header: [{ columns: 2, fields: ['name', 'type', 'is_active'] }],
+        tabs: [{ name: 'Details', groups: [{ fields: ['description'] }] }],
+      },
+    },
+  },
+]

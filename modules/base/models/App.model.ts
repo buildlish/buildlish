@@ -29,10 +29,7 @@ export class App extends BaseModel {
       default: 'active'
     },
 
-    metadata: { type: 'jsonb' },
-
-    createdAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
-    updatedAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' }
+    metadata: { type: 'jsonb' }
   }
 
   static indexes = [

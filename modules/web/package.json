@@ -35,6 +35,7 @@
     "@tanstack/react-table": "^8.10.7",
     "@tedred/core": "workspace:*",
     "@tedred/module-base": "workspace:*",
+    "@tedred/module-mail": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.0.0",
     "cmdk": "^1.1.1",
@@ -54,6 +55,7 @@
     "tailwind-merge": "^2.2.0",
     "tailwindcss-animate": "^1.0.7",
     "zod": "^3.22.4",
+    "socket.io-client": "^4.7.4",
     "zustand": "^4.4.7"
   },
   "devDependencies": {

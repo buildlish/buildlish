@@ -244,7 +244,7 @@ export class AutoApiGenerator {
   private static async handleGetById(
     modelClass: typeof BaseModel,
     req: Request,
-    options: ApiGeneratorOptions
+    _options: ApiGeneratorOptions
   ): Promise<any> {
     const id = req.params.id
 
@@ -328,7 +328,7 @@ export class AutoApiGenerator {
   private static async handlePartialUpdate(
     modelClass: typeof BaseModel,
     req: Request,
-    options: ApiGeneratorOptions
+    _options: ApiGeneratorOptions
   ): Promise<any> {
     const id = req.params.id
     const data = req.body
@@ -359,7 +359,7 @@ export class AutoApiGenerator {
   private static async handleDelete(
     modelClass: typeof BaseModel,
     req: Request,
-    options: ApiGeneratorOptions
+    _options: ApiGeneratorOptions
   ): Promise<any> {
     const id = req.params.id
 
@@ -465,7 +465,7 @@ export class AutoApiGenerator {
     }
   }
 
-  private static handleError(error: any, res: Response, next: NextFunction): void {
+  private static handleError(error: any, res: Response, _next: NextFunction): void {
     logger.error('API Error:', error)
 
     const statusCode = error.statusCode || 500

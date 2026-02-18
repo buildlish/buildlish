@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { User, Session } from '../../models'
 import { config, logger } from '@tedred/core'
+import { PermissionService } from './PermissionService'
 
 export interface LoginCredentials {
   username: string
@@ -58,8 +59,9 @@ export class AuthService {
   private static readonly JWT_SECRET: string = (config.get('JWT_SECRET') as string) || 'default-jwt-secret-change-in-production'
   private static readonly JWT_EXPIRES_IN = config.get('JWT_EXPIRES_IN') as string || '24h'
   private static readonly REFRESH_EXPIRES_IN = '7d'
-  private static readonly MAX_FAILED_ATTEMPTS = 5
-  private static readonly LOCKOUT_DURATION = 15 * 60 * 1000 // 15 minutes
+  // TODO: Re-enable when login tracking is wired up
+  // private static readonly MAX_FAILED_ATTEMPTS = 5
+  // private static readonly LOCKOUT_DURATION = 15 * 60 * 1000 // 15 minutes
 
   /**
    * Authenticate user and create session
@@ -130,14 +132,20 @@ export class AuthService {
       // Reset failed attempts on successful login
       // await this.handleSuccessfulLogin(user, metadata)
 
+      // Resolve permissions from DB (groups → roles → permissions)
+      const [resolvedPermissions, resolvedRoles] = await Promise.all([
+        PermissionService.resolveUserPermissions(user.id),
+        PermissionService.resolveUserRoles(user.id),
+      ])
+
       // Generate JWT tokens
       const tokenPayload = {
         userId: user.id,
         username: user.username,
         email: user.email,
         companyId: user.companyId,
-        roles: user.roles || [],
-        permissions: user.permissions || [],
+        roles: resolvedRoles,
+        permissions: resolvedPermissions,
         type: 'access'
       }
 
@@ -177,7 +185,7 @@ export class AuthService {
       })
 
       return {
-        user: this.formatUserProfile(user),
+        user: await this.formatUserProfile(user),
         token,
         refreshToken,
         session: this.formatSessionData(session)
@@ -262,14 +270,20 @@ export class AuthService {
         throw new Error('Session expired')
       }
 
+      // Resolve fresh permissions from DB
+      const [resolvedPermissions, resolvedRoles] = await Promise.all([
+        PermissionService.resolveUserPermissions(user.id),
+        PermissionService.resolveUserRoles(user.id),
+      ])
+
       // Generate new tokens
       const tokenPayload = {
         userId: user.id,
         username: user.username,
         email: user.email,
         companyId: user.companyId,
-        roles: user.roles || [],
-        permissions: user.permissions || [],
+        roles: resolvedRoles,
+        permissions: resolvedPermissions,
         type: 'access'
       }
 
@@ -371,7 +385,7 @@ export class AuthService {
         throw new Error('User not found')
       }
 
-      return this.formatUserProfile(user)
+      return await this.formatUserProfile(user)
 
     } catch (error: any) {
       logger.error('Get profile error', { error: error.message, userId })
@@ -475,40 +489,33 @@ export class AuthService {
     }
   }
 
-  /**
-   * Handle failed login attempt
-   */
-  private static async handleFailedLogin(user: any): Promise<void> {
-    const failedAttempts = (user.failedLoginAttempts || 0) + 1
-    const updateData: any = {
-      failedLoginAttempts: failedAttempts
-    }
-
-    // Lock account if too many failed attempts
-    if (failedAttempts >= this.MAX_FAILED_ATTEMPTS) {
-      updateData.lockedUntil = new Date(Date.now() + this.LOCKOUT_DURATION)
-    }
-
-    await User.update<any>(user.id, updateData)
-  }
-
-  /**
-   * Handle successful login
-   */
-  private static async handleSuccessfulLogin(user: any, metadata?: SessionMetadata): Promise<void> {
-    await User.update<any>(user.id, {
-      failedLoginAttempts: 0,
-      lockedUntil: null,
-      lastLoginAt: new Date(),
-      lastLoginIp: metadata?.ipAddress,
-      loginCount: (user.loginCount || 0) + 1
-    })
-  }
+  // TODO: Re-enable when login tracking is wired up
+  // private static async handleFailedLogin(user: any): Promise<void> {
+  //   const failedAttempts = (user.failedLoginAttempts || 0) + 1
+  //   const updateData: any = { failedLoginAttempts: failedAttempts }
+  //   if (failedAttempts >= this.MAX_FAILED_ATTEMPTS) {
+  //     updateData.lockedUntil = new Date(Date.now() + this.LOCKOUT_DURATION)
+  //   }
+  //   await User.update<any>(user.id, updateData)
+  // }
+  //
+  // private static async handleSuccessfulLogin(user: any, metadata?: SessionMetadata): Promise<void> {
+  //   await User.update<any>(user.id, {
+  //     failedLoginAttempts: 0, lockedUntil: null,
+  //     lastLoginAt: new Date(), lastLoginIp: metadata?.ipAddress,
+  //     loginCount: (user.loginCount || 0) + 1
+  //   })
+  // }
 
   /**
    * Format user profile for response
    */
-  private static formatUserProfile(user: any): UserProfile {
+  private static async formatUserProfile(user: any): Promise<UserProfile> {
+    const [permissions, roles] = await Promise.all([
+      PermissionService.resolveUserPermissions(user.id),
+      PermissionService.resolveUserRoles(user.id),
+    ])
+
     return {
       id: user.id,
       username: user.username,
@@ -517,8 +524,8 @@ export class AuthService {
       lastName: user.lastname || user.lastName,
       displayName: user.displayname || user.displayName || `${user.firstname || user.firstName} ${user.lastname || user.lastName}`,
       avatar: user.avatar,
-      roles: user.roles || [],
-      permissions: user.permissions || [],
+      roles,
+      permissions,
       companyId: user.companyid || user.companyId,
       departmentId: user.departmentid || user.departmentId,
       jobTitle: user.jobtitle || user.jobTitle,

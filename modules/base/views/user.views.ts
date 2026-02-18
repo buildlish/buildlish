@@ -55,6 +55,7 @@ export const userViews = [
         timezone: { type: 'string', string: 'Timezone' },
         currency: { type: 'string', string: 'Currency' },
         twoFactorEnabled: { type: 'boolean', string: 'Two-Factor Authentication' },
+        chatter: { widget: 'chatter' },
       },
       layout: {
         header: [
@@ -76,6 +77,9 @@ export const userViews = [
           { name: 'Security', groups: [
             { columns: 2, fields: ['twoFactorEnabled'] },
           ]},
+        ],
+        footer: [
+          { fields: ['chatter'] }
         ],
       },
     }

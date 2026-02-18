@@ -59,13 +59,7 @@ export class Action extends BaseModel {
     icon: { type: 'string', length: 50 },
     help: { type: 'text' },
 
-    metadata: { type: 'jsonb' },
-
-    createdAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
-    updatedAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },
-
-    createdBy: { type: 'uuid' },
-    updatedBy: { type: 'uuid' }
+    metadata: { type: 'jsonb' }
   }
 
   static indexes = [

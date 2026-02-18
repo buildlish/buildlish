@@ -45,7 +45,7 @@ export const authenticate = async (
 
 export const requirePermission = (permission: string) => {
   return async (
-    req: AuthenticatedRequest,
+    _req: AuthenticatedRequest,
     res: Response,
     next: NextFunction
   ): Promise<void> => {
@@ -59,7 +59,7 @@ export const requirePermission = (permission: string) => {
 
 export const requirePermissions = (permissions: string[]) => {
   return async (
-    req: AuthenticatedRequest,
+    _req: AuthenticatedRequest,
     res: Response,
     next: NextFunction
   ): Promise<void> => {
@@ -75,7 +75,7 @@ export const requirePermissions = (permissions: string[]) => {
 
 export const requireAnyPermission = (permissions: string[]) => {
   return async (
-    req: AuthenticatedRequest,
+    _req: AuthenticatedRequest,
     res: Response,
     next: NextFunction
   ): Promise<void> => {
@@ -247,9 +247,10 @@ export const cors = (options: {
 
 export const errorHandler = (
   err: Error,
-  req: Request,
+  _req: Request,
   res: Response,
-  next: NextFunction
+  // Express requires 4 params for error handlers
+  _next: NextFunction
 ): void => {
   logger.error('Request error', err)
 
@@ -267,7 +268,7 @@ export const errorHandler = (
 export const notFound = (
   req: Request,
   res: Response,
-  next: NextFunction
+  _next: NextFunction
 ): void => {
   res.status(404).json({
     error: 'Route not found',
@@ -311,7 +312,7 @@ export const extractToken = (req: Request): string | null => {
 
 export const sanitize = (
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): void => {
   const sanitizeValue = (value: any): any => {

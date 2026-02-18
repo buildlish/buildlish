@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'async_hooks'
-import { db } from './connection'
+import { db as _db } from './connection'
 
 interface TenantInfo {
   tenantId: string

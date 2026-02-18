@@ -94,29 +94,27 @@ class AuditLogger {
   }
 
   async createAuditTable(): Promise<void> {
-    const sql = `
-      CREATE TABLE IF NOT EXISTS audit_logs (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        entity_type VARCHAR(100) NOT NULL,
-        entity_id VARCHAR(100) NOT NULL,
-        action VARCHAR(50) NOT NULL,
-        old_value JSONB,
-        new_value JSONB,
-        metadata JSONB,
-        user_id UUID,
-        tenant_id UUID NOT NULL,
-        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_audit_entity (entity_type, entity_id),
-        INDEX idx_audit_tenant (tenant_id),
-        INDEX idx_audit_created (created_at)
-      )
-    `
-
     try {
-      await db.execute(sql)
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS audit_logs (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          entity_type VARCHAR(100) NOT NULL,
+          entity_id VARCHAR(100) NOT NULL,
+          action VARCHAR(50) NOT NULL,
+          old_value JSONB,
+          new_value JSONB,
+          metadata JSONB,
+          user_id UUID,
+          tenant_id UUID NOT NULL,
+          created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+      `)
+      await db.execute(`CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs (entity_type, entity_id)`)
+      await db.execute(`CREATE INDEX IF NOT EXISTS idx_audit_tenant ON audit_logs (tenant_id)`)
+      await db.execute(`CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs (created_at)`)
     } catch (error: any) {
       if (!error.message.includes('already exists')) {
-        throw error
+        logger.error('Failed to create audit_logs table', error)
       }
     }
   }
