@@ -223,15 +223,23 @@ export async function initializeWebModule(app: Application): Promise<void> {
     }
   });
 
+  // Helper: get model class from registry by table name
+  function getModelFromRegistry(tableName: string): any {
+    const models = ModelRegistry.getAllModels()
+    return models.get(tableName)
+  }
+
   // API routes
   router.get('/api/menus', async (req: Request, res: Response) => {
     try {
-      // This will be replaced with actual menu fetching from database
-      const { Menu } = await import('@tedred/module-base');
-      const menus = await Menu.findAll({
+      const MenuModel = getModelFromRegistry('menus')
+      if (!MenuModel) {
+        return res.status(500).json({ success: false, error: 'Menu model not registered' })
+      }
+      const menus = await MenuModel.findAll({
         where: { is_active: true },
         orderBy: { sequence: 'asc' }
-      });
+      })
 
       res.json({
         success: true,
@@ -250,29 +258,31 @@ export async function initializeWebModule(app: Application): Promise<void> {
   router.get('/api/views/:model', async (req: Request, res: Response) => {
     try {
       const { model } = req.params;
-      const { View } = await import('@tedred/module-base');
+      const ViewModel = getModelFromRegistry('views')
+      if (!ViewModel) {
+        return res.status(500).json({ success: false, error: 'View model not registered' })
+      }
 
       // Views are stored with PascalCase model names (e.g. "Company")
-      // Normalize: "company" → "Company", "Company" → "Company"
       const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1).toLowerCase()
 
-      const views = await View.findAll({
+      const views = await ViewModel.findAll({
         where: { model: normalizedModel, is_active: true },
         orderBy: { sequence: 'asc' }
       })
 
-      // Return the definition from each view record
       const definitions = views.map((v: any) => v.definition)
 
       res.json({
         success: true,
         data: definitions
       });
-    } catch (error) {
+    } catch (error: any) {
       logger.error('Failed to fetch views:', error);
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch views'
+        error: 'Failed to fetch views',
+        detail: error?.message || String(error)
       });
     }
   });
@@ -281,22 +291,30 @@ export async function initializeWebModule(app: Application): Promise<void> {
   router.get('/api/views/:model/:type', async (req: Request, res: Response) => {
     try {
       const { model, type } = req.params;
-      const { View } = await import('@tedred/module-base');
+      const ViewModel = getModelFromRegistry('views')
+      if (!ViewModel) {
+        return res.status(500).json({ success: false, error: 'View model not registered' })
+      }
 
-      // Try exact view ID: "company.list", "Company.list", etc.
+      // Try exact view ID first: "company.list"
       const lower = model.toLowerCase()
       const viewId = `${lower}.${type}`
-      let viewRecord: any = await View.findById(viewId)
 
-      if (!viewRecord) {
-        // Try with PascalCase model match via query
+      let results: any[] = await ViewModel.findAll({
+        where: { id: viewId },
+        limit: 1
+      })
+
+      if (results.length === 0) {
+        // Try with PascalCase model match
         const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1).toLowerCase()
-        viewRecord = await View.findOne({
-          model: normalizedModel, type, is_active: true
+        results = await ViewModel.findAll({
+          where: { model: normalizedModel, type, is_active: true },
+          limit: 1
         })
       }
 
-      if (!viewRecord) {
+      if (results.length === 0) {
         return res.status(404).json({
           success: false,
           error: `View ${viewId} not found`
@@ -305,13 +323,14 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        data: viewRecord.definition
+        data: results[0].definition
       });
-    } catch (error) {
+    } catch (error: any) {
       logger.error('Failed to fetch view:', error);
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch view'
+        error: 'Failed to fetch view',
+        detail: error?.message || String(error)
       });
     }
   });
@@ -334,22 +353,75 @@ export async function initializeWebModule(app: Application): Promise<void> {
         });
       }
 
-      const data = await ModelClass.findAll({
-        limit: Number(limit),
-        offset: (Number(page) - 1) * Number(limit),
-        orderBy: sort ? JSON.parse(sort as string) : undefined,
-        where: filter ? JSON.parse(filter as string) : undefined
-      });
+      const pageNum = Number(page);
+      const limitNum = Number(limit);
+      const where = filter ? JSON.parse(filter as string) : undefined;
+
+      const [data, total] = await Promise.all([
+        ModelClass.findAll({
+          limit: limitNum,
+          offset: (pageNum - 1) * limitNum,
+          orderBy: sort ? JSON.parse(sort as string) : undefined,
+          where
+        }),
+        ModelClass.count(where)
+      ]);
+
+      const totalPages = Math.ceil(total / limitNum);
 
       res.json({
         success: true,
-        data
+        data,
+        meta: {
+          total,
+          page: pageNum,
+          limit: limitNum,
+          pages: totalPages,
+          hasNext: pageNum < totalPages,
+          hasPrevious: pageNum > 1,
+        }
       });
     } catch (error) {
       logger.error('Failed to fetch data:', error);
       res.status(500).json({
         success: false,
         error: 'Failed to fetch data'
+      });
+    }
+  });
+
+  router.get('/api/data/:model/:id', async (req: Request, res: Response) => {
+    try {
+      const { model, id } = req.params;
+
+      const models = ModelRegistry.getAllModels();
+      const ModelClass = resolveModel(models, model);
+
+      if (!ModelClass) {
+        return res.status(404).json({
+          success: false,
+          error: `Model ${model} not found`
+        });
+      }
+
+      const record = await ModelClass.findById(id);
+
+      if (!record) {
+        return res.status(404).json({
+          success: false,
+          error: 'Record not found'
+        });
+      }
+
+      res.json({
+        success: true,
+        data: record
+      });
+    } catch (error) {
+      logger.error('Failed to fetch record:', error);
+      res.status(500).json({
+        success: false,
+        error: 'Failed to fetch record'
       });
     }
   });

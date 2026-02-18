@@ -28,9 +28,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Skeleton } from '@/components/ui/skeleton'
 import { LogOut, ChevronsUpDown, Settings, Moon, Sun, Languages } from 'lucide-react'
 import { useThemeStore } from '@/stores/theme'
+import { ViewRenderer } from '../views/ViewRenderer'
 
 interface DashboardProps {
   user: any
@@ -75,27 +75,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ user, token, onLogout }) =
       )
     }
 
-    const ViewRenderer = React.lazy(() =>
-      import('../views/ViewRenderer').then(module => ({ default: module.ViewRenderer }))
-    )
-
     return (
-      <React.Suspense
-        fallback={
-          <div className="space-y-4 p-6">
-            <Skeleton className="h-8 w-48" />
-            <Skeleton className="h-64 w-full" />
-          </div>
-        }
-      >
-        <ViewRenderer
-          model={(activeMenuItem as any).model || activeMenuItem.code}
-          viewType={(activeMenuItem as any).view_type || 'list'}
-          viewId={(activeMenuItem as any).view_id}
-          token={token}
-          onViewChange={handleViewChange}
-        />
-      </React.Suspense>
+      <ViewRenderer
+        model={(activeMenuItem as any).model || activeMenuItem.code}
+        viewType={(activeMenuItem as any).view_type || 'list'}
+        viewId={(activeMenuItem as any).view_id}
+        token={token}
+        onViewChange={handleViewChange}
+      />
     )
   }
 

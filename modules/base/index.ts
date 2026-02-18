@@ -73,13 +73,10 @@ export class BaseModule {
   static async seed(): Promise<void> {
     logger.info('Seeding base module data...')
 
-    // Seed default languages
+    // Seed languages from data file
     await this.seedLanguages()
 
-    // Seed default currencies
-    await this.seedCurrencies()
-
-    // Seed countries
+    // Seed countries from data file
     await this.seedCountries()
 
     // Seed default menus
@@ -92,151 +89,79 @@ export class BaseModule {
   }
 
   private static async seedLanguages(): Promise<void> {
-    const { Language } = await import('./models/Language.model.js')
-
-    const languages = [
-      { code: 'en', name: 'English', isActive: true, isDefault: true },
-      { code: 'es', name: 'Spanish', isActive: true, isDefault: false },
-      { code: 'fr', name: 'French', isActive: true, isDefault: false },
-      { code: 'de', name: 'German', isActive: true, isDefault: false },
-      { code: 'it', name: 'Italian', isActive: true, isDefault: false },
-      { code: 'pt', name: 'Portuguese', isActive: true, isDefault: false },
-      { code: 'zh', name: 'Chinese', isActive: true, isDefault: false },
-      { code: 'ja', name: 'Japanese', isActive: true, isDefault: false },
-      { code: 'ko', name: 'Korean', isActive: true, isDefault: false },
-      { code: 'ar', name: 'Arabic', isActive: true, isDefault: false },
-      { code: 'ru', name: 'Russian', isActive: true, isDefault: false },
-      { code: 'hi', name: 'Hindi', isActive: true, isDefault: false }
-    ]
-
-    for (const language of languages) {
-      await Language.create(language).catch(() => {})
+    const { ModelRegistry } = await import('@tedred/core')
+    const LanguageModel = ModelRegistry.getAllModels().get('languages')
+    if (!LanguageModel) {
+      logger.warn('Language model not found in registry, skipping language seed')
+      return
     }
-  }
 
-  private static async seedCurrencies(): Promise<void> {
-    const { Currency } = await import('./models/Currency.model.js')
+    const { languages } = await import('./data/languages.js')
 
-    const currencies = [
-      { code: 'USD', name: 'US Dollar', symbol: '$', isActive: true, isDefault: true, exchangeRate: 1.0 },
-      { code: 'EUR', name: 'Euro', symbol: '€', isActive: true, isDefault: false, exchangeRate: 0.85 },
-      { code: 'GBP', name: 'British Pound', symbol: '£', isActive: true, isDefault: false, exchangeRate: 0.73 },
-      { code: 'JPY', name: 'Japanese Yen', symbol: '¥', isActive: true, isDefault: false, exchangeRate: 110.0 },
-      { code: 'CAD', name: 'Canadian Dollar', symbol: 'C$', isActive: true, isDefault: false, exchangeRate: 1.25 },
-      { code: 'AUD', name: 'Australian Dollar', symbol: 'A$', isActive: true, isDefault: false, exchangeRate: 1.35 },
-      { code: 'CHF', name: 'Swiss Franc', symbol: 'Fr', isActive: true, isDefault: false, exchangeRate: 0.92 },
-      { code: 'CNY', name: 'Chinese Yuan', symbol: '¥', isActive: true, isDefault: false, exchangeRate: 6.45 },
-      { code: 'INR', name: 'Indian Rupee', symbol: '₹', isActive: true, isDefault: false, exchangeRate: 74.0 }
-    ]
-
-    for (const currency of currencies) {
-      await Currency.create(currency).catch(() => {})
+    for (const lang of languages) {
+      try {
+        const existing = await LanguageModel.findAll({ where: { code: lang.code }, limit: 1 })
+        if (existing.length === 0) {
+          await LanguageModel.create({
+            ...lang,
+            status: 'active',
+            isDefault: lang.isDefault || false,
+          })
+        }
+      } catch (e) {
+        // Skip duplicates silently
+      }
     }
+
+    logger.info(`Seeded ${languages.length} languages`)
   }
 
   private static async seedCountries(): Promise<void> {
-    const { Country } = await import('./models/Country.model.js')
+    const { ModelRegistry } = await import('@tedred/core')
+    const CountryModel = ModelRegistry.getAllModels().get('countries')
+    if (!CountryModel) {
+      logger.warn('Country model not found in registry, skipping country seed')
+      return
+    }
 
-    const countries = [
-      { code: 'US', name: 'United States', isActive: true },
-      { code: 'CA', name: 'Canada', isActive: true },
-      { code: 'GB', name: 'United Kingdom', isActive: true },
-      { code: 'FR', name: 'France', isActive: true },
-      { code: 'DE', name: 'Germany', isActive: true },
-      { code: 'IT', name: 'Italy', isActive: true },
-      { code: 'ES', name: 'Spain', isActive: true },
-      { code: 'PT', name: 'Portugal', isActive: true },
-      { code: 'NL', name: 'Netherlands', isActive: true },
-      { code: 'BE', name: 'Belgium', isActive: true },
-      { code: 'CH', name: 'Switzerland', isActive: true },
-      { code: 'AT', name: 'Austria', isActive: true },
-      { code: 'SE', name: 'Sweden', isActive: true },
-      { code: 'NO', name: 'Norway', isActive: true },
-      { code: 'DK', name: 'Denmark', isActive: true },
-      { code: 'FI', name: 'Finland', isActive: true },
-      { code: 'PL', name: 'Poland', isActive: true },
-      { code: 'CZ', name: 'Czech Republic', isActive: true },
-      { code: 'HU', name: 'Hungary', isActive: true },
-      { code: 'RO', name: 'Romania', isActive: true },
-      { code: 'BG', name: 'Bulgaria', isActive: true },
-      { code: 'HR', name: 'Croatia', isActive: true },
-      { code: 'SI', name: 'Slovenia', isActive: true },
-      { code: 'SK', name: 'Slovakia', isActive: true },
-      { code: 'LT', name: 'Lithuania', isActive: true },
-      { code: 'LV', name: 'Latvia', isActive: true },
-      { code: 'EE', name: 'Estonia', isActive: true },
-      { code: 'IE', name: 'Ireland', isActive: true },
-      { code: 'GR', name: 'Greece', isActive: true },
-      { code: 'CY', name: 'Cyprus', isActive: true },
-      { code: 'MT', name: 'Malta', isActive: true },
-      { code: 'LU', name: 'Luxembourg', isActive: true },
-      { code: 'JP', name: 'Japan', isActive: true },
-      { code: 'CN', name: 'China', isActive: true },
-      { code: 'KR', name: 'South Korea', isActive: true },
-      { code: 'IN', name: 'India', isActive: true },
-      { code: 'AU', name: 'Australia', isActive: true },
-      { code: 'NZ', name: 'New Zealand', isActive: true },
-      { code: 'BR', name: 'Brazil', isActive: true },
-      { code: 'MX', name: 'Mexico', isActive: true },
-      { code: 'AR', name: 'Argentina', isActive: true },
-      { code: 'CL', name: 'Chile', isActive: true },
-      { code: 'CO', name: 'Colombia', isActive: true },
-      { code: 'PE', name: 'Peru', isActive: true },
-      { code: 'VE', name: 'Venezuela', isActive: true },
-      { code: 'UY', name: 'Uruguay', isActive: true },
-      { code: 'PY', name: 'Paraguay', isActive: true },
-      { code: 'BO', name: 'Bolivia', isActive: true },
-      { code: 'EC', name: 'Ecuador', isActive: true },
-      { code: 'GY', name: 'Guyana', isActive: true },
-      { code: 'SR', name: 'Suriname', isActive: true },
-      { code: 'RU', name: 'Russia', isActive: true },
-      { code: 'UA', name: 'Ukraine', isActive: true },
-      { code: 'BY', name: 'Belarus', isActive: true },
-      { code: 'MD', name: 'Moldova', isActive: true },
-      { code: 'GE', name: 'Georgia', isActive: true },
-      { code: 'AM', name: 'Armenia', isActive: true },
-      { code: 'AZ', name: 'Azerbaijan', isActive: true },
-      { code: 'KZ', name: 'Kazakhstan', isActive: true },
-      { code: 'UZ', name: 'Uzbekistan', isActive: true },
-      { code: 'TM', name: 'Turkmenistan', isActive: true },
-      { code: 'KG', name: 'Kyrgyzstan', isActive: true },
-      { code: 'TJ', name: 'Tajikistan', isActive: true },
-      { code: 'AF', name: 'Afghanistan', isActive: true },
-      { code: 'PK', name: 'Pakistan', isActive: true },
-      { code: 'BD', name: 'Bangladesh', isActive: true },
-      { code: 'LK', name: 'Sri Lanka', isActive: true },
-      { code: 'NP', name: 'Nepal', isActive: true },
-      { code: 'BT', name: 'Bhutan', isActive: true },
-      { code: 'MV', name: 'Maldives', isActive: true },
-      { code: 'TH', name: 'Thailand', isActive: true },
-      { code: 'VN', name: 'Vietnam', isActive: true },
-      { code: 'LA', name: 'Laos', isActive: true },
-      { code: 'KH', name: 'Cambodia', isActive: true },
-      { code: 'MM', name: 'Myanmar', isActive: true },
-      { code: 'MY', name: 'Malaysia', isActive: true },
-      { code: 'SG', name: 'Singapore', isActive: true },
-      { code: 'ID', name: 'Indonesia', isActive: true },
-      { code: 'PH', name: 'Philippines', isActive: true },
-      { code: 'BN', name: 'Brunei', isActive: true },
-      { code: 'TL', name: 'East Timor', isActive: true },
-      { code: 'ZA', name: 'South Africa', isActive: true }
-    ]
+    const { countries } = await import('./data/countries.js')
 
     for (const country of countries) {
-      await Country.create(country).catch(() => {})
+      try {
+        const existing = await CountryModel.findAll({ where: { code: country.code }, limit: 1 })
+        if (existing.length === 0) {
+          await CountryModel.create({
+            ...country,
+            status: 'active',
+          })
+        }
+      } catch (e) {
+        // Skip duplicates silently
+      }
     }
+
+    logger.info(`Seeded ${countries.length} countries`)
   }
 
   private static async seedMenus(): Promise<void> {
-    const { Menu } = await import('./models/Menu.model.js')
+    const { ModelRegistry } = await import('@tedred/core')
+    const MenuModel = ModelRegistry.getAllModels().get('menus')
+    if (!MenuModel) {
+      logger.warn('Menu model not found in registry, skipping menu seed')
+      return
+    }
 
     // Helper: create menu if code doesn't already exist
     const upsertMenu = async (data: any) => {
-      const existing = await Menu.findOne({ code: data.code }).catch(() => null)
-      if (!existing) {
-        return await Menu.create(data).catch(() => null)
+      try {
+        const existing = await MenuModel.findAll({ where: { code: data.code }, limit: 1 })
+        if (existing.length === 0) {
+          return await MenuModel.create(data)
+        }
+        return existing[0]
+      } catch (e) {
+        return null
       }
-      return existing
     }
 
     // Top-level menus
@@ -303,11 +228,25 @@ export class BaseModule {
   }
 
   private static async seedViews(): Promise<void> {
-    const { View } = await import('./models/View.model.js')
+    const { ModelRegistry } = await import('@tedred/core')
+    const ViewModel = ModelRegistry.getAllModels().get('views')
+    if (!ViewModel) {
+      logger.warn('View model not found in registry, skipping view seed')
+      return
+    }
 
-    // Use createOrUpdate for idempotent seeding
+    // Use registry model for idempotent seeding (avoids decorator/static options issues)
     const upsertView = async (data: any) => {
-      await View.createOrUpdate(data).catch(() => {})
+      try {
+        const existing = await ViewModel.findAll({ where: { id: data.id }, limit: 1 })
+        if (existing.length > 0) {
+          await ViewModel.update(data.id, data)
+        } else {
+          await ViewModel.create(data)
+        }
+      } catch (e) {
+        // Silently skip if seed fails for a view
+      }
     }
 
     // ── Company Views ──
@@ -648,10 +587,13 @@ export class BaseModule {
       definition: {
         id: 'language.list', name: 'Languages', type: 'list', model: 'Language',
         fields: {
+          flag: { type: 'string', string: 'Flag' },
           code: { type: 'string', string: 'Code' },
           name: { type: 'string', string: 'Name' },
           nativeName: { type: 'string', string: 'Native Name' },
           direction: { type: 'selection', string: 'Direction', selection: [['ltr','LTR'],['rtl','RTL']] },
+          countryCode: { type: 'string', string: 'Country' },
+          region: { type: 'string', string: 'Region' },
           isDefault: { type: 'boolean', string: 'Default' },
           status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
         },
@@ -668,6 +610,7 @@ export class BaseModule {
           isoCode: { type: 'string', string: 'ISO Code', required: true },
           name: { type: 'string', string: 'Name', required: true },
           nativeName: { type: 'string', string: 'Native Name', required: true },
+          flag: { type: 'string', string: 'Flag' },
           direction: { type: 'selection', string: 'Direction', required: true, selection: [['ltr','LTR'],['rtl','RTL']] },
           status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
           isDefault: { type: 'boolean', string: 'Default Language' },
@@ -681,7 +624,7 @@ export class BaseModule {
         },
         layout: {
           header: [
-            { columns: 2, fields: ['code', 'isoCode', 'name', 'nativeName', 'direction', 'status'] }
+            { columns: 2, fields: ['code', 'isoCode', 'name', 'nativeName', 'flag', 'direction', 'status'] }
           ],
           tabs: [
             { name: 'Regional', groups: [
@@ -702,6 +645,7 @@ export class BaseModule {
       definition: {
         id: 'country.list', name: 'Countries', type: 'list', model: 'Country',
         fields: {
+          flagEmoji: { type: 'string', string: 'Flag' },
           code: { type: 'string', string: 'Code' },
           code3: { type: 'string', string: 'Code3' },
           name: { type: 'string', string: 'Name' },

@@ -287,6 +287,8 @@ export abstract class BaseModel<T = any> {
         }
         // Ensure timestamp columns exist on existing tables
         await this.ensureTimestampColumns(tableName, options)
+        // Add any new schema columns that don't exist yet
+        await this.ensureSchemaColumns(tableName, schema, modelClass)
         this.tablesCreated.add(tableName)
         return
       }
@@ -745,6 +747,79 @@ export abstract class BaseModel<T = any> {
       if (this.debug) {
         logger.warn(`⚠️  Could not add timestamp columns to ${tableName}:`, error.message)
       }
+    }
+  }
+
+  /**
+   * Compares model schema against existing DB columns and adds any missing ones.
+   * This enables automatic schema upgrades when new fields are added to a model.
+   */
+  private static async ensureSchemaColumns(
+    tableName: string,
+    schema: ModelSchema,
+    modelClass: typeof BaseModel
+  ) {
+    try {
+      const result = await db.query(`
+        SELECT column_name
+        FROM information_schema.columns
+        WHERE table_name = $1
+      `, [tableName])
+
+      const existingColumns = new Set(result.rows.map((row: any) => row.column_name))
+      const columnsToAdd: string[] = []
+
+      for (const [field, definition] of Object.entries(schema)) {
+        if (definition.virtual) continue
+
+        // Convert camelCase field name to snake_case column name if underscored
+        const underscored = modelClass.options?.underscored
+        const columnName = underscored
+          ? field.replace(/[A-Z]/g, m => `_${m.toLowerCase()}`)
+          : field
+
+        if (!existingColumns.has(columnName)) {
+          // Build column definition (reuse buildColumnSQL but strip PRIMARY KEY / NOT NULL for safety)
+          let colType = this.getSQLType.call(modelClass, field, definition as any)
+
+          // For enums, create the type first if needed
+          if (definition.type === 'enum' && definition.enumName) {
+            const enumValues = (definition.enum || []).map((v: string) => `'${v}'`).join(', ')
+            await db.execute(`
+              DO $$ BEGIN
+                CREATE TYPE ${definition.enumName} AS ENUM (${enumValues});
+              EXCEPTION WHEN duplicate_object THEN null;
+              END $$
+            `).catch(() => {})
+          }
+
+          let colSql = `ADD COLUMN IF NOT EXISTS ${columnName} ${colType}`
+
+          // Add default if specified
+          if (definition.default !== undefined && definition.default !== '') {
+            const def = definition.default
+            if (typeof def === 'string') {
+              if (def.includes('()') || def === 'CURRENT_TIMESTAMP' || def === 'NOW()') {
+                colSql += ` DEFAULT ${def}`
+              } else {
+                colSql += ` DEFAULT '${def}'`
+              }
+            } else if (typeof def === 'boolean' || typeof def === 'number') {
+              colSql += ` DEFAULT ${def}`
+            }
+          }
+
+          columnsToAdd.push(colSql)
+        }
+      }
+
+      if (columnsToAdd.length > 0) {
+        const alterSql = `ALTER TABLE ${tableName} ${columnsToAdd.join(', ')}`
+        await db.execute(alterSql)
+        logger.info(`✅ Added ${columnsToAdd.length} new column(s) to ${tableName}`)
+      }
+    } catch (error: any) {
+      logger.warn(`⚠️  Could not ensure schema columns for ${tableName}:`, error.message)
     }
   }
 

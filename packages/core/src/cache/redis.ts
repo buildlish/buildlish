@@ -10,12 +10,19 @@ export class CacheClient {
     const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379'
 
     this.client = new Redis(redisUrl, {
-      maxRetriesPerRequest: 3,
+      maxRetriesPerRequest: 0,
+      enableOfflineQueue: false,
+      lazyConnect: true,
       retryStrategy(times) {
-        const delay = Math.min(times * 50, 2000)
-        return delay
+        if (times > 10) return null // stop reconnecting after 10 attempts
+        return Math.min(times * 200, 5000)
       },
       ...options
+    })
+
+    // Attempt initial connection without blocking
+    this.client.connect().catch(() => {
+      logger.warn('Redis not available — running without cache')
     })
 
     this.setupEventHandlers()

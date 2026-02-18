@@ -12,7 +12,7 @@ export class Language extends BaseModel {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
     code: { type: 'string', required: true, unique: true, length: 10 },
-    isoCode: { type: 'string', required: true, unique: true, length: 5 },
+    isoCode: { type: 'string', required: true, unique: true, length: 10 },
     name: { type: 'string', required: true, length: 100 },
     nativeName: { type: 'string', required: true, length: 100 },
 
@@ -32,6 +32,7 @@ export class Language extends BaseModel {
 
     isDefault: { type: 'boolean', default: false },
 
+    flag: { type: 'string', length: 10 },
     countryCode: { type: 'string', length: 2 },
     region: { type: 'string', length: 100 },
 

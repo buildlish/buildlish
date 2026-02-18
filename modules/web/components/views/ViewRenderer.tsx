@@ -44,9 +44,10 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     activeView: viewType as any || 'list'
   })
 
-  // Reset navigation when model changes
+  // Reset navigation and cached form view when model changes
   useEffect(() => {
     setNav({ activeView: viewType as any || 'list' })
+    setFormViewDef(null)
   }, [model, viewType])
 
   useEffect(() => {

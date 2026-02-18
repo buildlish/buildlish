@@ -53,7 +53,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
-import { Plus, Search, ChevronLeft, ChevronRight, Trash2 } from 'lucide-react'
+import { DataPagination } from '@/components/ui/data-pagination'
+import { Plus, Search, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface ListViewProps {
@@ -66,6 +67,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(definition.limit || 20)
+  const [total, setTotal] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
   const [searchTerm, setSearchTerm] = useState('')
   const [selectedFilter, setSelectedFilter] = useState(definition.filters?.[0]?.id || 'all')
@@ -75,12 +78,13 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const [showEditForm, setShowEditForm] = useState(false)
   const [selectedRecords, setSelectedRecords] = useState<string[]>([])
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [recordToDelete, setRecordToDelete] = useState<any>(null)
   const [formState, setFormState] = useState<Record<string, any>>({})
 
   useEffect(() => {
     fetchData()
-  }, [page, selectedFilter])
+  }, [page, pageSize, selectedFilter])
 
   const handleEdit = async (record: any) => {
     try {
@@ -201,7 +205,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     try {
       setLoading(true)
       const response = await fetch(
-        `http://localhost:3000/api/data/${definition.model}?page=${page}&limit=${definition.limit || 20}`,
+        `http://localhost:3000/api/data/${definition.model}?page=${page}&limit=${pageSize}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -212,6 +216,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       if (response.ok) {
         const result = await response.json()
         setData(result.data || [])
+        setTotal(result.meta?.total || 0)
         setTotalPages(result.meta?.pages || 1)
       }
     } catch (error) {
@@ -468,7 +473,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               <span className="text-sm text-muted-foreground">
                 {selectedRecords.length} selected
               </span>
-              <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+              <Button variant="destructive" size="sm" onClick={() => setShowBulkDeleteConfirm(true)}>
                 <Trash2 className="h-4 w-4" />
                 Delete
               </Button>
@@ -486,33 +491,46 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
         </div>
       </div>
 
-      {/* Search and Filters */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        {definition.search && (
-          <form onSubmit={handleSearch} className="relative flex-1 max-w-sm">
-            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search..."
-              className="ps-9"
-            />
-          </form>
-        )}
-        {definition.filters && definition.filters.length > 0 && (
-          <div className="flex gap-1">
-            {definition.filters.map((filter: any) => (
-              <Button
-                key={filter.id}
-                variant={selectedFilter === filter.id ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSelectedFilter(filter.id)}
-              >
-                {filter.name}
-              </Button>
-            ))}
-          </div>
-        )}
+      {/* Search, Filters and Pagination */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          {definition.search && (
+            <form onSubmit={handleSearch} className="relative flex-1 max-w-sm">
+              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search..."
+                className="ps-9"
+              />
+            </form>
+          )}
+          {definition.filters && definition.filters.length > 0 && (
+            <div className="flex gap-1">
+              {definition.filters.map((filter: any) => (
+                <Button
+                  key={filter.id}
+                  variant={selectedFilter === filter.id ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => setSelectedFilter(filter.id)}
+                >
+                  {filter.name}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+        <DataPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          totalPages={totalPages}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size)
+            setPage(1)
+          }}
+        />
       </div>
 
       {/* Table */}
@@ -567,8 +585,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                 <TableRow
                   key={item.id}
                   data-state={selectedRecords.includes(item.id) ? 'selected' : undefined}
-                  className={onNavigate ? 'cursor-pointer' : ''}
-                  onDoubleClick={() => onNavigate?.('form', item.id, 'view')}
+                  className={onNavigate ? 'cursor-pointer hover:bg-muted/50' : ''}
+                  onClick={() => onNavigate?.('form', item.id, 'view')}
                 >
                   <TableCell>
                     <Checkbox
@@ -608,33 +626,6 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
           </TableBody>
         </Table>
       </div>
-
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Page {page} of {totalPages}
-          </p>
-          <div className="flex gap-1">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setPage(Math.max(1, page - 1))}
-              disabled={page === 1}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => setPage(Math.min(totalPages, page + 1))}
-              disabled={page === totalPages}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-      )}
 
       {/* Create Form Dialog */}
       <Dialog open={showCreateForm} onOpenChange={setShowCreateForm}>
@@ -699,6 +690,30 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk Delete Confirmation */}
+      <AlertDialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedRecords.length} Records</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete {selectedRecords.length} selected record{selectedRecords.length > 1 ? 's' : ''}? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                handleBulkDelete()
+                setShowBulkDeleteConfirm(false)
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete All
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
