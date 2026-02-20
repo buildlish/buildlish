@@ -1,5 +1,6 @@
 import { Application, Router, Request, Response } from 'express';
-import { Logger, AddonLoader, TenantContext, ModelRegistry, db, enrichViewDefinition, executeGraphQL, getSchemaSDL } from '@tedred/core';
+import { Logger, AddonLoader, TenantContext, ModelRegistry, db, enrichViewDefinition, executeGraphQL, getSchemaSDL, ServiceRegistry, gatewayProxy } from '@tedred/core';
+import type { ServiceManifest } from '@tedred/core';
 import { AuthService } from '@tedred/module-base';
 import path from 'path';
 
@@ -76,6 +77,184 @@ export async function initializeWebModule(app: Application): Promise<void> {
       next()
     })
   })
+
+  // ── Internal service registration endpoints (microservices) ──
+  const internalSecret = process.env.INTERNAL_SECRET || ''
+
+  function verifyInternalSecret(req: Request, res: Response): boolean {
+    if (!internalSecret) return true // No secret configured — allow
+    const reqSecret = req.headers['x-internal-secret'] as string
+    if (reqSecret !== internalSecret) {
+      res.status(403).json({ success: false, error: 'Invalid internal secret' })
+      return false
+    }
+    return true
+  }
+
+  // POST /internal/services/register — remote service announces itself
+  app.post('/internal/services/register', async (req: Request, res: Response) => {
+    try {
+      if (!verifyInternalSecret(req, res)) return
+
+      const manifest = req.body as ServiceManifest
+      if (!manifest.code || !manifest.baseUrl || !manifest.models) {
+        return res.status(400).json({ success: false, error: 'Missing required fields: code, baseUrl, models' })
+      }
+
+      // Register in ServiceRegistry
+      ServiceRegistry.register(manifest)
+
+      // Seed app, menus, views from manifest into DB
+      await seedRemoteServiceData(manifest)
+
+      // Run initial health check
+      await ServiceRegistry.checkHealth(manifest.code)
+
+      logger.info(`Remote service registered: ${manifest.code} → ${manifest.baseUrl}`)
+      res.json({ success: true, message: `Service "${manifest.code}" registered` })
+    } catch (error: any) {
+      logger.error('Service registration failed:', error)
+      res.status(500).json({ success: false, error: error.message || 'Registration failed' })
+    }
+  })
+
+  // DELETE /internal/services/:code — deregister a service
+  app.delete('/internal/services/:code', async (req: Request, res: Response) => {
+    try {
+      if (!verifyInternalSecret(req, res)) return
+
+      const { code } = req.params
+      const removed = ServiceRegistry.unregister(code)
+
+      if (!removed) {
+        return res.status(404).json({ success: false, error: `Service "${code}" not found` })
+      }
+
+      logger.info(`Remote service deregistered: ${code}`)
+      res.json({ success: true, message: `Service "${code}" deregistered` })
+    } catch (error: any) {
+      logger.error('Service deregistration failed:', error)
+      res.status(500).json({ success: false, error: error.message })
+    }
+  })
+
+  // GET /internal/services — list registered services + health
+  app.get('/internal/services', async (_req: Request, res: Response) => {
+    res.json({ success: true, data: ServiceRegistry.getSummary() })
+  })
+
+  // Start periodic health checks for remote services
+  ServiceRegistry.startHealthChecks()
+
+  // ── Gateway proxy — intercepts /api/v1/:model for remote service models ──
+  app.use(gatewayProxy(internalSecret))
+
+  /**
+   * Seeds app, menus, and views from a remote service manifest into the DB.
+   * Uses the same pattern as ModuleLoader.seedFromManifest().
+   */
+  async function seedRemoteServiceData(manifest: ServiceManifest): Promise<void> {
+    // Seed app
+    if (manifest.app) {
+      try {
+        const AppModel = ModelRegistry.getAllModels().get('apps')
+        if (AppModel) {
+          const appData = {
+            name: manifest.app.name || manifest.name,
+            code: manifest.code,
+            icon: manifest.app.icon,
+            color: manifest.app.color,
+            module: manifest.code,
+            sequence: manifest.app.sequence,
+            status: 'active',
+            category: manifest.app.category,
+            description: manifest.app.description,
+          }
+          const existing: any[] = await AppModel.findAll({ where: { code: appData.code }, limit: 1 })
+          if (existing.length === 0) {
+            await AppModel.create(appData)
+          } else {
+            await AppModel.update(existing[0].id, appData)
+          }
+        }
+      } catch (e: any) {
+        logger.warn(`Failed to seed app for service ${manifest.code}: ${e.message}`)
+      }
+    }
+
+    // Seed menus
+    if (manifest.menus && manifest.menus.length > 0) {
+      try {
+        const MenuModel = ModelRegistry.getAllModels().get('menus')
+        const AppModel = ModelRegistry.getAllModels().get('apps')
+        if (MenuModel) {
+          let appId: string | null = null
+          if (AppModel) {
+            const apps: any[] = await AppModel.findAll({ where: { code: manifest.code }, limit: 1 })
+            appId = apps[0]?.id || null
+          }
+
+          for (const menuDef of manifest.menus as any[]) {
+            const isGroup = !!(menuDef.children && menuDef.children.length > 0)
+
+            const upsertMenu = async (data: any): Promise<any> => {
+              const existing: any[] = await MenuModel.findAll({ where: { code: data.code }, limit: 1 })
+              if (existing.length === 0) return await MenuModel.create(data)
+              const record = existing[0] as any
+              await MenuModel.update(record.id, data)
+              return { ...record, ...data, id: record.id }
+            }
+
+            if (isGroup) {
+              const group = await upsertMenu({
+                name: menuDef.name, code: menuDef.code, sequence: menuDef.sequence,
+                level: 0, type: 'group', icon: menuDef.icon, is_active: true, app_id: appId,
+                metadata: menuDef.metadata || { defaultOpen: false },
+              })
+              if (group) {
+                for (const child of menuDef.children) {
+                  await upsertMenu({
+                    name: child.name, code: child.code, model: child.model,
+                    view_id: child.view_id, view_type: child.view_type, icon: child.icon,
+                    sequence: child.sequence, parent_id: group.id, app_id: appId,
+                    level: 1, type: 'menu', action_type: 'view', is_active: true,
+                  })
+                }
+              }
+            } else {
+              await upsertMenu({
+                name: menuDef.name, code: menuDef.code, model: menuDef.model,
+                view_id: menuDef.view_id, view_type: menuDef.view_type, icon: menuDef.icon,
+                sequence: menuDef.sequence, level: 0, type: 'menu',
+                action_type: menuDef.model ? 'view' : undefined, is_active: true, app_id: appId,
+              })
+            }
+          }
+        }
+      } catch (e: any) {
+        logger.warn(`Failed to seed menus for service ${manifest.code}: ${e.message}`)
+      }
+    }
+
+    // Seed views
+    if (manifest.views && manifest.views.length > 0) {
+      try {
+        const ViewModel = ModelRegistry.getAllModels().get('views')
+        if (ViewModel) {
+          for (const viewData of manifest.views) {
+            const existing: any[] = await ViewModel.findAll({ where: { id: viewData.id }, limit: 1 })
+            if (existing.length > 0) {
+              await ViewModel.update(viewData.id, viewData)
+            } else {
+              await ViewModel.create(viewData)
+            }
+          }
+        }
+      } catch (e: any) {
+        logger.warn(`Failed to seed views for service ${manifest.code}: ${e.message}`)
+      }
+    }
+  }
 
   // Password reset endpoint (for admin setup)
   router.post('/api/auth/reset-password', async (req: Request, res: Response) => {

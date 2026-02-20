@@ -22,6 +22,7 @@ export * from './websocket'
 export * from './module/ModuleLoader'
 export * from './reporting'
 export * from './graphql'
+export * from './service'
 
 // Re-export Express types so modules only need @tedred/core
 export type { Express, Request, Response, NextFunction, Router } from 'express'

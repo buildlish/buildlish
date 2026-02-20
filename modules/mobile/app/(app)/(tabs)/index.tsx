@@ -10,7 +10,6 @@ import {
   StyleSheet,
 } from 'react-native'
 import { router } from 'expo-router'
-import { SafeAreaView } from 'react-native-safe-area-context'
 import { Search, Box } from 'lucide-react-native'
 import * as LucideIcons from 'lucide-react-native'
 import { useNavigationStore } from '../../../stores/navigation'
@@ -63,16 +62,16 @@ export default function AppLauncher() {
 
   if (loading && apps.length === 0) {
     return (
-      <SafeAreaView style={st.container}>
+      <View style={st.container}>
         <View style={st.center}>
           <ActivityIndicator size="large" color="#3b82f6" />
         </View>
-      </SafeAreaView>
+      </View>
     )
   }
 
   return (
-    <SafeAreaView style={st.container}>
+    <View style={st.container}>
       <View style={st.searchWrap}>
         <View style={st.searchBox}>
           <Search size={16} color="#8e8e93" />
@@ -139,7 +138,7 @@ export default function AppLauncher() {
           ))
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   )
 }
 

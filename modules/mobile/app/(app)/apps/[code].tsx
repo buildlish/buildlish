@@ -11,6 +11,7 @@ import { useLocalSearchParams, router, Stack } from 'expo-router'
 import { Circle, ChevronRight } from 'lucide-react-native'
 import * as LucideIcons from 'lucide-react-native'
 import { useNavigationStore, type MenuItem } from '../../../stores/navigation'
+import { useSidebarStore } from '../../../stores/sidebar'
 
 function getIcon(iconName?: string): React.ComponentType<any> {
   if (!iconName) return Circle
@@ -28,11 +29,18 @@ export default function AppMenuScreen() {
   const fetchAppsAndMenus = useNavigationStore((s) => s.fetchAppsAndMenus)
   const getMenusForApp = useNavigationStore((s) => s.getMenusForApp)
 
+  const setActiveApp = useSidebarStore((s) => s.setActiveApp)
+
   useEffect(() => {
     if (apps.length === 0) {
       fetchAppsAndMenus()
     }
   }, [])
+
+  useEffect(() => {
+    if (code) setActiveApp(code)
+    return () => setActiveApp(null)
+  }, [code])
 
   const app = apps.find((a) => a.code === code)
   const menuTree = getMenusForApp(code)
