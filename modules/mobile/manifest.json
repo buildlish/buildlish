@@ -1,0 +1,14 @@
+{
+  "name": "Mobile App",
+  "code": "mobile",
+  "version": "1.0.0",
+  "description": "Native mobile app for Tedred ERP (Expo + React Native)",
+  "author": "Tedred ERP",
+  "category": "Interface",
+  "system": true,
+  "loadOrder": "last",
+  "moduleClass": null,
+  "initFunction": null,
+  "entryPoint": null,
+  "dependencies": ["base", "web"]
+}

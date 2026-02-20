@@ -1,0 +1,106 @@
+{
+  "name": "Base",
+  "code": "base",
+  "version": "1.0.0",
+  "description": "Core foundation module providing basic models and functionality",
+  "author": "Tedred ERP",
+  "category": "Foundation",
+  "system": true,
+  "loadOrder": "first",
+  "moduleClass": "BaseModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "name": "Settings",
+    "icon": "settings",
+    "color": "#6366f1",
+    "sequence": 100,
+    "category": "Administration",
+    "description": "System configuration, master data, and administration"
+  },
+  "menus": [
+    {
+      "name": "Master Data",
+      "code": "master",
+      "icon": "database",
+      "sequence": 10,
+      "metadata": { "defaultOpen": true },
+      "children": [
+        { "name": "Companies", "code": "companies", "model": "Company", "view_id": "company.list", "view_type": "list", "icon": "building", "sequence": 1 },
+        { "name": "Users", "code": "users", "model": "User", "view_id": "user.list", "view_type": "list", "icon": "users", "sequence": 2 },
+        { "name": "Departments", "code": "departments", "model": "Department", "view_id": "department.list", "view_type": "list", "icon": "git-branch", "sequence": 3 },
+        { "name": "Branches", "code": "branches", "model": "Branch", "view_id": "branch.list", "view_type": "list", "icon": "map-pin", "sequence": 4 },
+        { "name": "Currencies", "code": "currencies", "model": "Currency", "view_id": "currency.list", "view_type": "list", "icon": "circle-dollar-sign", "sequence": 5 },
+        { "name": "Languages", "code": "languages", "model": "Language", "view_id": "language.list", "view_type": "list", "icon": "globe", "sequence": 6 },
+        { "name": "Countries", "code": "countries", "model": "Country", "view_id": "country.list", "view_type": "list", "icon": "flag", "sequence": 7 },
+        { "name": "States", "code": "states", "model": "State", "view_id": "state.list", "view_type": "list", "icon": "map", "sequence": 8 },
+        { "name": "Cities", "code": "cities", "model": "City", "view_id": "city.list", "view_type": "list", "icon": "landmark", "sequence": 9 }
+      ]
+    },
+    {
+      "name": "Configuration",
+      "code": "config_group",
+      "icon": "wrench",
+      "sequence": 20,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Configuration", "code": "config", "model": "Config", "view_id": "config.list", "view_type": "list", "icon": "wrench", "sequence": 1 },
+        { "name": "Sequences", "code": "sequences", "model": "Sequence", "view_id": "sequence.list", "view_type": "list", "icon": "hash", "sequence": 2 },
+        { "name": "Actions", "code": "actions", "model": "Action", "view_id": "action.list", "view_type": "list", "icon": "zap", "sequence": 3 },
+        { "name": "Apps", "code": "apps", "model": "App", "view_id": "app.list", "view_type": "list", "icon": "layout-grid", "sequence": 4 },
+        { "name": "Menus", "code": "menus", "model": "Menu", "view_id": "menu.list", "view_type": "list", "icon": "menu", "sequence": 5 },
+        { "name": "Modules", "code": "modules", "model": "Module", "view_id": "module.list", "view_type": "list", "icon": "puzzle", "sequence": 6 }
+      ]
+    },
+    {
+      "name": "Access Control",
+      "code": "access_control",
+      "icon": "shield",
+      "sequence": 25,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Groups", "code": "groups", "model": "Group", "view_id": "group.list", "view_type": "list", "icon": "users", "sequence": 1 },
+        { "name": "Roles", "code": "roles", "model": "Role", "view_id": "role.list", "view_type": "list", "icon": "shield-check", "sequence": 2 },
+        { "name": "Permissions", "code": "permissions", "model": "Permission", "view_id": "permission.list", "view_type": "list", "icon": "key", "sequence": 3 }
+      ]
+    },
+    {
+      "name": "Monitoring",
+      "code": "monitor_group",
+      "icon": "activity",
+      "sequence": 30,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Activities", "code": "activities", "model": "Activity", "view_id": "activity.list", "view_type": "list", "icon": "activity", "sequence": 1 },
+        { "name": "Sessions", "code": "sessions", "model": "Session", "view_id": "session.list", "view_type": "list", "icon": "monitor", "sequence": 2 },
+        { "name": "Log Messages", "code": "log_messages", "model": "LogMessage", "view_id": "logmessage.list", "view_type": "list", "icon": "message-square", "sequence": 3 },
+        { "name": "System Info", "code": "system_info", "icon": "server", "sequence": 4, "metadata": { "component": "system_info" } }
+      ]
+    },
+    {
+      "name": "Reports",
+      "code": "reports_group",
+      "icon": "clipboard-list",
+      "sequence": 32,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Report Templates", "code": "report_templates", "model": "ReportTemplate", "view_id": "reporttemplate.list", "view_type": "list", "icon": "file-text", "sequence": 1 },
+        { "name": "Report Folders", "code": "report_folders", "model": "ReportFolder", "view_id": "reportfolder.list", "view_type": "list", "icon": "folder", "sequence": 2 },
+        { "name": "Paper Sizes", "code": "paper_sizes", "model": "PaperSize", "view_id": "papersize.list", "view_type": "list", "icon": "file", "sequence": 3 },
+        { "name": "Import Mappings", "code": "import_mappings", "model": "ImportMapping", "view_id": "importmapping.list", "view_type": "list", "icon": "upload", "sequence": 4 }
+      ]
+    },
+    {
+      "name": "Tools",
+      "code": "tools_group",
+      "icon": "settings-2",
+      "sequence": 35,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Settings Panel", "code": "settings_panel", "icon": "sliders-horizontal", "sequence": 1, "metadata": { "component": "settings_panel" } },
+        { "name": "Module Manager", "code": "module_mgr", "icon": "puzzle", "sequence": 2, "metadata": { "component": "module_manager" } }
+      ]
+    }
+  ],
+  "data": ["data/actions.ts", "data/papersizes.ts", "data/reportfolders.ts", "data/reports.ts"]
+}

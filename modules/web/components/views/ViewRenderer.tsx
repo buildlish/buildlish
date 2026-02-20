@@ -4,10 +4,12 @@ import { ViewPage } from './ViewPage'
 import { ListView } from './list/ListView'
 import { FormView } from './form/FormView'
 import { KanbanView } from './kanban/KanbanView'
+import { ReportView } from './report/ReportView'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar } from 'lucide-react'
+import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar, ClipboardList } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 
 interface ViewRendererProps {
   model: string
@@ -36,16 +38,20 @@ const VIEW_TYPE_ICONS: Record<string, React.ReactNode> = {
   kanban: <Columns3 className="h-4 w-4" />,
   calendar: <Calendar className="h-4 w-4" />,
   dashboard: <LayoutGrid className="h-4 w-4" />,
-}
-
-const VIEW_TYPE_LABELS: Record<string, string> = {
-  list: 'List',
-  kanban: 'Kanban',
-  calendar: 'Calendar',
-  dashboard: 'Dashboard',
+  report: <ClipboardList className="h-4 w-4" />,
 }
 
 export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId, token }) => {
+  const { t } = useTranslation()
+
+  const VIEW_TYPE_LABELS: Record<string, string> = {
+    list: t('base.view.list'),
+    kanban: t('base.view.kanban'),
+    calendar: t('base.view.calendar'),
+    dashboard: t('base.view.dashboard'),
+    report: t('base.view.report') || 'Report',
+  }
+
   const [viewDef, setViewDef] = useState<ViewDefinition | null>(null)
   const [formViewDef, setFormViewDef] = useState<ViewDefinition | null>(null)
   const [loading, setLoading] = useState(true)
@@ -76,7 +82,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
         setLoading(true)
         setError(null)
 
-        const allViewsResp = await fetch(`http://localhost:3000/api/views?model=${encodeURIComponent(model)}&is_active=true&limit=50`, {
+        const allViewsResp = await fetch(`/api/views?model=${encodeURIComponent(model)}&is_active=true&limit=50`, {
           headers: { 'Authorization': `Bearer ${token}` },
         })
 
@@ -85,22 +91,22 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
           const viewRecords = allResult.data || []
           const types = new Set<string>()
           for (const v of viewRecords) {
-            const t = v.type || v.definition?.type
-            if (t && t !== 'form') types.add(t)
+            const vt = v.type || v.definition?.type
+            if (vt && vt !== 'form') types.add(vt)
           }
           setAvailableViewTypes(Array.from(types))
 
           const cache: Record<string, ViewDefinition> = {}
           for (const v of viewRecords) {
             const def = v.definition || v
-            const t = v.type || def.type
-            if (t && !cache[t]) cache[t] = def
+            const vt = v.type || def.type
+            if (vt && !cache[vt]) cache[vt] = def
           }
           setViewDefCache(cache)
         }
 
         const targetType = activeViewType || viewType
-        const response = await fetch(`http://localhost:3000/api/views/${model}/${targetType}`, {
+        const response = await fetch(`/api/views/${model}/${targetType}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -119,7 +125,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
         }
       } catch (err) {
         console.error('Error fetching view definition:', err)
-        setError(err instanceof Error ? err.message : 'Failed to load view')
+        setError(err instanceof Error ? err.message : t('base.view.failed_load'))
       } finally {
         setLoading(false)
       }
@@ -142,7 +148,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
 
     try {
       setLoading(true)
-      const response = await fetch(`http://localhost:3000/api/views/${model}/${newType}`, {
+      const response = await fetch(`/api/views/${model}/${newType}`, {
         headers: { 'Authorization': `Bearer ${token}` },
       })
       if (response.ok) {
@@ -164,7 +170,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     if (navViewType !== 'form' || formViewDef) return
     const fetchFormView = async () => {
       try {
-        const response = await fetch(`http://localhost:3000/api/views/${model}/form`, {
+        const response = await fetch(`/api/views/${model}/form`, {
           headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
         })
         if (response.ok) {
@@ -231,7 +237,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
         <CardContent className="flex items-center gap-3 p-4">
           <AlertCircle className="h-5 w-5 text-destructive shrink-0" />
           <div>
-            <p className="font-medium text-destructive">Error</p>
+            <p className="font-medium text-destructive">{t('base.view.error')}</p>
             <p className="text-sm text-muted-foreground">{error}</p>
           </div>
         </CardContent>
@@ -245,9 +251,9 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
         <CardContent className="flex items-center gap-3 p-4">
           <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0" />
           <div>
-            <p className="font-medium">Warning</p>
+            <p className="font-medium">{t('base.view.warning')}</p>
             <p className="text-sm text-muted-foreground">
-              No view definition found for {model}.{viewType}
+              {t('base.view.no_definition', { model, type: viewType })}
             </p>
           </div>
         </CardContent>
@@ -263,7 +269,7 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
         definition={formDef}
         token={token}
         recordId={navRecordId}
-        mode={navRecordId ? 'edit' : 'create'}
+        mode={navRecordId ? 'view' : 'create'}
         onBack={handleBack}
       />
     )
@@ -303,13 +309,23 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     case 'form':
       return <FormView definition={viewDef} token={token} onBack={handleBack} />
 
+    case 'report':
+      return (
+        <ViewPage title={viewDef.name} topBarActions={switcher}>
+          <ReportView
+            definition={viewDef}
+            token={token}
+          />
+        </ViewPage>
+      )
+
     default:
       return (
         <ViewPage title={viewDef.name}>
           <Card>
             <CardContent className="p-8">
               <p className="text-muted-foreground">
-                View type &quot;{viewDef.type}&quot; is not yet implemented
+                {t('base.view.not_implemented', { type: viewDef.type })}
               </p>
             </CardContent>
           </Card>

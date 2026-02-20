@@ -12,10 +12,15 @@ export function cn(...inputs: ClassValue[]) {
  */
 export function modelToEndpoint(relation: string): string {
   if (!relation) return relation
-  // If already lowercase (e.g. 'companies'), assume it's already the table name
+  // If already lowercase with underscores (e.g. 'companies', 'sales_orders'), assume it's already a table name
   if (relation === relation.toLowerCase()) return relation
 
-  const name = relation.toLowerCase()
+  // Convert PascalCase to snake_case first (e.g. SalesOrder → sales_order)
+  const name = relation
+    .replace(/([A-Z])/g, '_$1')
+    .toLowerCase()
+    .replace(/^_/, '')
+
   // Simple English pluralization rules
   if (name.endsWith('y') && !name.endsWith('ay') && !name.endsWith('ey') && !name.endsWith('oy') && !name.endsWith('uy')) {
     return name.slice(0, -1) + 'ies'

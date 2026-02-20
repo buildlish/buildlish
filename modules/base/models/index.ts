@@ -17,6 +17,7 @@ export { Permission } from './Permission.model'
 export { RolePermission } from './RolePermission.model'
 export { GroupRole } from './GroupRole.model'
 export { UserGroup } from './UserGroup.model'
+export { RecordRule } from './RecordRule.model'
 export { Session } from './Session.model'
 export { Activity } from './Activity.model'
 export { LogMessage } from './LogMessage.model'
@@ -27,6 +28,13 @@ export { Action } from './Action.model'
 export { View } from './View.model'
 export { Config } from './Config.model'
 export { App } from './App.model'
+export { ModuleData } from './ModuleData.model'
+export { Timezone } from './Timezone.model'
+export { UserPreference } from './UserPreference.model'
+export { PaperSize } from './PaperSize.model'
+export { ReportFolder } from './ReportFolder.model'
+export { ImportMapping } from './ImportMapping.model'
+export { ReportTemplate } from './ReportTemplate.model'
 
 // Import for registration
 import { Company } from './Company.model'
@@ -44,6 +52,7 @@ import { Permission } from './Permission.model'
 import { RolePermission } from './RolePermission.model'
 import { GroupRole } from './GroupRole.model'
 import { UserGroup } from './UserGroup.model'
+import { RecordRule } from './RecordRule.model'
 import { Session } from './Session.model'
 import { Activity } from './Activity.model'
 import { LogMessage } from './LogMessage.model'
@@ -54,6 +63,13 @@ import { Action } from './Action.model'
 import { View } from './View.model'
 import { Config } from './Config.model'
 import { App } from './App.model'
+import { ModuleData } from './ModuleData.model'
+import { Timezone } from './Timezone.model'
+import { UserPreference } from './UserPreference.model'
+import { PaperSize } from './PaperSize.model'
+import { ReportFolder } from './ReportFolder.model'
+import { ImportMapping } from './ImportMapping.model'
+import { ReportTemplate } from './ReportTemplate.model'
 
 // Register all models with the registry
 export const registerBaseModels = async (): Promise<void> => {
@@ -73,6 +89,7 @@ export const registerBaseModels = async (): Promise<void> => {
     RolePermission,
     GroupRole,
     UserGroup,
+    RecordRule,
     Session,
     Activity,
     LogMessage,
@@ -82,7 +99,14 @@ export const registerBaseModels = async (): Promise<void> => {
     Action,
     View,
     Config,
-    App
+    App,
+    ModuleData,
+    Timezone,
+    UserPreference,
+    PaperSize,
+    ReportFolder,
+    ImportMapping,
+    ReportTemplate,
   ]
 
   for (const model of models) {
@@ -95,6 +119,3 @@ export const registerBaseModels = async (): Promise<void> => {
     }
   }
 }
-
-// Auto-register on import
-registerBaseModels().catch(console.error)

@@ -12,7 +12,7 @@ export class Company extends BaseModel {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
     code: { type: 'string', required: true, unique: true, length: 20 },
-    name: { type: 'string', required: true, length: 200 },
+    name: { type: 'string', required: true, length: 200, translate: true },
     legalName: { type: 'string', length: 200 },
     tradeName: { type: 'string', length: 200 },
 
@@ -24,6 +24,7 @@ export class Company extends BaseModel {
       type: 'enum',
       enumName: 'company_type_enum',
       enum: ['corporation', 'llc', 'partnership', 'sole_proprietorship', 'nonprofit', 'government'],
+      selection: [['corporation', 'Corporation'], ['llc', 'LLC'], ['partnership', 'Partnership'], ['sole_proprietorship', 'Sole Proprietorship'], ['nonprofit', 'Non-Profit'], ['government', 'Government']],
       default: 'corporation'
     },
 

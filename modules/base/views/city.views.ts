@@ -10,7 +10,7 @@ export const cityViews = [
         population: { type: 'integer', string: 'Population' },
         isCapital: { type: 'boolean', string: 'Capital' },
         timezone: { type: 'string', string: 'Timezone' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
       },
       search: true, create: true, edit: true, limit: 50,
     }
@@ -29,7 +29,7 @@ export const cityViews = [
         timezone: { type: 'string', string: 'Timezone' },
         isCapital: { type: 'boolean', string: 'National Capital' },
         isStateCapital: { type: 'boolean', string: 'State Capital' },
-        status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status' },
       },
       layout: {
         header: [

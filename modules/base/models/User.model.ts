@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'users',
+  acl: false,
   timestamps: true,
   softDelete: false,
   audit: false,
@@ -34,7 +35,7 @@ export class User extends BaseModel {
     alternatePhone: { type: 'phone' },
 
     dateOfBirth: { type: 'date' },
-    gender: { type: 'enum', enumName: 'user_gender_enum', enum: ['male', 'female', 'other', 'prefer_not_to_say'] },
+    gender: { type: 'enum', enumName: 'user_gender_enum', enum: ['male', 'female', 'other', 'prefer_not_to_say'], selection: [['male', 'Male'], ['female', 'Female'], ['other', 'Other'], ['prefer_not_to_say', 'Prefer not to say']] },
 
     nationality: { type: 'string', length: 2 },
     nationalId: { type: 'string', length: 50 },
@@ -77,9 +78,8 @@ export class User extends BaseModel {
     address: { type: 'jsonb' },
     emergencyContact: { type: 'jsonb' },
 
-    language: { type: 'string', length: 5, default: 'en-US' },
-    timezone: { type: 'string', length: 50, default: 'UTC' },
-    currency: { type: 'string', length: 3, default: 'USD' },
+    languageId: { type: 'uuid', reference: { table: 'languages', field: 'id' } },
+    timezoneId: { type: 'uuid', reference: { table: 'timezones', field: 'id' } },
 
     lastLoginAt: { type: 'timestamptz' },
     lastLoginIp: { type: 'inet' },
@@ -119,6 +119,8 @@ export class User extends BaseModel {
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },
     department: { type: 'belongsTo', model: 'Department', foreignKey: 'departmentId' },
     branch: { type: 'belongsTo', model: 'Branch', foreignKey: 'branchId' },
+    language: { type: 'belongsTo', model: 'Language', foreignKey: 'languageId' },
+    timezone: { type: 'belongsTo', model: 'Timezone', foreignKey: 'timezoneId' },
     manager: { type: 'belongsTo', model: 'User', foreignKey: 'managerId' },
     subordinates: { type: 'hasMany', model: 'User', foreignKey: 'managerId' },
     sessions: { type: 'hasMany', model: 'Session', foreignKey: 'userId' },

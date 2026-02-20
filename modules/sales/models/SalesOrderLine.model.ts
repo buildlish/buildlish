@@ -64,18 +64,14 @@ export class SalesOrderLine extends BaseModel {
     }
   }
 
-  /** Recalculate parent order totals from all its lines using model layer */
+  /** Recalculate parent order totals from all its lines */
   static async updateParentTotals(orderId: string): Promise<void> {
     if (!orderId) return
     try {
-      // Use ModelRegistry to get the decorated model (avoids decorator class mismatch)
       const LineModel = ModelRegistry.get('sales_order_lines')
-      console.log('[updateParentTotals] orderId:', orderId, 'LineModel found:', !!LineModel)
       if (!LineModel) return
       const lines = await LineModel.findAll<any>({ where: { orderid: orderId } })
-      console.log('[updateParentTotals] lines found:', lines.length, lines.map((l: any) => ({ subtotal: l.subtotal, taxAmount: l.taxAmount, total: l.total })))
 
-      // Aggregate totals
       let untaxedAmount = 0
       let taxAmount = 0
       let totalAmount = 0
@@ -85,7 +81,6 @@ export class SalesOrderLine extends BaseModel {
         totalAmount += parseFloat(line.total) || 0
       }
 
-      // Update parent via ModelRegistry (avoids circular import)
       const OrderModel = ModelRegistry.get('sales_orders')
       if (OrderModel) {
         await OrderModel.update(orderId, {
@@ -99,32 +94,23 @@ export class SalesOrderLine extends BaseModel {
     }
   }
 
-  static async create<T>(data: Partial<T>): Promise<T> {
-    console.log('[SalesOrderLine.create] called with orderId:', (data as any).orderId)
-    const computed = SalesOrderLine.computeAmounts(data)
-    const result = await super.create<T>(computed)
-    console.log('[SalesOrderLine.create] result orderId:', (result as any).orderId)
-    await SalesOrderLine.updateParentTotals((result as any).orderId || (data as any).orderId)
-    return result
+  protected static async beforeCreate<T>(data: Partial<T>): Promise<Partial<T>> {
+    return SalesOrderLine.computeAmounts(data)
   }
 
-  static async update<T>(id: string, data: Partial<T>): Promise<T | null> {
-    const computed = SalesOrderLine.computeAmounts(data)
-    const result = await super.update<T>(id, computed)
-    if (result) {
-      await SalesOrderLine.updateParentTotals((result as any).orderId || (data as any).orderId)
-    }
-    return result
+  protected static async afterCreate<T>(record: T): Promise<void> {
+    await SalesOrderLine.updateParentTotals((record as any).orderId)
   }
 
-  static async delete(id: string, force = false): Promise<boolean> {
-    const LineModel = ModelRegistry.get('sales_order_lines')
-    const record = LineModel ? await LineModel.findById<any>(id) : null
-    const orderId = record?.orderId
-    const deleted = await super.delete(id, force)
-    if (deleted && orderId) {
-      await SalesOrderLine.updateParentTotals(orderId)
-    }
-    return deleted
+  protected static async beforeUpdate<T>(_id: string, data: Partial<T>): Promise<Partial<T>> {
+    return SalesOrderLine.computeAmounts(data)
+  }
+
+  protected static async afterUpdate<T>(record: T): Promise<void> {
+    await SalesOrderLine.updateParentTotals((record as any).orderId)
+  }
+
+  protected static async afterDelete(_id: string, existing: any): Promise<void> {
+    await SalesOrderLine.updateParentTotals(existing?.orderId)
   }
 }

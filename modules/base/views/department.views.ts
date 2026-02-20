@@ -10,7 +10,7 @@ export const departmentViews = [
         managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
         headcount: { type: 'integer', string: 'Headcount' },
         budget: { type: 'decimal', string: 'Budget' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive'],['reorganizing','Reorganizing']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
       },
       search: true, create: true, edit: true, delete: true, limit: 20,
     }
@@ -25,7 +25,7 @@ export const departmentViews = [
         description: { type: 'text', string: 'Description' },
         companyId: { type: 'many2one', string: 'Company', relation: 'companies', required: true },
         managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
-        status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive'],['reorganizing','Reorganizing']] },
+        status: { type: 'enum', string: 'Status' },
         headcount: { type: 'integer', string: 'Headcount' },
         budget: { type: 'decimal', string: 'Budget' },
         costCenter: { type: 'string', string: 'Cost Center' },

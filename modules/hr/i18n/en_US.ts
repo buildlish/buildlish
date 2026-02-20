@@ -1,0 +1,20 @@
+export default {
+  'hr.menu.hr': 'Human Resources',
+  'hr.menu.employees': 'Employees',
+  'hr.menu.departments': 'Departments',
+  'hr.menu.contracts': 'Contracts',
+  'hr.menu.attendance': 'Attendance',
+  'hr.menu.leaves': 'Leaves',
+  'hr.menu.payroll': 'Payroll',
+  'hr.menu.recruitment': 'Recruitment',
+
+  'hr.field.employee_name': 'Employee Name',
+  'hr.field.employee_code': 'Employee Code',
+  'hr.field.job_title': 'Job Title',
+  'hr.field.department': 'Department',
+  'hr.field.manager': 'Manager',
+  'hr.field.hire_date': 'Hire Date',
+  'hr.field.employment_type': 'Employment Type',
+  'hr.field.salary': 'Salary',
+  'hr.field.leave_balance': 'Leave Balance',
+}

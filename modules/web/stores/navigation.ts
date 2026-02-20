@@ -41,9 +41,11 @@ interface NavigationState {
   activeMenuCode: string | null
   viewType: string
   recordId: string | undefined
+  recordName: string | undefined
 
   setApps: (apps: AppItem[]) => void
   setMenuItems: (items: MenuItem[]) => void
+  setRecordName: (name: string | undefined) => void
   navigateToApp: (code: string) => void
   navigateToHome: () => void
   navigateToMenu: (code: string) => void
@@ -110,40 +112,42 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
   activeMenuCode: null,
   viewType: 'list',
   recordId: undefined,
+  recordName: undefined,
 
   setApps: (apps) => set({ apps }),
   setMenuItems: (items) => set({ menuItems: items }),
+  setRecordName: (name) => set({ recordName: name }),
 
   navigateToApp: (code) => {
-    set({ activeAppCode: code, activeMenuCode: null, viewType: 'list', recordId: undefined })
+    set({ activeAppCode: code, activeMenuCode: null, viewType: 'list', recordId: undefined, recordName: undefined })
     updateHash(code, null, 'list')
   },
 
   navigateToHome: () => {
-    set({ activeAppCode: null, activeMenuCode: null, viewType: 'list', recordId: undefined })
+    set({ activeAppCode: null, activeMenuCode: null, viewType: 'list', recordId: undefined, recordName: undefined })
     history.pushState(null, '', window.location.pathname)
   },
 
   navigateToMenu: (code) => {
     const { activeAppCode } = get()
-    set({ activeMenuCode: code, viewType: 'list', recordId: undefined })
+    set({ activeMenuCode: code, viewType: 'list', recordId: undefined, recordName: undefined })
     updateHash(activeAppCode, code, 'list')
   },
 
   navigateToForm: (recordId) => {
     const { activeAppCode, activeMenuCode } = get()
-    set({ viewType: 'form', recordId })
+    set({ viewType: 'form', recordId, recordName: undefined })
     updateHash(activeAppCode, activeMenuCode, 'form', recordId)
   },
 
   navigateToList: () => {
     const { activeAppCode, activeMenuCode } = get()
-    set({ viewType: 'list', recordId: undefined })
+    set({ viewType: 'list', recordId: undefined, recordName: undefined })
     updateHash(activeAppCode, activeMenuCode, 'list')
   },
 
   reset: () => {
-    set({ activeAppCode: null, activeMenuCode: null, viewType: 'list', recordId: undefined })
+    set({ activeAppCode: null, activeMenuCode: null, viewType: 'list', recordId: undefined, recordName: undefined })
     history.replaceState(null, '', window.location.pathname)
   },
 

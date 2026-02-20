@@ -2,6 +2,17 @@ import React, { useState, useMemo } from 'react'
 import { Calendar, momentLocalizer, View } from 'react-big-calendar'
 import moment from 'moment'
 import { ViewProps, CalendarEvent } from '@/types/view.types'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Plus } from 'lucide-react'
 
 const localizer = momentLocalizer(moment)
 
@@ -24,7 +35,7 @@ export const CalendarView: React.FC<ViewProps> = ({
       end: new Date(item.endDate || item.date || item.createdAt),
       allDay: item.allDay || false,
       resource: item,
-      color: item.color || '#3182ce',
+      color: item.color || 'hsl(var(--primary))',
     }))
   }, [data])
 
@@ -43,56 +54,67 @@ export const CalendarView: React.FC<ViewProps> = ({
   const eventStyleGetter = (event: CalendarEvent) => {
     return {
       style: {
-        backgroundColor: event.color || '#3182ce',
-        borderRadius: '5px',
-        opacity: 0.8,
+        backgroundColor: event.color || 'hsl(var(--primary))',
+        borderRadius: 'var(--radius)',
+        opacity: 0.9,
         color: 'white',
         border: '0px',
         display: 'block',
+        fontSize: '0.8125rem',
       },
     }
   }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-6 w-48" />
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-[500px] w-full" />
+          </div>
+        </CardContent>
+      </Card>
     )
   }
 
   return (
-    <div className="bg-white rounded-lg shadow">
-      <div className="p-4 border-b border-gray-200">
+    <Card>
+      <CardHeader className="pb-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xl font-semibold">{view.name}</h2>
+          <h2 className="text-lg font-semibold">{view.name}</h2>
 
           <div className="flex items-center gap-2">
-            <select
+            <Select
               value={currentView}
-              onChange={(e) => setCurrentView(e.target.value as View)}
-              className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onValueChange={(v) => setCurrentView(v as View)}
             >
-              <option value="month">Month</option>
-              <option value="week">Week</option>
-              <option value="work_week">Work Week</option>
-              <option value="day">Day</option>
-              <option value="agenda">Agenda</option>
-            </select>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="month">Month</SelectItem>
+                <SelectItem value="week">Week</SelectItem>
+                <SelectItem value="work_week">Work Week</SelectItem>
+                <SelectItem value="day">Day</SelectItem>
+                <SelectItem value="agenda">Agenda</SelectItem>
+              </SelectContent>
+            </Select>
 
             {view.create !== false && (
-              <button
-                onClick={onCreate}
-                className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
-              >
+              <Button onClick={onCreate}>
+                <Plus className="h-4 w-4" />
                 Create Event
-              </button>
+              </Button>
             )}
           </div>
         </div>
-      </div>
+      </CardHeader>
 
-      <div className="p-4">
+      <CardContent>
         <Calendar
           localizer={localizer}
           events={events}
@@ -112,7 +134,7 @@ export const CalendarView: React.FC<ViewProps> = ({
           popup
           showMultiDayTimes
         />
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }

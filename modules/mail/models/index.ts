@@ -18,5 +18,3 @@ export const registerMailModels = async (): Promise<void> => {
     ViewValidator.validateModelSchema(model.getTableName(), model)
   }
 }
-
-registerMailModels().catch(console.error)

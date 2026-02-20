@@ -9,6 +9,9 @@ export interface TokenPayload {
   email: string
   roles?: string[]
   permissions?: string[]
+  companyId?: string
+  departmentId?: string
+  branchId?: string
   metadata?: Record<string, any>
 }
 
@@ -18,6 +21,9 @@ export const tokenPayloadSchema = z.object({
   email: z.string().email(),
   roles: z.array(z.string()).optional(),
   permissions: z.array(z.string()).optional(),
+  companyId: z.string().uuid().optional(),
+  departmentId: z.string().uuid().optional(),
+  branchId: z.string().uuid().optional(),
   metadata: z.record(z.any()).optional()
 })
 

@@ -6,7 +6,7 @@ export const logMessageViews = [
       fields: {
         model: { type: 'string', string: 'Model' },
         record_id: { type: 'string', string: 'Record ID' },
-        type: { type: 'selection', string: 'Type', widget: 'badge', selection: [['note','Note'],['comment','Comment'],['system','System']] },
+        type: { type: 'enum', string: 'Type', widget: 'badge' },
         body: { type: 'text', string: 'Body' },
         author_id: { type: 'many2one', string: 'Author', relation: 'users' },
         createdAt: { type: 'datetime', string: 'Date' },

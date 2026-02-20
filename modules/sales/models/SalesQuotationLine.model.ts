@@ -62,16 +62,14 @@ export class SalesQuotationLine extends BaseModel {
     }
   }
 
-  /** Recalculate parent quotation totals from all its lines using model layer */
+  /** Recalculate parent quotation totals from all its lines */
   static async updateParentTotals(quotationId: string): Promise<void> {
     if (!quotationId) return
     try {
-      // Use ModelRegistry to get the decorated model (avoids decorator class mismatch)
       const LineModel = ModelRegistry.get('sales_quotation_lines')
       if (!LineModel) return
       const lines = await LineModel.findAll<any>({ where: { quotationid: quotationId } })
 
-      // Aggregate totals
       let untaxedAmount = 0
       let taxAmount = 0
       let totalAmount = 0
@@ -81,7 +79,6 @@ export class SalesQuotationLine extends BaseModel {
         totalAmount += parseFloat(line.total) || 0
       }
 
-      // Update parent via ModelRegistry (avoids circular import)
       const QuotationModel = ModelRegistry.get('sales_quotations')
       if (QuotationModel) {
         await QuotationModel.update(quotationId, {
@@ -95,30 +92,23 @@ export class SalesQuotationLine extends BaseModel {
     }
   }
 
-  static async create<T>(data: Partial<T>): Promise<T> {
-    const computed = SalesQuotationLine.computeAmounts(data)
-    const result = await super.create<T>(computed)
-    await SalesQuotationLine.updateParentTotals((result as any).quotationId || (data as any).quotationId)
-    return result
+  protected static async beforeCreate<T>(data: Partial<T>): Promise<Partial<T>> {
+    return SalesQuotationLine.computeAmounts(data)
   }
 
-  static async update<T>(id: string, data: Partial<T>): Promise<T | null> {
-    const computed = SalesQuotationLine.computeAmounts(data)
-    const result = await super.update<T>(id, computed)
-    if (result) {
-      await SalesQuotationLine.updateParentTotals((result as any).quotationId || (data as any).quotationId)
-    }
-    return result
+  protected static async afterCreate<T>(record: T): Promise<void> {
+    await SalesQuotationLine.updateParentTotals((record as any).quotationId)
   }
 
-  static async delete(id: string, force = false): Promise<boolean> {
-    const LineModel = ModelRegistry.get('sales_quotation_lines')
-    const record = LineModel ? await LineModel.findById<any>(id) : null
-    const quotationId = record?.quotationId
-    const deleted = await super.delete(id, force)
-    if (deleted && quotationId) {
-      await SalesQuotationLine.updateParentTotals(quotationId)
-    }
-    return deleted
+  protected static async beforeUpdate<T>(_id: string, data: Partial<T>): Promise<Partial<T>> {
+    return SalesQuotationLine.computeAmounts(data)
+  }
+
+  protected static async afterUpdate<T>(record: T): Promise<void> {
+    await SalesQuotationLine.updateParentTotals((record as any).quotationId)
+  }
+
+  protected static async afterDelete(_id: string, existing: any): Promise<void> {
+    await SalesQuotationLine.updateParentTotals(existing?.quotationId)
   }
 }

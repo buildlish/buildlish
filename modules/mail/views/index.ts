@@ -5,3 +5,5 @@ import { mailMessageViews } from './mailmessage.views'
 import { channelViews } from './channel.views'
 
 export const allMailViews = [...mailMessageViews, ...channelViews]
+
+export { allMailViews as allViews }

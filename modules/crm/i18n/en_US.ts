@@ -1,0 +1,26 @@
+export default {
+  'crm.menu.crm': 'CRM',
+  'crm.menu.leads': 'Leads',
+  'crm.menu.opportunities': 'Opportunities',
+  'crm.menu.contacts': 'Contacts',
+  'crm.menu.activities': 'Activities',
+  'crm.menu.pipeline': 'Pipeline',
+
+  'crm.field.lead_name': 'Lead Name',
+  'crm.field.contact_name': 'Contact Name',
+  'crm.field.company_name': 'Company Name',
+  'crm.field.stage': 'Stage',
+  'crm.field.probability': 'Probability',
+  'crm.field.expected_revenue': 'Expected Revenue',
+  'crm.field.source': 'Source',
+  'crm.field.priority': 'Priority',
+  'crm.field.assigned_to': 'Assigned To',
+  'crm.field.next_action': 'Next Action',
+  'crm.field.next_action_date': 'Next Action Date',
+
+  'crm.status.new': 'New',
+  'crm.status.qualified': 'Qualified',
+  'crm.status.proposition': 'Proposition',
+  'crm.status.won': 'Won',
+  'crm.status.lost': 'Lost',
+}

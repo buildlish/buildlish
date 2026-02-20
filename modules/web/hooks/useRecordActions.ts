@@ -72,7 +72,7 @@ export function useRecordActions(model: string, viewType: string, token: string,
     const fetchActions = async () => {
       try {
         const response = await fetch(
-          `http://localhost:3000/api/actions/${model}?viewType=${viewType}`,
+          `/api/actions/${model}?viewType=${viewType}`,
           { headers: { 'Authorization': `Bearer ${token}` } }
         )
         if (response.ok) {
@@ -96,7 +96,7 @@ export function useRecordActions(model: string, viewType: string, token: string,
         /\{(\w+)\}/g,
         (_: string, field: string) => record[field] ?? ''
       )
-      const response = await fetch(`http://localhost:3000${endpoint}`, {
+      const response = await fetch(`${endpoint}`, {
         method: action.method || 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,

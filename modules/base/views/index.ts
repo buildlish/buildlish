@@ -20,6 +20,10 @@ export { groupViews } from './group.views'
 export { roleViews } from './role.views'
 export { permissionViews } from './permission.views'
 export { logMessageViews } from './logmessage.views'
+export { paperSizeViews } from './papersize.views'
+export { reportFolderViews } from './reportfolder.views'
+export { importMappingViews } from './importmapping.views'
+export { reportTemplateViews } from './reporttemplate.views'
 
 import { appViews } from './app.views'
 import { companyViews } from './company.views'
@@ -43,6 +47,10 @@ import { groupViews } from './group.views'
 import { roleViews } from './role.views'
 import { permissionViews } from './permission.views'
 import { logMessageViews } from './logmessage.views'
+import { paperSizeViews } from './papersize.views'
+import { reportFolderViews } from './reportfolder.views'
+import { importMappingViews } from './importmapping.views'
+import { reportTemplateViews } from './reporttemplate.views'
 
 export const allViews = [
   ...appViews,
@@ -67,4 +75,8 @@ export const allViews = [
   ...roleViews,
   ...permissionViews,
   ...logMessageViews,
+  ...paperSizeViews,
+  ...reportFolderViews,
+  ...importMappingViews,
+  ...reportTemplateViews,
 ]

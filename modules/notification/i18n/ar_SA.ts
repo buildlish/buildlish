@@ -1,0 +1,15 @@
+export default {
+  'notification.menu.notifications': 'الإشعارات',
+  'notification.field.title': 'العنوان',
+  'notification.field.body': 'المحتوى',
+  'notification.field.type': 'النوع',
+  'notification.field.is_read': 'مقروء',
+  'notification.field.user': 'المستخدم',
+  'notification.field.date': 'التاريخ',
+  'notification.filter.unread': 'غير مقروء',
+  'notification.filter.read': 'مقروء',
+  'notification.filter.all': 'الكل',
+  'notification.action.mark_read': 'تعيين كمقروء',
+  'notification.action.mark_all_read': 'تعيين الكل كمقروء',
+  'notification.msg.no_notifications': 'لا توجد إشعارات',
+}

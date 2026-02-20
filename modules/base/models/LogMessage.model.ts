@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'log_messages',
+  acl: false,
   timestamps: true,
   softDelete: true,
   audit: false,

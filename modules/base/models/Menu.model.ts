@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'menus',
+  acl: false,
   timestamps: true,
   softDelete: false,
   audit: false,
@@ -48,6 +49,7 @@ export class Menu extends BaseModel {
       type: 'enum',
       enumName: 'menu_target_enum',
       enum: ['_self', '_blank', '_parent', '_top'],
+      selection: [['_self', 'Same Tab'], ['_blank', 'New Tab'], ['_parent', 'Parent Frame'], ['_top', 'Top Frame']],
       default: '_self'
     },
 

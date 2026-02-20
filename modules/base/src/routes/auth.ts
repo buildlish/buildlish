@@ -1,6 +1,7 @@
 import { Request, Response, Router } from 'express'
 import { AuthService, SessionMetadata } from '../services/AuthService'
 import { authRateLimit, logAuthAttempt } from '../middleware/auth'
+import { UserPreference } from '../../models/UserPreference.model'
 import { z } from 'zod'
 
 const router = Router()
@@ -42,12 +43,16 @@ router.post('/login', async (req: Request, res: Response) => {
       sessionMetadata
     )
 
+    // Load user preferences
+    const preferences = await UserPreference.getForUser(result.user.id)
+
     return res.json({
       success: true,
       data: {
         user: result.user,
         token: result.token,
-        refreshToken: result.refreshToken
+        refreshToken: result.refreshToken,
+        preferences
       }
     })
   } catch (error: any) {
@@ -238,6 +243,60 @@ router.post('/verify', async (req: Request, res: Response) => {
         code: 'INVALID_TOKEN',
         message: error.message
       }
+    })
+  }
+})
+
+/**
+ * GET /api/auth/preferences
+ * Get current user's UI preferences
+ */
+router.get('/preferences', async (req: Request, res: Response) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '')
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'TOKEN_REQUIRED', message: 'Authorization token is required' }
+      })
+    }
+
+    const decoded = await AuthService.verifyToken(token)
+    const preferences = await UserPreference.getForUser(decoded.userId)
+
+    return res.json({ success: true, data: preferences })
+  } catch (error: any) {
+    return res.status(401).json({
+      success: false,
+      error: { code: 'UNAUTHORIZED', message: error.message }
+    })
+  }
+})
+
+/**
+ * PUT /api/auth/preferences
+ * Save current user's UI preferences
+ */
+router.put('/preferences', async (req: Request, res: Response) => {
+  try {
+    const token = req.headers.authorization?.replace('Bearer ', '')
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        error: { code: 'TOKEN_REQUIRED', message: 'Authorization token is required' }
+      })
+    }
+
+    const decoded = await AuthService.verifyToken(token)
+    const preferences = await UserPreference.saveForUser(decoded.userId, req.body)
+
+    return res.json({ success: true, data: preferences })
+  } catch (error: any) {
+    return res.status(400).json({
+      success: false,
+      error: { code: 'SAVE_FAILED', message: error.message }
     })
   }
 })

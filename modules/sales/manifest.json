@@ -1,0 +1,53 @@
+{
+  "name": "Sales",
+  "code": "sales",
+  "version": "1.0.0",
+  "description": "Sales orders, quotations, and revenue management",
+  "author": "Tedred ERP",
+  "category": "Sales",
+  "system": false,
+  "moduleClass": "SalesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "icon": "shopping-cart",
+    "color": "#8b5cf6",
+    "sequence": 15,
+    "category": "Sales",
+    "description": "Manage quotations, sales orders, and sales teams"
+  },
+  "data": ["data/reports.ts"],
+  "menus": [
+    {
+      "name": "Orders",
+      "code": "sales_orders_group",
+      "icon": "file-text",
+      "sequence": 10,
+      "metadata": { "defaultOpen": true },
+      "children": [
+        { "name": "Quotations", "code": "sales_quotations", "model": "SalesQuotation", "view_id": "salesquotation.list", "view_type": "list", "icon": "file-edit", "sequence": 1 },
+        { "name": "Sales Orders", "code": "sales_orders", "model": "SalesOrder", "view_id": "salesorder.list", "view_type": "list", "icon": "clipboard-list", "sequence": 2 }
+      ]
+    },
+    {
+      "name": "Reports",
+      "code": "sales_reports_group",
+      "icon": "clipboard-list",
+      "sequence": 15,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Sales Reports", "code": "sales_reports", "model": "ReportTemplate", "view_id": "reporttemplate.list", "view_type": "list", "icon": "bar-chart", "sequence": 1, "metadata": { "domain": [["module", "=", "sales"]] } }
+      ]
+    },
+    {
+      "name": "Configuration",
+      "code": "sales_config",
+      "icon": "settings",
+      "sequence": 20,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Sales Teams", "code": "sales_teams_menu", "model": "SalesTeam", "view_id": "salesteam.list", "view_type": "list", "icon": "users", "sequence": 1 }
+      ]
+    }
+  ]
+}

@@ -5,7 +5,7 @@ export const webformsubmissionViews = [
       id: 'webformsubmission.list', name: 'Form Submissions', type: 'list', model: 'WebFormSubmission',
       fields: {
         formId: { type: 'many2one', string: 'Form', relation: 'web_forms' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['new','New'],['read','Read'],['processed','Processed'],['archived','Archived']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
         ipAddress: { type: 'string', string: 'IP Address' },
         createdAt: { type: 'datetime', string: 'Submitted At' },
       },
@@ -25,7 +25,7 @@ export const webformsubmissionViews = [
       id: 'webformsubmission.form', name: 'Submission', type: 'form', model: 'WebFormSubmission', edit: true,
       fields: {
         formId: { type: 'many2one', string: 'Form', relation: 'web_forms' },
-        status: { type: 'selection', string: 'Status', required: true, selection: [['new','New'],['read','Read'],['processed','Processed'],['archived','Archived']] },
+        status: { type: 'enum', string: 'Status', required: true },
         data: { type: 'jsonb', string: 'Submitted Data' },
         ipAddress: { type: 'string', string: 'IP Address' },
         userAgent: { type: 'text', string: 'User Agent' },

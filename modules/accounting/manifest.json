@@ -1,0 +1,19 @@
+{
+  "name": "Accounting",
+  "code": "accounting",
+  "version": "1.0.0",
+  "description": "Financial accounting, invoicing, and reporting",
+  "author": "Tedred ERP",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "icon": "book-open",
+    "color": "#10b981",
+    "sequence": 20,
+    "category": "Finance",
+    "description": "Manage invoices, payments, and financial reports"
+  }
+}

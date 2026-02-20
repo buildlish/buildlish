@@ -37,6 +37,3 @@ export const registerSalesModels = async (): Promise<void> => {
     }
   }
 }
-
-// Auto-register on import
-registerSalesModels().catch(console.error)

@@ -1,5 +1,4 @@
-import { logger } from '@tedred/core'
-import { Express } from 'express'
+import { logger, Express } from '@tedred/core'
 
 export * from './models'
 export { NotificationService } from './services/NotificationService'
@@ -33,12 +32,11 @@ export class NotificationModule {
 
     try {
       logger.info('🔔 Generating Notification module APIs...')
-      const { AutoApiGenerator } = await import('@tedred/core')
-      await AutoApiGenerator.generateAllApis(app, {
-        prefix: '/api',
-        enableCors: true,
+      const { ApiRouter } = await import('@tedred/core')
+      await ApiRouter.mount(app, {
+        prefix: '/api/v1',
+        enableAuth: true,
         enableValidation: true,
-        enableAuth: false,
         enablePagination: true,
         enableSorting: true,
         enableFiltering: true,
@@ -53,33 +51,7 @@ export class NotificationModule {
 
   static async seed(): Promise<void> {
     logger.info('🔔 Seeding Notification module data...')
-    await this.seedViews()
+    // Views are seeded by ModuleLoader from manifest.json
     logger.info('✅ Notification module data seeded successfully')
   }
-
-  private static async seedViews(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
-    const ViewModel = ModelRegistry.getAllModels().get('views')
-    if (!ViewModel) return
-
-    const { allNotificationViews } = await import('./views/index.js')
-
-    let seeded = 0
-    for (const viewData of allNotificationViews as any[]) {
-      try {
-        const existing = await ViewModel.findAll({ where: { id: viewData.id }, limit: 1 })
-        if (existing.length > 0) {
-          await ViewModel.update(viewData.id, viewData)
-        } else {
-          await ViewModel.create(viewData)
-        }
-        seeded++
-      } catch (e: any) {
-        logger.error(`Failed to seed notification view "${viewData.id}": ${e.message || e}`)
-      }
-    }
-    logger.info(`Seeded ${seeded}/${allNotificationViews.length} notification views`)
-  }
 }
-
-NotificationModule.initialize().catch(console.error)

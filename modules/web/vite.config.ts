@@ -8,6 +8,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./"),
+      "@website": path.resolve(__dirname, "../website"),
+      "@mail": path.resolve(__dirname, "../mail"),
     },
   },
   css: {
@@ -15,23 +17,24 @@ export default defineConfig({
   },
   server: {
     port: 5174,
-    open: false
+    open: false,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+      },
+      '/socket.io': {
+        target: 'http://localhost:3000',
+        changeOrigin: true,
+        ws: true,
+      },
+    },
+    fs: {
+      // Allow import.meta.glob to access sibling module i18n files
+      allow: [path.resolve(__dirname, '..')]
+    }
   },
   build: {
-    outDir: 'dist',
-    lib: {
-      entry: './src/index.ts',
-      name: 'TedredModuleWeb',
-      fileName: 'index'
-    },
-    rollupOptions: {
-      external: ['react', 'react-dom'],
-      output: {
-        globals: {
-          react: 'React',
-          'react-dom': 'ReactDOM'
-        }
-      }
-    }
+    outDir: 'dist/client',
   }
 })

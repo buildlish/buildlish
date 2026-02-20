@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'groups',
+  acl: false,
   timestamps: true,
   softDelete: true,
   audit: true,

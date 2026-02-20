@@ -11,5 +11,3 @@ export const registerNotificationModels = async (): Promise<void> => {
     ViewValidator.validateModelSchema(model.getTableName(), model)
   }
 }
-
-registerNotificationModels().catch(console.error)

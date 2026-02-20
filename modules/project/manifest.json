@@ -1,0 +1,19 @@
+{
+  "name": "Project",
+  "code": "project",
+  "version": "1.0.0",
+  "description": "Project management, tasks, and timesheets",
+  "author": "Tedred ERP",
+  "category": "Services",
+  "system": false,
+  "moduleClass": "ProjectModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "icon": "kanban",
+    "color": "#0ea5e9",
+    "sequence": 35,
+    "category": "Services",
+    "description": "Manage projects, tasks, timesheets, and milestones"
+  }
+}

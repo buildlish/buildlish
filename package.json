@@ -11,7 +11,9 @@
   },
   "packageManager": "pnpm@8.15.0",
   "scripts": {
-    "dev": "turbo dev --concurrency 20",
+    "dev": "turbo dev --filter=!@tedred/module-mobile --filter=!@tedred/module-website",
+    "dev:mobile": "cd modules/mobile && npx expo start",
+    "dev:website": "cd modules/website && pnpm dev",
     "build": "turbo build",
     "start": "turbo start",
     "lint": "turbo lint",
@@ -34,7 +36,6 @@
     "typescript": "^5.3.3"
   },
   "workspaces": [
-    "apps/*",
     "packages/*",
     "modules/*",
     "services/*"

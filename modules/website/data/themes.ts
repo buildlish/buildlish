@@ -1,0 +1,36 @@
+export default {
+  model: 'web_themes',
+  noupdate: true,
+  records: [
+    {
+      xmlid: 'theme_default',
+      name: 'Default Theme',
+      code: 'default',
+      description: 'A clean, modern default theme',
+      isDefault: true,
+      status: 'active',
+      headerLayout: 'left',
+      footerLayout: 'simple',
+      colors: {
+        primary: '#3b82f6',
+        secondary: '#64748b',
+        accent: '#10b981',
+        background: '#ffffff',
+        surface: '#f8fafc',
+        text: '#1e293b',
+        textMuted: '#64748b',
+        border: '#e2e8f0',
+        error: '#ef4444',
+        success: '#22c55e',
+        warning: '#f59e0b',
+      },
+      fonts: {
+        heading: 'Inter',
+        body: 'Inter',
+        mono: 'JetBrains Mono',
+        headingWeight: '700',
+        bodyWeight: '400',
+      },
+    },
+  ],
+}

@@ -1,0 +1,43 @@
+{
+  "name": "Mail",
+  "code": "mail",
+  "version": "1.0.0",
+  "description": "Internal messaging, mail channels, and chatter",
+  "author": "Tedred ERP",
+  "category": "Communication",
+  "system": false,
+  "moduleClass": "MailModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["notification"],
+  "app": {
+    "name": "Discuss",
+    "icon": "message-circle",
+    "color": "#8b5cf6",
+    "sequence": 5,
+    "category": "Communication",
+    "description": "Internal messaging and communication channels"
+  },
+  "menus_app": "base",
+  "menus": [
+    {
+      "name": "Discuss",
+      "code": "discuss_home",
+      "icon": "message-circle",
+      "sequence": 1,
+      "app": "discuss",
+      "metadata": { "component": "discuss_page" }
+    },
+    {
+      "name": "Messaging",
+      "code": "mail_messaging",
+      "icon": "message-circle",
+      "sequence": 35,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Channels", "code": "mail_channels", "model": "MailChannel", "view_id": "mailchannel.list", "view_type": "list", "icon": "hash", "sequence": 1 },
+        { "name": "Messages", "code": "mail_messages", "model": "MailMessage", "view_id": "mailmessage.list", "view_type": "list", "icon": "mail", "sequence": 2 }
+      ]
+    }
+  ],
+  "data": ["data/channels.ts"]
+}

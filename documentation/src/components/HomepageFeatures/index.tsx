@@ -5,50 +5,70 @@ import styles from './styles.module.css';
 
 type FeatureItem = {
   title: string;
-  Svg: React.ComponentType<React.ComponentProps<'svg'>>;
   description: ReactNode;
 };
 
 const FeatureList: FeatureItem[] = [
   {
-    title: 'Easy to Use',
-    Svg: require('@site/static/img/undraw_docusaurus_mountain.svg').default,
+    title: 'Modular Architecture',
     description: (
       <>
-        Docusaurus was designed from the ground up to be easily installed and
-        used to get your website up and running quickly.
+        Build self-contained modules with models, views, business logic, and translations.
+        Drop them into the <code>modules/</code> directory and they auto-discover at startup.
       </>
     ),
   },
   {
-    title: 'Focus on What Matters',
-    Svg: require('@site/static/img/undraw_docusaurus_tree.svg').default,
+    title: 'Declarative Views',
     description: (
       <>
-        Docusaurus lets you focus on your docs, and we&apos;ll do the chores. Go
-        ahead and move your docs into the <code>docs</code> directory.
+        Define list, form, kanban, and calendar views as JSON. The framework handles rendering,
+        pagination, filtering, and inline editing automatically.
       </>
     ),
   },
   {
-    title: 'Powered by React',
-    Svg: require('@site/static/img/undraw_docusaurus_react.svg').default,
+    title: 'Built-in Business Engine',
     description: (
       <>
-        Extend or customize your website layout by reusing React. Docusaurus can
-        be extended while reusing the same header and footer.
+        Workflows, computed fields, server actions, lifecycle hooks, onchange handlers,
+        and auto-incrementing sequences — all built into the model layer.
+      </>
+    ),
+  },
+  {
+    title: 'Auto-Generated REST API',
+    description: (
+      <>
+        Every model gets 14+ REST endpoints automatically — CRUD, bulk operations,
+        server actions, onchange, import/export, and reports. No boilerplate.
+      </>
+    ),
+  },
+  {
+    title: 'Multi-Tenant Security',
+    description: (
+      <>
+        Three-layer security with ACL (model access), record rules (row-level filtering),
+        and field security (column-level visibility). All enforced automatically.
+      </>
+    ),
+  },
+  {
+    title: 'Full i18n Support',
+    description: (
+      <>
+        UI translations with auto-discovery, field-level JSONB translations,
+        RTL layout support, and a built-in translation editor widget.
       </>
     ),
   },
 ];
 
-function Feature({title, Svg, description}: FeatureItem) {
+function Feature({title, description}: FeatureItem) {
   return (
     <div className={clsx('col col--4')}>
-      <div className="text--center">
-        <Svg className={styles.featureSvg} role="img" />
-      </div>
-      <div className="text--center padding-horiz--md">
+      <div className="text--center padding-horiz--md" style={{paddingTop: '2rem'}}>
         <Heading as="h3">{title}</Heading>
         <p>{description}</p>
       </div>

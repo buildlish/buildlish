@@ -11,3 +11,5 @@ export const allSalesViews = [
   ...quotationViews,
   ...orderViews,
 ]
+
+export { allSalesViews as allViews }

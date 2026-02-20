@@ -7,6 +7,7 @@ import { GripVertical, Trash2, X, Copy, Settings2 } from 'lucide-react'
 import { BlockPalette, type AvailableBlock } from './BlockPalette'
 import { PropertyEditor } from './PropertyEditor'
 import { BlockPreview } from './BlockPreview'
+import { useTranslation } from '@/lib/i18n'
 
 interface BlockInstance {
   id: string
@@ -38,10 +39,11 @@ export const PageBuilderField: React.FC<PageBuilderFieldProps> = ({
   const [availableBlocks, setAvailableBlocks] = useState<AvailableBlock[]>([])
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const [loaded, setLoaded] = useState(false)
+  const { t } = useTranslation()
 
   // Load available blocks from API
   useEffect(() => {
-    fetch('http://localhost:3000/api/data/web_blocks?status=active&limit=50')
+    fetch('/api/data/web_blocks?status=active&limit=50')
       .then((r) => r.json())
       .then((res) => {
         const data = res.data || res.items || []
@@ -205,7 +207,7 @@ export const PageBuilderField: React.FC<PageBuilderFieldProps> = ({
               <div className="px-4 py-2 border-b flex items-center justify-between bg-white">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-medium text-gray-500">
-                    {blocks.length} {blocks.length === 1 ? 'element' : 'elements'}
+                    {t('base.page_builder.elements', { count: String(blocks.length) })}
                   </span>
                 </div>
                 {selectedBlock && (
@@ -236,11 +238,11 @@ export const PageBuilderField: React.FC<PageBuilderFieldProps> = ({
                                 <Settings2 className="h-7 w-7 text-gray-300" />
                               </div>
                               <p className="text-sm font-medium">
-                                {readonly ? 'No blocks added' : 'Start building your page'}
+                                {readonly ? t('base.page_builder.no_blocks') : t('base.page_builder.start_building')}
                               </p>
                               {!readonly && (
                                 <p className="text-xs text-gray-400 mt-1">
-                                  Drag elements from the left panel or click + to add
+                                  {t('base.page_builder.drag_hint')}
                                 </p>
                               )}
                             </div>
@@ -272,7 +274,7 @@ export const PageBuilderField: React.FC<PageBuilderFieldProps> = ({
                                   }`} />
 
                                   {/* Block type label (top-left) */}
-                                  <div className={`absolute top-0 left-0 z-20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-opacity ${
+                                  <div className={`absolute top-0 start-0 z-20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider transition-opacity ${
                                     selectedBlockId === block.id
                                       ? 'bg-blue-500 text-white opacity-100'
                                       : 'bg-blue-500 text-white opacity-0 group-hover:opacity-100'
@@ -282,7 +284,7 @@ export const PageBuilderField: React.FC<PageBuilderFieldProps> = ({
 
                                   {/* Action buttons (top-right) */}
                                   {!readonly && (
-                                    <div className={`absolute top-0 right-0 z-20 flex transition-opacity ${
+                                    <div className={`absolute top-0 end-0 z-20 flex transition-opacity ${
                                       selectedBlockId === block.id
                                         ? 'opacity-100'
                                         : 'opacity-0 group-hover:opacity-100'

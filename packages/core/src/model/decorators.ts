@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { BaseModel, FieldDefinition, ModelOptions } from './BaseModel'
+import { BaseModel } from './BaseModel'
+import type { FieldDefinition, ModelOptions } from './base/types'
 
 // Class decorator for models
 export function Model(options?: ModelOptions) {
@@ -9,6 +10,7 @@ export function Model(options?: ModelOptions) {
 
       static {
         // Auto-register model when class is defined
+        // Mixin schema merging happens inside BaseModel.register()
         BaseModel.register(this as any)
       }
     }

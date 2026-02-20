@@ -9,6 +9,7 @@ import { MessageSquare, Send, FileEdit, Plus, Trash2, UserPlus, UserMinus, Users
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { modelToEndpoint } from '@/lib/utils'
+import { useTranslation } from '@/lib/i18n'
 
 interface Follower {
   id: string
@@ -106,6 +107,7 @@ function formatValue(val: any): string {
 }
 
 export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, token }) => {
+  const { t } = useTranslation()
   const [timeline, setTimeline] = useState<TimelineEntry[]>([])
   const [noteText, setNoteText] = useState('')
   const [loading, setLoading] = useState(false)
@@ -135,7 +137,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
 
   const fetchFollowers = useCallback(async () => {
     try {
-      const res = await fetch(`http://localhost:3000/api/followers/${endpoint}/${recordId}`, {
+      const res = await fetch(`/api/followers/${endpoint}/${recordId}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       const data = await res.json()
@@ -151,17 +153,17 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
     setTogglingFollow(true)
     try {
       const method = isFollowing ? 'DELETE' : 'POST'
-      const res = await fetch(`http://localhost:3000/api/followers/${endpoint}/${recordId}`, {
+      const res = await fetch(`/api/followers/${endpoint}/${recordId}`, {
         method,
         headers: { Authorization: `Bearer ${token}` },
       })
       const data = await res.json()
       if (data.success) {
-        toast.success(isFollowing ? 'Unfollowed' : 'Following')
+        toast.success(isFollowing ? t('base.chatter.unfollowed') : t('base.chatter.following'))
         await fetchFollowers()
       }
     } catch {
-      toast.error('Failed to update follow status')
+      toast.error(t('base.chatter.follow_failed'))
     } finally {
       setTogglingFollow(false)
     }
@@ -178,7 +180,16 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
   useEffect(() => {
     // Decode the JWT to get current user ID (simple base64 decode of payload)
     try {
-      const payload = JSON.parse(atob(token.split('.')[1]))
+      if (!token) {
+        setIsFollowing(false)
+        return
+      }
+      const parts = token.split('.')
+      if (parts.length < 2 || !parts[1]) {
+        setIsFollowing(false)
+        return
+      }
+      const payload = JSON.parse(atob(parts[1]))
       setIsFollowing(followers.some(f => f.user_id === payload.userId))
     } catch {
       setIsFollowing(false)
@@ -200,13 +211,13 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
       const data = await res.json()
       if (data.success) {
         setNoteText('')
-        toast.success('Note added')
+        toast.success(t('base.chatter.note_added'))
         await fetchTimeline()
       } else {
-        toast.error(data.error || 'Failed to post note')
+        toast.error(data.error || t('base.chatter.note_failed'))
       }
     } catch {
-      toast.error('Failed to post note')
+      toast.error(t('base.chatter.note_failed'))
     } finally {
       setPosting(false)
     }
@@ -219,17 +230,17 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
 
     switch (entry.action) {
       case 'CREATE':
-        actionLabel = 'created this record'
+        actionLabel = t('base.chatter.created_record')
         ActionIcon = Plus
         break
       case 'DELETE':
-        actionLabel = 'deleted this record'
+        actionLabel = t('base.chatter.deleted_record')
         ActionIcon = Trash2
         break
       default:
         actionLabel = changes.length > 0
-          ? `updated ${changes.length} field${changes.length > 1 ? 's' : ''}`
-          : 'updated this record'
+          ? t('base.chatter.updated_fields', { count: String(changes.length) })
+          : t('base.chatter.updated_fields', { count: '0' })
         ActionIcon = FileEdit
     }
 
@@ -245,7 +256,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
             <span className="font-medium">{entry.author_name}</span>
             <ActionIcon className="h-3 w-3 text-muted-foreground" />
             <span className="text-muted-foreground">{actionLabel}</span>
-            <span className="text-xs text-muted-foreground ml-auto shrink-0">
+            <span className="text-xs text-muted-foreground ms-auto shrink-0">
               {relativeTime(entry.created_at)}
             </span>
           </div>
@@ -279,7 +290,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium">{entry.author_name}</span>
             <MessageSquare className="h-3 w-3 text-muted-foreground" />
-            <span className="text-xs text-muted-foreground ml-auto shrink-0">
+            <span className="text-xs text-muted-foreground ms-auto shrink-0">
               {relativeTime(entry.created_at)}
             </span>
           </div>
@@ -295,7 +306,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
         <div className="flex items-center justify-between">
           <CardTitle className="text-base flex items-center gap-2">
             <MessageSquare className="h-4 w-4" />
-            Chatter
+            {t('base.chatter.title')}
           </CardTitle>
           <div className="flex items-center gap-2">
             {/* Follower avatars */}
@@ -319,7 +330,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
                       </Tooltip>
                     ))}
                     {followers.length > 5 && (
-                      <span className="text-xs text-muted-foreground ml-1">+{followers.length - 5}</span>
+                      <span className="text-xs text-muted-foreground ms-1">+{followers.length - 5}</span>
                     )}
                   </div>
                 </div>
@@ -334,9 +345,9 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
               disabled={togglingFollow}
             >
               {isFollowing ? (
-                <><UserMinus className="h-3 w-3" /> Unfollow</>
+                <><UserMinus className="h-3 w-3" /> {t('base.chatter.unfollowed')}</>
               ) : (
-                <><UserPlus className="h-3 w-3" /> Follow</>
+                <><UserPlus className="h-3 w-3" /> {t('base.chatter.following')}</>
               )}
             </Button>
           </div>
@@ -346,7 +357,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
         {/* Note input */}
         <div className="flex gap-2 mb-4">
           <Textarea
-            placeholder="Log a note..."
+            placeholder={t('base.chatter.log_note')}
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
             className="min-h-[60px] resize-none"
@@ -370,9 +381,9 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
 
         {/* Timeline */}
         {loading ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">Loading...</div>
+          <div className="py-8 text-center text-sm text-muted-foreground">{t('base.msg.loading')}</div>
         ) : timeline.length === 0 ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">No activity yet</div>
+          <div className="py-8 text-center text-sm text-muted-foreground">{t('base.chatter.no_activity')}</div>
         ) : (
           <ScrollArea className="max-h-[400px]">
             <div className="divide-y">

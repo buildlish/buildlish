@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist/server",
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true
+  },
+  "include": ["src/server.ts", "src/index.ts"],
+  "exclude": ["node_modules", "dist", "**/*.tsx", "**/*.spec.ts", "**/*.test.ts"],
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../base" }
+  ]
+}

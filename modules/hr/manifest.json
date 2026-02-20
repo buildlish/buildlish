@@ -1,0 +1,20 @@
+{
+  "name": "Human Resources",
+  "code": "hr",
+  "version": "1.0.0",
+  "description": "Employee management, attendance, and payroll",
+  "author": "Tedred ERP",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "HrModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "name": "HR",
+    "icon": "users",
+    "color": "#6366f1",
+    "sequence": 30,
+    "category": "Human Resources",
+    "description": "Manage employees, contracts, attendance, and payroll"
+  }
+}

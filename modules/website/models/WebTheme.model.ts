@@ -37,6 +37,11 @@ export class WebTheme extends BaseModel {
     faviconUrl: { type: 'string' },
     isDefault: { type: 'boolean', default: false },
 
+    projectId: {
+      type: 'uuid',
+      reference: { table: 'web_projects', field: 'id', onDelete: 'SET NULL' }
+    },
+
     companyId: {
       type: 'uuid',
       reference: { table: 'companies', field: 'id', onDelete: 'SET NULL' }
@@ -56,13 +61,29 @@ export class WebTheme extends BaseModel {
   }
 
   static relations = {
+    project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' }
   }
 
   static indexes = [
     { columns: ['code'], unique: true },
     { columns: ['status'] },
+    { columns: ['projectId'] },
     { columns: ['companyId'] },
     { columns: ['isDefault'] }
   ]
+
+  // ── Business Methods ──
+
+  /** Get themes available for a project (project-scoped + global/shared) */
+  static async getAvailableThemes(projectId: string): Promise<any[]> {
+    const allThemes = await this.findAll({
+      where: { status: 'active' },
+      orderBy: ['name']
+    })
+    // Return themes that belong to this project or are global (no projectId)
+    return allThemes.filter(
+      (t: any) => !t.projectId || t.projectId === projectId
+    )
+  }
 }

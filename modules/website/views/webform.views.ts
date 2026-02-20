@@ -6,8 +6,9 @@ export const webformViews = [
       fields: {
         name: { type: 'string', string: 'Name' },
         code: { type: 'string', string: 'Code' },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
         targetModel: { type: 'string', string: 'Target Model' },
-        submitAction: { type: 'selection', string: 'Action', selection: [['email','Email'],['store','Store'],['webhook','Webhook'],['model','Model']] },
+        submitAction: { type: 'enum', string: 'Action' },
         autoFields: { type: 'boolean', string: 'Auto Fields' },
         isActive: { type: 'boolean', string: 'Active' },
       },
@@ -29,12 +30,13 @@ export const webformViews = [
         code: { type: 'string', string: 'Code', required: true },
         description: { type: 'text', string: 'Description' },
         isActive: { type: 'boolean', string: 'Active' },
-        submitAction: { type: 'selection', string: 'Submit Action', required: true, selection: [['email','Email'],['store','Store'],['webhook','Webhook'],['model','Model']] },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
+        submitAction: { type: 'enum', string: 'Submit Action', required: true },
         requireAuth: { type: 'boolean', string: 'Require Authentication' },
         targetModel: { type: 'string', string: 'Target Model (e.g. crm_leads, companies)' },
         autoFields: { type: 'boolean', string: 'Auto-Generate Fields from Model' },
         visibleFields: { type: 'jsonb', string: 'Visible Fields (array of field names)' },
-        fieldMapping: { type: 'jsonb', string: 'Field Mapping (formField → modelField)' },
+        fieldMapping: { type: 'jsonb', string: 'Field Mapping (formField \u2192 modelField)' },
         hiddenDefaults: { type: 'jsonb', string: 'Hidden Defaults (auto-fill values)' },
         fields: { type: 'jsonb', string: 'Custom Fields (when not using model)' },
         submitConfig: { type: 'jsonb', string: 'Action Config' },
@@ -45,7 +47,7 @@ export const webformViews = [
       },
       layout: {
         header: [
-          { columns: 2, fields: ['name', 'code', 'isActive', 'submitAction'] }
+          { columns: 2, fields: ['name', 'code', 'isActive', 'projectId', 'submitAction'] }
         ],
         tabs: [
           { name: 'Model Integration', groups: [

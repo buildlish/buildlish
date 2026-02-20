@@ -6,10 +6,11 @@ export const webthemeViews = [
       fields: {
         name: { type: 'string', string: 'Name' },
         code: { type: 'string', string: 'Code' },
-        headerLayout: { type: 'selection', string: 'Header', selection: [['centered','Centered'],['left','Left'],['right','Right'],['transparent','Transparent']] },
-        footerLayout: { type: 'selection', string: 'Footer', selection: [['simple','Simple'],['columns','Columns'],['minimal','Minimal']] },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
+        headerLayout: { type: 'enum', string: 'Header' },
+        footerLayout: { type: 'enum', string: 'Footer' },
         isDefault: { type: 'boolean', string: 'Default' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
       },
       search: true, create: true, edit: true, delete: true,
       filters: [
@@ -27,12 +28,13 @@ export const webthemeViews = [
         name: { type: 'string', string: 'Name', required: true },
         code: { type: 'string', string: 'Code', required: true },
         description: { type: 'text', string: 'Description' },
-        status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status' },
         isDefault: { type: 'boolean', string: 'Default Theme' },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
         colors: { type: 'jsonb', string: 'Color Palette' },
         fonts: { type: 'jsonb', string: 'Font Configuration' },
-        headerLayout: { type: 'selection', string: 'Header Layout', selection: [['centered','Centered'],['left','Left'],['right','Right'],['transparent','Transparent']] },
-        footerLayout: { type: 'selection', string: 'Footer Layout', selection: [['simple','Simple'],['columns','Columns'],['minimal','Minimal']] },
+        headerLayout: { type: 'enum', string: 'Header Layout' },
+        footerLayout: { type: 'enum', string: 'Footer Layout' },
         logoUrl: { type: 'string', string: 'Logo URL' },
         faviconUrl: { type: 'string', string: 'Favicon URL' },
         customCss: { type: 'text', string: 'Custom CSS' },
@@ -45,7 +47,7 @@ export const webthemeViews = [
         tabs: [
           { name: 'General', groups: [
             { columns: 1, fields: ['description'] },
-            { string: 'Branding', columns: 2, fields: ['logoUrl', 'faviconUrl', 'companyId'] },
+            { string: 'Branding', columns: 2, fields: ['logoUrl', 'faviconUrl', 'projectId', 'companyId'] },
           ]},
           { name: 'Colors & Fonts', groups: [
             { string: 'Color Palette', columns: 1, fields: ['colors'] },

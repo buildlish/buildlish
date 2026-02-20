@@ -10,7 +10,7 @@ export const appViews = [
         category: { type: 'string', string: 'Category' },
         module: { type: 'string', string: 'Module' },
         sequence: { type: 'integer', string: 'Sequence' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
       },
       search: true, create: true, edit: true, delete: true, limit: 50,
       filters: [
@@ -33,7 +33,7 @@ export const appViews = [
         category: { type: 'string', string: 'Category' },
         module: { type: 'string', string: 'Module', required: true },
         sequence: { type: 'integer', string: 'Sequence' },
-        status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status' },
       },
       layout: {
         header: [

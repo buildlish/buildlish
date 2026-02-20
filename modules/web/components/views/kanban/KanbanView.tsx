@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -15,6 +16,7 @@ import { Separator } from '@/components/ui/separator'
 import { Input } from '@/components/ui/input'
 import { Plus, Search, GripVertical } from 'lucide-react'
 import { toast } from 'sonner'
+import { useTranslation } from '@/lib/i18n'
 import { useRecordActions } from '@/hooks/useRecordActions'
 import { RecordActions } from '../shared/RecordActions'
 import {
@@ -76,6 +78,8 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
   // Cache for many2one display values
   const [relationCache, setRelationCache] = useState<Record<string, Record<string, string>>>({})
 
+  const { t } = useTranslation()
+
   const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
     definition.model, 'kanban', token, () => fetchData()
   )
@@ -116,7 +120,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
       const fieldDef = fields[fieldName]
       const relation = fieldDef.relation
       try {
-        const resp = await fetch(`http://localhost:3000/api/data/${relation}?limit=1000`, {
+        const resp = await fetch(`/api/data/${relation}?limit=1000`, {
           headers: { 'Authorization': `Bearer ${token}` }
         })
         if (resp.ok) {
@@ -144,7 +148,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
       if (isMany2One && groupByFieldDef?.relation) {
         try {
           const colResp = await fetch(
-            `http://localhost:3000/api/data/${groupByFieldDef.relation}?limit=100&orderBy=sequence,name`,
+            `/api/data/${groupByFieldDef.relation}?limit=100&orderBy=sequence,name`,
             { headers: { 'Authorization': `Bearer ${token}` } }
           )
           if (colResp.ok) {
@@ -157,7 +161,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
       }
 
       const response = await fetch(
-        `http://localhost:3000/api/data/${definition.model}?limit=500`,
+        `/api/data/${definition.model}?limit=500`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -196,7 +200,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
       // Add an "Unassigned" column for records without a value
       columnMap.set('__unassigned__', {
         id: '__unassigned__',
-        title: 'Unassigned',
+        title: t('base.kanban.unassigned'),
         cards: [],
         sequence: 9999,
       })
@@ -211,7 +215,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
       })
     } else {
       // Fallback: single column
-      setColumns([{ id: 'all', title: 'All Items', cards: data }])
+      setColumns([{ id: 'all', title: t('base.kanban.all_items'), cards: data }])
       return
     }
 
@@ -301,7 +305,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
     // Persist to server
     try {
       const updateValue = targetColumnId === '__unassigned__' ? null : targetColumnId
-      const resp = await fetch(`http://localhost:3000/api/data/${definition.model}/${movedCard.id}`, {
+      const resp = await fetch(`/api/data/${definition.model}/${movedCard.id}`, {
         method: 'PATCH',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -310,13 +314,13 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         body: JSON.stringify({ [groupByField]: updateValue }),
       })
       if (!resp.ok) {
-        toast.error('Failed to update record')
+        toast.error(t('base.msg.update_failed'))
         fetchData() // Revert on failure
       } else {
-        toast.success('Record moved successfully')
+        toast.success(t('base.kanban.record_moved'))
       }
     } catch {
-      toast.error('Failed to update record')
+      toast.error(t('base.msg.update_failed'))
       fetchData()
     }
   }
@@ -395,9 +399,10 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         onClick={() => {
           if (!isDragging) onNavigate?.('form', card.id, 'view')
         }}
-        className={`mb-3 transition-all cursor-grab active:cursor-grabbing ${
+        className={cn(
+          'mb-3 transition-all cursor-grab active:cursor-grabbing',
           cardIsDragging ? 'opacity-50 scale-95' : 'hover:shadow-md'
-        }`}
+        )}
       >
         <CardContent className="p-3">
           {/* Card title */}
@@ -407,7 +412,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
           </div>
 
           {/* Card fields */}
-          <div className="ml-6 space-y-1">
+          <div className="ms-6 space-y-1">
             {cardFields.map((fieldName: string) => {
               const fieldDef = definition.fields?.[fieldName]
               if (!fieldDef) return null
@@ -456,7 +461,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
   // -- Create dialog --
   const openCreateDialog = async (columnId?: string) => {
     try {
-      const resp = await fetch(`http://localhost:3000/api/views/${definition.model}/form`, {
+      const resp = await fetch(`/api/views/${definition.model}/form`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       if (resp.ok) {
@@ -501,7 +506,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
     }
 
     try {
-      const resp = await fetch(`http://localhost:3000/api/data/${definition.model}`, {
+      const resp = await fetch(`/api/data/${definition.model}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -510,16 +515,16 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         body: JSON.stringify(submitData),
       })
       if (resp.ok) {
-        toast.success('Record created')
+        toast.success(t('base.msg.record_created'))
         setShowCreateDialog(false)
         setFormState({})
         fetchData()
       } else {
         const err = await resp.json()
-        toast.error(err.error || 'Failed to create record')
+        toast.error(err.error || t('base.msg.create_failed'))
       }
     } catch {
-      toast.error('Failed to create record')
+      toast.error(t('base.msg.create_failed'))
     }
   }
 
@@ -657,7 +662,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
             <Input
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search cards..."
+              placeholder={t('base.kanban.search')}
               className="ps-9 w-48"
             />
           </div>
@@ -666,7 +671,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         {definition.create && (
           <Button onClick={() => openCreateDialog()}>
             <Plus className="h-4 w-4" />
-            Create
+            {t('base.action.create')}
           </Button>
         )}
       </div>
@@ -695,9 +700,10 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
             return (
               <div
                 key={column.id}
-                className={`flex-shrink-0 w-72 rounded-lg border transition-colors flex flex-col ${
+                className={cn(
+                  'flex-shrink-0 w-72 rounded-lg border transition-colors flex flex-col',
                   isOver ? 'bg-accent/50 border-primary/50' : 'bg-muted/30'
-                }`}
+                )}
                 onDragOver={(e) => handleDragOver(e, column.id)}
                 onDragLeave={handleDragLeave}
                 onDrop={(e) => handleDrop(e, column.id)}
@@ -727,7 +733,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
                 <div className="p-2 flex-1 min-h-[150px]">
                   {column.cards.length === 0 ? (
                     <div className="text-center text-muted-foreground py-8">
-                      <p className="text-xs">No items</p>
+                      <p className="text-xs">{t('base.kanban.no_items')}</p>
                     </div>
                   ) : (
                     column.cards.map(card => renderCard(card, column.id)).filter(Boolean)
@@ -744,7 +750,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
                       onClick={() => openCreateDialog(column.id)}
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Add
+                      {t('base.kanban.add')}
                     </Button>
                   </div>
                 )}
@@ -769,9 +775,9 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
             {renderFormFields()}
             <DialogFooter className="mt-4">
               <Button type="button" variant="outline" onClick={() => setShowCreateDialog(false)}>
-                Cancel
+                {t('base.action.cancel')}
               </Button>
-              <Button type="submit">Create</Button>
+              <Button type="submit">{t('base.action.create')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>

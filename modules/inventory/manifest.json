@@ -1,0 +1,19 @@
+{
+  "name": "Inventory",
+  "code": "inventory",
+  "version": "1.0.0",
+  "description": "Warehouse and stock management",
+  "author": "Tedred ERP",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "InventoryModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "icon": "warehouse",
+    "color": "#f59e0b",
+    "sequence": 25,
+    "category": "Supply Chain",
+    "description": "Manage warehouses, stock moves, and inventory operations"
+  }
+}

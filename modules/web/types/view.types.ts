@@ -3,6 +3,7 @@ import { ReactNode } from 'react'
 export type ViewType =
   | 'list'
   | 'form'
+  | 'modal'
   | 'kanban'
   | 'calendar'
   | 'gantt'
@@ -13,6 +14,7 @@ export type ViewType =
   | 'tree'
   | 'activity'
   | 'search'
+  | 'report'
 
 export interface GroupDefinition {
   string?: string          // Group title (optional — no title = invisible group)

@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'currencies',
+  acl: false,
   timestamps: true,
   softDelete: false,
   audit: false,

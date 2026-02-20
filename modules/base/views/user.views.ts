@@ -7,8 +7,8 @@ export const userViews = [
         username: { type: 'string', string: 'Username' },
         email: { type: 'email', string: 'Email' },
         displayName: { type: 'string', string: 'Display Name' },
-        type: { type: 'selection', string: 'Type', widget: 'badge', selection: [['employee','Employee'],['customer','Customer'],['vendor','Vendor'],['partner','Partner'],['admin','Admin'],['system','System']] },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive'],['suspended','Suspended'],['pending','Pending'],['blocked','Blocked']] },
+        type: { type: 'enum', string: 'Type', widget: 'badge' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
         companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
         departmentId: { type: 'many2one', string: 'Department', relation: 'departments' },
         jobTitle: { type: 'string', string: 'Job Title' },
@@ -40,20 +40,19 @@ export const userViews = [
         phone: { type: 'phone', string: 'Phone' },
         alternatePhone: { type: 'phone', string: 'Alternate Phone' },
         dateOfBirth: { type: 'date', string: 'Date of Birth' },
-        gender: { type: 'selection', string: 'Gender', selection: [['male','Male'],['female','Female'],['other','Other'],['prefer_not_to_say','Prefer not to say']] },
-        type: { type: 'selection', string: 'User Type', required: true, selection: [['employee','Employee'],['customer','Customer'],['vendor','Vendor'],['partner','Partner'],['admin','Admin'],['system','System']] },
-        status: { type: 'selection', string: 'Status', required: true, selection: [['active','Active'],['inactive','Inactive'],['suspended','Suspended'],['pending','Pending'],['blocked','Blocked']] },
+        gender: { type: 'enum', string: 'Gender' },
+        type: { type: 'enum', string: 'User Type', required: true },
+        status: { type: 'enum', string: 'Status', required: true },
         companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
         departmentId: { type: 'many2one', string: 'Department', relation: 'departments' },
         branchId: { type: 'many2one', string: 'Branch', relation: 'branches' },
         managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
         employeeCode: { type: 'string', string: 'Employee Code' },
         jobTitle: { type: 'string', string: 'Job Title' },
-        employmentType: { type: 'selection', string: 'Employment Type', selection: [['full_time','Full Time'],['part_time','Part Time'],['contract','Contract'],['intern','Intern'],['consultant','Consultant']] },
+        employmentType: { type: 'enum', string: 'Employment Type' },
         hireDate: { type: 'date', string: 'Hire Date' },
-        language: { type: 'string', string: 'Language' },
-        timezone: { type: 'string', string: 'Timezone' },
-        currency: { type: 'string', string: 'Currency' },
+        languageId: { type: 'many2one', string: 'Language', relation: 'languages' },
+        timezoneId: { type: 'many2one', string: 'Timezone', relation: 'timezones' },
         twoFactorEnabled: { type: 'boolean', string: 'Two-Factor Authentication' },
         chatter: { widget: 'chatter' },
       },
@@ -72,7 +71,7 @@ export const userViews = [
             { string: 'Employment', columns: 2, fields: ['employeeCode', 'jobTitle', 'employmentType', 'hireDate'] },
           ]},
           { name: 'Preferences', groups: [
-            { columns: 2, fields: ['language', 'timezone', 'currency'] },
+            { columns: 2, fields: ['languageId', 'timezoneId'] },
           ]},
           { name: 'Security', groups: [
             { columns: 2, fields: ['twoFactorEnabled'] },
@@ -80,6 +79,28 @@ export const userViews = [
         ],
         footer: [
           { fields: ['chatter'] }
+        ],
+      },
+    }
+  },
+  {
+    id: 'user.modal', name: 'My Account', model: 'User', type: 'modal', module: 'base', is_default: true,
+    definition: {
+      id: 'user.modal', name: 'My Account', type: 'modal', model: 'User', edit: true,
+      fields: {
+        firstName: { type: 'string', string: 'First Name', required: true },
+        lastName: { type: 'string', string: 'Last Name', required: true },
+        displayName: { type: 'string', string: 'Display Name' },
+        email: { type: 'email', string: 'Email', required: true },
+        phone: { type: 'phone', string: 'Phone' },
+        jobTitle: { type: 'string', string: 'Job Title' },
+        languageId: { type: 'many2one', string: 'Language', relation: 'languages' },
+        timezoneId: { type: 'many2one', string: 'Timezone', relation: 'timezones' },
+      },
+      layout: {
+        header: [
+          { string: 'Personal', columns: 2, fields: ['firstName', 'lastName', 'displayName', 'email', 'phone', 'jobTitle'] },
+          { string: 'Preferences', columns: 2, fields: ['languageId', 'timezoneId'] },
         ],
       },
     }

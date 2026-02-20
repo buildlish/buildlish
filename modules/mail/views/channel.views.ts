@@ -15,14 +15,9 @@ export const channelViews = [
         name: { type: 'string', string: 'Name' },
         description: { type: 'text', string: 'Description' },
         type: {
-          type: 'selection',
+          type: 'enum',
           string: 'Type',
           widget: 'badge',
-          selection: [
-            ['channel', 'Channel'],
-            ['direct', 'Direct'],
-            ['group', 'Group'],
-          ],
         },
         is_active: { type: 'boolean', string: 'Active' },
         created_by: { type: 'many2one', string: 'Created By', relation: 'users' },
@@ -57,14 +52,9 @@ export const channelViews = [
         name: { type: 'string', string: 'Channel Name', required: true },
         description: { type: 'text', string: 'Description' },
         type: {
-          type: 'selection',
+          type: 'enum',
           string: 'Type',
           required: true,
-          selection: [
-            ['channel', 'Channel'],
-            ['direct', 'Direct Message'],
-            ['group', 'Group'],
-          ],
         },
         is_active: { type: 'boolean', string: 'Active' },
       },

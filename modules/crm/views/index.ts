@@ -14,3 +14,5 @@ export const allCrmViews = [
   ...tagViews,
   ...activityViews,
 ]
+
+export { allCrmViews as allViews }

@@ -5,6 +5,7 @@ import {
   Layout, Type, Image, MessageSquare, Star, HelpCircle,
   Phone, Megaphone, BarChart3, Users, Video, Code, Grid3X3, Zap, Plus
 } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 
 const BLOCK_ICONS: Record<string, React.ElementType> = {
   hero: Megaphone,
@@ -42,6 +43,7 @@ interface BlockPaletteProps {
 }
 
 export const BlockPalette: React.FC<BlockPaletteProps> = ({ blocks, onAddBlock }) => {
+  const { t } = useTranslation()
   const grouped = blocks.reduce<Record<string, AvailableBlock[]>>((acc, b) => {
     const cat = b.category || 'other'
     if (!acc[cat]) acc[cat] = []
@@ -54,7 +56,7 @@ export const BlockPalette: React.FC<BlockPaletteProps> = ({ blocks, onAddBlock }
   return (
     <div className="w-[240px] border-r flex flex-col" style={{ background: '#1e1e2e' }}>
       <div className="px-4 py-3 border-b border-white/10">
-        <h3 className="text-xs font-semibold uppercase tracking-widest text-white/60">Add Elements</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-widest text-white/60">{t('base.page_builder.add_elements')}</h3>
       </div>
       <ScrollArea className="flex-1">
         <Droppable droppableId="palette" isDropDisabled={true}>
@@ -94,7 +96,7 @@ export const BlockPalette: React.FC<BlockPaletteProps> = ({ blocks, onAddBlock }
                               <button
                                 type="button"
                                 onClick={(e) => { e.stopPropagation(); onAddBlock(block) }}
-                                className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-blue-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-blue-400"
+                                className="absolute -top-1 -end-1 h-4 w-4 rounded-full bg-blue-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity hover:bg-blue-400"
                               >
                                 <Plus className="h-2.5 w-2.5" />
                               </button>

@@ -176,8 +176,7 @@ export const authRateLimit = (maxAttempts: number = 5, windowMs: number = 15 * 6
     // Get current attempts for this IP
     const current = attempts.get(key) || { count: 0, resetTime: now + windowMs }
 
-    // TEMPORARILY DISABLED FOR TESTING
-    if (false && current.count >= maxAttempts && now < current.resetTime) {
+    if (current.count >= maxAttempts && now < current.resetTime) {
       const remainingTime = Math.ceil((current.resetTime - now) / 1000 / 60)
 
       logger.warn(`Rate limit exceeded`, {
@@ -203,7 +202,7 @@ export const authRateLimit = (maxAttempts: number = 5, windowMs: number = 15 * 6
     }
     attempts.set(key, current)
 
-    next()
+    return next()
   }
 }
 

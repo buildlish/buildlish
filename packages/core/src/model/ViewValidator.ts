@@ -107,7 +107,7 @@ export class ViewValidator {
     }
 
     // Check field visibility for sensitive data
-    if (fieldName.includes('password') && fieldConfig.visible !== false) {
+    if ((fieldName === 'password' || fieldName.endsWith('Password') || fieldName.endsWith('_password')) && fieldConfig.visible !== false) {
       warnings.push(`${viewName}.${fieldName}: Password field should not be visible in views`)
     }
   }
@@ -202,18 +202,7 @@ export class ViewValidator {
       warnings.push('No primary key defined (will use auto-generated UUID)')
     }
 
-    // Check for common required fields
-    if (modelClass.options?.timestamps !== false) {
-      const hasCreatedAt = 'createdAt' in schema || 'created_at' in schema
-      const hasUpdatedAt = 'updatedAt' in schema || 'updated_at' in schema
-
-      if (!hasCreatedAt) {
-        warnings.push('No createdAt field found (will be auto-generated)')
-      }
-      if (!hasUpdatedAt) {
-        warnings.push('No updatedAt field found (will be auto-generated)')
-      }
-    }
+    // createdAt/updatedAt are auto-generated when not in schema — no warning needed
 
     // Check field definitions
     for (const [fieldName, fieldDef] of Object.entries(schema)) {
@@ -283,13 +272,13 @@ export class ViewValidator {
       }
     }
 
-    // Check password fields
-    if (fieldName.includes('password') && fieldDef.type !== 'password') {
+    // Check password fields — only exact 'password' or fields ending with Password/_password
+    if ((fieldName === 'password' || fieldName.endsWith('Password') || fieldName.endsWith('_password')) && fieldDef.type !== 'password') {
       warnings.push(`Field '${fieldName}': Password fields should use type 'password' for proper hashing`)
     }
 
-    // Check email fields
-    if (fieldName.includes('email') && fieldDef.type !== 'email') {
+    // Check email fields — only exact 'email' or fields ending with Email/_email
+    if ((fieldName === 'email' || fieldName.endsWith('Email') || fieldName.endsWith('_email')) && fieldDef.type !== 'email') {
       warnings.push(`Field '${fieldName}': Email fields should use type 'email' for validation`)
     }
   }

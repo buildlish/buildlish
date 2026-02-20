@@ -11,7 +11,7 @@ export const stateViews = [
         type: { type: 'string', string: 'Type' },
         capital: { type: 'string', string: 'Capital' },
         population: { type: 'integer', string: 'Population' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
       },
       search: true, create: true, edit: true, limit: 50,
     }
@@ -31,7 +31,7 @@ export const stateViews = [
         population: { type: 'integer', string: 'Population' },
         area: { type: 'float', string: 'Area (km²)' },
         timezone: { type: 'string', string: 'Timezone' },
-        status: { type: 'selection', string: 'Status', selection: [['active','Active'],['inactive','Inactive']] },
+        status: { type: 'enum', string: 'Status' },
       },
       layout: {
         header: [

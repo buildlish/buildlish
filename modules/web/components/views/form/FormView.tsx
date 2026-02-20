@@ -6,9 +6,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
 import { ArrowLeft, Pencil, Save, X } from 'lucide-react'
+import { saveAs } from 'file-saver'
 import { modelToEndpoint } from '@/lib/utils'
+import { useNavigationStore } from '@/stores/navigation'
 import { useRecordActions } from '@/hooks/useRecordActions'
-import { RecordActions } from '../shared/RecordActions'
+import { ActionToolbar } from '../shared/ActionToolbar'
+import type { ToolbarAction } from '../shared/ActionToolbar'
+import { PrintTemplateDialog } from '../shared/PrintTemplateDialog'
+import type { PrintTemplate } from '../shared/PrintTemplateDialog'
 import {
   StringField,
   EmailField,
@@ -31,9 +36,13 @@ import {
   UuidField,
   PageBuilderField,
   One2ManyField,
+  RatingField,
+  Many2ManyField,
 } from '../fields'
 import type { GroupDefinition, LayoutDefinition } from '@/types/view.types'
 import { ChatterWidget } from '../shared/ChatterWidget'
+import { getWidget } from '@/lib/widgetRegistry'
+import { useTranslation } from '@/lib/i18n'
 
 interface FormViewProps {
   definition: any
@@ -90,11 +99,47 @@ function autoLayout(fields: Record<string, any>): LayoutDefinition {
   return { header: groups }
 }
 
+/**
+ * Derives a display name for the record (like Odoo's _rec_name).
+ * Priority: rec_name field from definition > common name fields > first string field in view.
+ */
+function getRecordDisplayName(rec: any, definition: any): string | undefined {
+  if (!rec) return undefined
+
+  // 1. If the view definition specifies rec_name, use it
+  if (definition.rec_name && rec[definition.rec_name]) {
+    return String(rec[definition.rec_name])
+  }
+
+  // 2. Common display name fields (most-to-least specific)
+  const candidates = ['name', 'displayName', 'display_name', 'displayname', 'title', 'label', 'subject', 'username', 'login', 'email', 'code', 'slug']
+  for (const key of candidates) {
+    if (rec[key] && typeof rec[key] === 'string') return rec[key]
+  }
+
+  // 3. Fall back to first string field from the view definition
+  if (definition.fields) {
+    for (const fieldName of Object.keys(definition.fields)) {
+      if (SYSTEM_FIELDS.includes(fieldName)) continue
+      const val = rec[fieldName]
+      if (val && typeof val === 'string' && val.length <= 100) return val
+    }
+  }
+
+  return undefined
+}
+
 export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId, mode: initialMode, onBack }) => {
   const [formData, setFormData] = useState<any>({})
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<any>({})
   const [mode, setMode] = useState<'create' | 'edit' | 'view'>(initialMode || (recordId ? 'view' : 'create'))
+  const setRecordName = useNavigationStore((s) => s.setRecordName)
+  const { t } = useTranslation()
+
+  // Print template picker state
+  const [printTemplates, setPrintTemplates] = useState<PrintTemplate[]>([])
+  const [showPrintPicker, setShowPrintPicker] = useState(false)
 
   // Fetch bound actions from Action model (DB-driven)
   const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
@@ -111,7 +156,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     try {
       setLoading(true)
       const response = await fetch(
-        `http://localhost:3000/api/data/${definition.model}/${recordId}`,
+        `/api/data/${definition.model}/${recordId}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -123,6 +168,9 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       if (response.ok) {
         const result = await response.json()
         setFormData(result.data)
+        // Set breadcrumb display name (like Odoo's _rec_name)
+        const rec = result.data
+        setRecordName(getRecordDisplayName(rec, definition))
       }
     } catch (error) {
       console.error('Error fetching record:', error)
@@ -169,7 +217,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     try {
       const domain = JSON.stringify([[foreignKey, '=', parentId]])
       const res = await fetch(
-        `http://localhost:3000/api/data/${endpoint}?domain=${encodeURIComponent(domain)}&limit=200`,
+        `/api/data/${endpoint}?domain=${encodeURIComponent(domain)}&limit=200`,
         { headers }
       )
       if (res.ok) {
@@ -185,7 +233,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     for (const existing of existingLines) {
       if (!currentIds.has(existing.id)) {
         try {
-          await fetch(`http://localhost:3000/api/data/${endpoint}/${existing.id}`, {
+          await fetch(`/api/data/${endpoint}/${existing.id}`, {
             method: 'DELETE',
             headers,
           })
@@ -208,14 +256,14 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       try {
         if (line.id && existingIds.has(line.id)) {
           // Update existing line
-          await fetch(`http://localhost:3000/api/data/${endpoint}/${line.id}`, {
+          await fetch(`/api/data/${endpoint}/${line.id}`, {
             method: 'PUT',
             headers,
             body: JSON.stringify(lineData),
           })
         } else {
           // Create new line
-          await fetch(`http://localhost:3000/api/data/${endpoint}`, {
+          await fetch(`/api/data/${endpoint}`, {
             method: 'POST',
             headers,
             body: JSON.stringify(lineData),
@@ -227,6 +275,55 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     }
   }
 
+  const printWithTemplate = async (templateId?: string) => {
+    if (!recordId) return
+    try {
+      const modelName = modelToEndpoint(definition.model || '')
+      const response = await fetch(
+        `/api/v1/${modelName}/print/${recordId}`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(templateId ? { templateId } : {}),
+        }
+      )
+      if (!response.ok) throw new Error('Print failed')
+      const blob = await response.blob()
+      saveAs(blob, `${definition.name || 'document'}_${recordId}.pdf`)
+      toast.success(t('base.msg.exported') || 'PDF exported')
+    } catch (error: any) {
+      toast.error(error.message || 'Print failed')
+    }
+  }
+
+  const handlePrint = async () => {
+    if (!recordId) return
+    try {
+      const modelName = modelToEndpoint(definition.model || '')
+      const res = await fetch(`/api/v1/${modelName}/print-templates`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        // Fallback: print with default template
+        return printWithTemplate()
+      }
+      const { data } = await res.json()
+      if (!data || data.length <= 1) {
+        // Single or no template — print directly
+        return printWithTemplate(data?.[0]?.id)
+      }
+      // Multiple templates — show picker
+      setPrintTemplates(data)
+      setShowPrintPicker(true)
+    } catch {
+      // Fallback
+      printWithTemplate()
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -234,18 +331,18 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       setLoading(true)
       const o2mFields = getOne2ManyFields()
 
-      // Separate parent data from one2many data
+      // Separate parent data from one2many data, strip virtual __translations keys
       const parentData: any = {}
       for (const [key, value] of Object.entries(formData)) {
-        if (!o2mFields[key]) {
-          parentData[key] = value
-        }
+        if (o2mFields[key]) continue
+        if (key.endsWith('__translations')) continue
+        parentData[key] = value
       }
 
       // 1. Save parent record
       const url = recordId
-        ? `http://localhost:3000/api/data/${definition.model}/${recordId}`
-        : `http://localhost:3000/api/data/${definition.model}`
+        ? `/api/data/${definition.model}/${recordId}`
+        : `/api/data/${definition.model}`
 
       const response = await fetch(url, {
         method: recordId ? 'PUT' : 'POST',
@@ -257,7 +354,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       })
 
       if (!response.ok) {
-        toast.error('Failed to save record')
+        toast.error(t('base.msg.save_failed'))
         return
       }
 
@@ -273,7 +370,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       if (savedId) {
         try {
           const refreshRes = await fetch(
-            `http://localhost:3000/api/data/${definition.model}/${savedId}`,
+            `/api/data/${definition.model}/${savedId}`,
             {
               headers: {
                 'Authorization': `Bearer ${token}`,
@@ -288,7 +385,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
         } catch {}
       }
 
-      toast.success(recordId ? 'Record updated successfully' : 'Record created successfully')
+      toast.success(recordId ? t('base.msg.record_updated') : t('base.msg.record_created'))
 
       if (!recordId && onBack) {
         onBack()
@@ -300,7 +397,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       }
     } catch (error) {
       console.error('Error saving record:', error)
-      toast.error('Failed to save record')
+      toast.error(t('base.msg.save_failed'))
     } finally {
       setLoading(false)
     }
@@ -309,13 +406,29 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
   const renderField = (fieldName: string, fieldDef: any) => {
     const isReadOnly = mode === 'view' || fieldDef.readonly
 
-    const baseProps = {
+    const baseProps: any = {
       name: fieldName,
       label: fieldDef.string || fieldName,
       required: fieldDef.required,
       readonly: isReadOnly,
       value: formData[fieldName],
       onChange: (val: any) => handleInputChange(fieldName, val),
+    }
+
+    // Pass translation props for translatable fields
+    if (fieldDef.translate) {
+      baseProps.translate = true
+      baseProps.translations = formData[`${fieldName}__translations`] || {}
+      baseProps.onTranslationsSave = (trans: Record<string, string>) => handleInputChange(fieldName, trans)
+      baseProps.token = token
+    }
+
+    // Check widget registry first — modules can override/extend field rendering
+    if (fieldDef.widget) {
+      const RegisteredWidget = getWidget(fieldDef.widget)
+      if (RegisteredWidget) {
+        return <RegisteredWidget {...baseProps} fieldDef={fieldDef} formData={formData} token={token} />
+      }
     }
 
     switch (fieldDef.type) {
@@ -431,6 +544,12 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
       case 'array':
         return <JsonField {...baseProps} rows={fieldDef.rows || 4} />
+
+      case 'rating':
+        return <RatingField {...baseProps} max={fieldDef.max} />
+
+      case 'many2many':
+        return <Many2ManyField {...baseProps} relation={fieldDef.relation} token={token} />
 
       case 'one2many':
         return (
@@ -596,39 +715,55 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
             )}
             <h1 className="text-2xl font-bold">{definition.name}</h1>
             {mode === 'view' && (
-              <span className="text-sm text-muted-foreground">View Mode</span>
+              <span className="text-sm text-muted-foreground">{t('base.view.view_mode')}</span>
             )}
           </div>
           <div className="flex gap-2">
             {onBack && mode !== 'create' && (
               <Button type="button" variant="outline" onClick={onBack}>
-                Back to List
+                {t('base.action.back_to_list')}
               </Button>
             )}
-            {mode === 'view' && boundActions.length > 0 && recordId && (
-              <RecordActions
+            {/* ActionToolbar: bound actions + print + custom toolbar actions */}
+            {mode === 'view' && recordId && (
+              <ActionToolbar
+                boundActions={boundActions}
                 record={formData}
-                actions={boundActions}
-                onExecute={executeAction}
-                isLoading={isActionLoading}
-                size="sm"
+                onExecuteAction={executeAction}
+                isActionLoading={isActionLoading}
+                onPrint={handlePrint}
+                showPrint={definition.print !== false}
+                actions={definition.toolbar?.actions || definition.actions}
+                onAction={(action: ToolbarAction) => {
+                  if (action.type === 'object' && action.method) {
+                    const modelName = modelToEndpoint(definition.model || '')
+                    fetch(`/api/v1/${modelName}/action/${action.method}`, {
+                      method: 'POST',
+                      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ ids: [recordId] }),
+                    })
+                      .then((r) => r.json())
+                      .then(() => fetchRecord())
+                      .catch(() => {})
+                  }
+                }}
               />
             )}
             {mode === 'view' && definition.edit && (
               <Button type="button" onClick={() => setMode('edit')}>
                 <Pencil className="h-4 w-4" />
-                Edit
+                {t('base.action.edit')}
               </Button>
             )}
             {mode === 'edit' && (
               <>
                 <Button type="button" variant="outline" onClick={() => recordId ? setMode('view') : onBack?.()}>
                   <X className="h-4 w-4" />
-                  Cancel
+                  {t('base.action.cancel')}
                 </Button>
                 <Button type="submit">
                   <Save className="h-4 w-4" />
-                  Save
+                  {t('base.action.save')}
                 </Button>
               </>
             )}
@@ -637,12 +772,12 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
                 {onBack && (
                   <Button type="button" variant="outline" onClick={onBack}>
                     <X className="h-4 w-4" />
-                    Discard
+                    {t('base.action.discard')}
                   </Button>
                 )}
                 <Button type="submit">
                   <Save className="h-4 w-4" />
-                  Create
+                  {t('base.action.create')}
                 </Button>
               </>
             )}
@@ -659,6 +794,14 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
           <ChatterWidget model={definition.model} recordId={recordId} token={token} />
         </div>
       )}
+
+      {/* Print template picker dialog */}
+      <PrintTemplateDialog
+        open={showPrintPicker}
+        onOpenChange={setShowPrintPicker}
+        templates={printTemplates}
+        onSelect={(templateId) => printWithTemplate(templateId)}
+      />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model, ModelRegistry } from '@tedred/core'
 
 @Model({
   tableName: 'web_domains',
@@ -13,20 +13,16 @@ export class WebDomain extends BaseModel {
 
     domain: { type: 'string', required: true, unique: true, length: 255 },
 
+    projectId: {
+      type: 'uuid',
+      required: true,
+      reference: { table: 'web_projects', field: 'id', onDelete: 'CASCADE' }
+    },
+
     companyId: {
       type: 'uuid',
       required: true,
       reference: { table: 'companies', field: 'id', onDelete: 'CASCADE' }
-    },
-
-    homepageId: {
-      type: 'uuid',
-      reference: { table: 'web_pages', field: 'id', onDelete: 'SET NULL' }
-    },
-
-    themeId: {
-      type: 'uuid',
-      reference: { table: 'web_themes', field: 'id', onDelete: 'SET NULL' }
     },
 
     sslEnabled: { type: 'boolean', default: false },
@@ -39,14 +35,37 @@ export class WebDomain extends BaseModel {
   }
 
   static relations = {
-    company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },
-    homepage: { type: 'belongsTo', model: 'WebPage', foreignKey: 'homepageId' },
-    theme: { type: 'belongsTo', model: 'WebTheme', foreignKey: 'themeId' }
+    project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
+    company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' }
   }
 
   static indexes = [
     { columns: ['domain'], unique: true },
+    { columns: ['projectId'] },
     { columns: ['companyId'] },
     { columns: ['isActive'] }
   ]
+
+  // ── Business Methods ──
+
+  /** Find which project a domain maps to */
+  static async resolveProject(domain: string): Promise<any | null> {
+    const domains = await this.findAll({
+      where: { domain, isActive: true },
+      limit: 1
+    })
+    if (!domains.length) return null
+    const ProjectModel = ModelRegistry.getAllModels().get('web_projects')
+    if (!ProjectModel) return null
+    return (ProjectModel as any).findById((domains[0] as any).projectId)
+  }
+
+  /** Check if a domain name is already taken */
+  static async isDomainAvailable(domain: string): Promise<boolean> {
+    const existing = await this.findAll({
+      where: { domain },
+      limit: 1
+    })
+    return existing.length === 0
+  }
 }

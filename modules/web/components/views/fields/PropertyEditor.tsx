@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Plus, Trash2 } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 
 interface SchemaField {
   type: string
@@ -25,11 +26,12 @@ interface PropertyEditorProps {
 }
 
 export const PropertyEditor: React.FC<PropertyEditorProps> = ({ schema, props, onChange, readonly }) => {
+  const { t } = useTranslation()
   if (!schema || Object.keys(schema).length === 0) {
     return (
       <div className="flex-1 flex items-center justify-center p-6">
         <p className="text-xs text-muted-foreground text-center">
-          No editable properties for this block.
+          {t('base.page_builder.no_properties')}
         </p>
       </div>
     )
@@ -177,7 +179,7 @@ export const PropertyEditor: React.FC<PropertyEditorProps> = ({ schema, props, o
               className="h-6 px-2 text-[10px] border-blue-200 text-blue-600 hover:bg-blue-50"
               onClick={addItem}
             >
-              <Plus className="h-3 w-3 mr-0.5" />Add
+              <Plus className="h-3 w-3 me-0.5" />Add
             </Button>
           )}
         </div>
@@ -220,7 +222,7 @@ export const PropertyEditor: React.FC<PropertyEditorProps> = ({ schema, props, o
     <ScrollArea className="flex-1">
       <div className="p-4">
         {/* Settings section header */}
-        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-3">Settings</p>
+        <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-widest mb-3">{t('base.page_builder.settings')}</p>
 
         {/* Simple fields */}
         <div className="space-y-3">

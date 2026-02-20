@@ -15,16 +15,9 @@ export const notificationViews = [
         title: { type: 'string', string: 'Title' },
         body: { type: 'text', string: 'Body' },
         type: {
-          type: 'selection',
+          type: 'enum',
           string: 'Type',
           widget: 'badge',
-          selection: [
-            ['info', 'Info'],
-            ['success', 'Success'],
-            ['warning', 'Warning'],
-            ['error', 'Error'],
-            ['system', 'System'],
-          ],
         },
         is_read: { type: 'boolean', string: 'Read' },
         user_id: { type: 'many2one', string: 'User', relation: 'users' },

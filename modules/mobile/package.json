@@ -1,0 +1,44 @@
+{
+  "name": "@tedred/module-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "dev": "expo start",
+    "dev:ios": "expo run:ios",
+    "dev:android": "expo run:android",
+    "build": "expo export",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "~2.2.0",
+    "clsx": "^2.0.0",
+    "date-fns": "^2.30.0",
+    "expo": "~54.0.33",
+    "expo-constants": "~17.0.0",
+    "expo-linking": "~7.0.0",
+    "expo-router": "~5.0.0",
+    "expo-secure-store": "~14.0.0",
+    "expo-splash-screen": "~0.30.0",
+    "expo-status-bar": "~3.0.9",
+    "lucide-react-native": "^0.474.0",
+    "nativewind": "^4.1.23",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-css-interop": "^0.1.20",
+    "react-native-gesture-handler": "~2.24.0",
+    "react-native-reanimated": "~3.17.0",
+    "react-native-safe-area-context": "~5.4.0",
+    "react-native-screens": "~4.10.0",
+    "react-native-svg": "~15.12.0",
+    "react-native-worklets": "^0.7.4",
+    "socket.io-client": "^4.7.4",
+    "tailwind-merge": "^2.2.0",
+    "tailwindcss": "3.3.7",
+    "zustand": "^4.4.7"
+  },
+  "devDependencies": {
+    "@types/react": "~19.1.0",
+    "typescript": "~5.9.2"
+  }
+}

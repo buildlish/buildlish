@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'role_permissions',
+  acl: false,
   timestamps: true,
   softDelete: false,
   audit: false,

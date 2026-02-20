@@ -28,6 +28,11 @@ export class WebMedia extends BaseModel {
     width: { type: 'integer' },
     height: { type: 'integer' },
 
+    projectId: {
+      type: 'uuid',
+      reference: { table: 'web_projects', field: 'id', onDelete: 'SET NULL' }
+    },
+
     companyId: {
       type: 'uuid',
       reference: { table: 'companies', field: 'id', onDelete: 'SET NULL' }
@@ -42,11 +47,13 @@ export class WebMedia extends BaseModel {
   }
 
   static relations = {
+    project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' }
   }
 
   static indexes = [
     { columns: ['fileType'] },
+    { columns: ['projectId'] },
     { columns: ['companyId'] },
     { columns: ['folder'] }
   ]

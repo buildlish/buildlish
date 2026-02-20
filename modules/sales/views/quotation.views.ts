@@ -12,7 +12,7 @@ export const quotationViews = [
         validityDate: { type: 'date', string: 'Expiration' },
         untaxedAmount: { type: 'decimal', string: 'Untaxed Amount' },
         totalAmount: { type: 'decimal', string: 'Total' },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['draft','Draft'],['sent','Sent'],['confirmed','Confirmed'],['cancelled','Cancelled'],['expired','Expired']] },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
       },
       search: true, create: true, edit: true, delete: true,
       filters: [
@@ -31,6 +31,13 @@ export const quotationViews = [
     id: 'salesquotation.form', name: 'Quotation', model: 'SalesQuotation', type: 'form', module: 'sales', is_default: true,
     definition: {
       id: 'salesquotation.form', name: 'Quotation', type: 'form', model: 'SalesQuotation', edit: true,
+      toolbar: {
+        actions: [
+          { id: 'send', name: 'Send by Email', type: 'action' as const, icon: 'send', variant: 'default' as const, primary: true, domain: [['status', 'in', ['draft', 'sent']]] },
+          { id: 'confirm', name: 'Confirm', type: 'object' as const, method: 'confirm', icon: 'check', variant: 'outline' as const, primary: true, domain: [['status', '=', 'sent']] },
+          { id: 'cancel', name: 'Cancel', type: 'object' as const, method: 'cancel', icon: 'x', variant: 'destructive' as const, primary: false, confirm: 'Are you sure you want to cancel this quotation?', domain: [['status', 'in', ['draft', 'sent']]] },
+        ],
+      },
       fields: {
         name: { type: 'string', string: 'Quotation Number', required: true },
         reference: { type: 'string', string: 'Customer Reference' },
@@ -43,7 +50,7 @@ export const quotationViews = [
         salespersonId: { type: 'many2one', string: 'Salesperson', relation: 'users' },
         teamId: { type: 'many2one', string: 'Sales Team', relation: 'sales_teams' },
         currencyId: { type: 'many2one', string: 'Currency', relation: 'currencies' },
-        status: { type: 'selection', string: 'Status', selection: [['draft','Draft'],['sent','Sent'],['confirmed','Confirmed'],['cancelled','Cancelled'],['expired','Expired']] },
+        status: { type: 'enum', string: 'Status' },
         paymentTerms: { type: 'string', string: 'Payment Terms' },
         deliveryTerms: { type: 'string', string: 'Delivery Terms' },
         untaxedAmount: { type: 'decimal', string: 'Untaxed Amount', readonly: true },

@@ -20,12 +20,14 @@
 
     "baseUrl": ".",
     "paths": {
-      "@/*": ["./*"]
+      "@/*": ["./*"],
+      "@website/*": ["../website/*"],
+      "@mail/*": ["../mail/*"]
     },
 
     "outDir": "./dist",
-    "rootDir": "./"
+    "rootDir": "../"
   },
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "../website/components/**/*.ts", "../website/components/**/*.tsx", "../mail/components/**/*.ts", "../mail/components/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }

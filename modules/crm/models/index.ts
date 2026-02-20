@@ -34,6 +34,3 @@ export const registerCrmModels = async (): Promise<void> => {
     }
   }
 }
-
-// Auto-register on import
-registerCrmModels().catch(console.error)

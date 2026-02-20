@@ -6,8 +6,9 @@ export const webpageViews = [
       fields: {
         name: { type: 'string', string: 'Title' },
         slug: { type: 'string', string: 'Slug' },
-        pageType: { type: 'selection', string: 'Type', selection: [['landing','Landing'],['about','About'],['contact','Contact'],['blog','Blog'],['product','Product'],['custom','Custom']] },
-        status: { type: 'selection', string: 'Status', widget: 'badge', selection: [['draft','Draft'],['published','Published'],['archived','Archived']] },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
+        pageType: { type: 'enum', string: 'Type' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
         isHomepage: { type: 'boolean', string: 'Homepage' },
         sortOrder: { type: 'integer', string: 'Order' },
       },
@@ -27,8 +28,9 @@ export const webpageViews = [
       fields: {
         name: { type: 'string', string: 'Title', required: true },
         slug: { type: 'string', string: 'URL Slug', required: true },
-        pageType: { type: 'selection', string: 'Page Type', required: true, selection: [['landing','Landing'],['about','About'],['contact','Contact'],['blog','Blog'],['product','Product'],['custom','Custom']] },
-        status: { type: 'selection', string: 'Status', required: true, selection: [['draft','Draft'],['published','Published'],['archived','Archived']] },
+        projectId: { type: 'many2one', string: 'Project', required: true, relation: 'web_projects' },
+        pageType: { type: 'enum', string: 'Page Type', required: true },
+        status: { type: 'enum', string: 'Status', required: true },
         isHomepage: { type: 'boolean', string: 'Set as Homepage' },
         sortOrder: { type: 'integer', string: 'Sort Order' },
         content: { type: 'jsonb', string: 'Page Content', widget: 'page_builder' },
@@ -43,7 +45,7 @@ export const webpageViews = [
       },
       layout: {
         header: [
-          { columns: 2, fields: ['name', 'slug', 'pageType', 'status', 'isHomepage', 'sortOrder'] }
+          { columns: 2, fields: ['name', 'slug', 'projectId', 'pageType', 'status', 'isHomepage', 'sortOrder'] }
         ],
         tabs: [
           { name: 'Content', groups: [

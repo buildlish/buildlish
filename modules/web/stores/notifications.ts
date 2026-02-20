@@ -41,7 +41,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
     const existing = get().socket
     if (existing?.connected) return
 
-    const socket = io('http://localhost:3000', {
+    const socket = io('', {
       auth: { token },
       path: '/socket.io',
       transports: ['websocket', 'polling'],
@@ -85,7 +85,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
   fetchNotifications: async (token: string) => {
     set({ loading: true })
     try {
-      const res = await fetch('http://localhost:3000/api/notifications/me?limit=30', {
+      const res = await fetch('/api/notifications/me?limit=30', {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
@@ -101,7 +101,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
 
   fetchUnreadCount: async (token: string) => {
     try {
-      const res = await fetch('http://localhost:3000/api/notifications/me/count', {
+      const res = await fetch('/api/notifications/me/count', {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
@@ -120,7 +120,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       unreadCount: Math.max(0, s.unreadCount - 1),
     }))
     try {
-      await fetch(`http://localhost:3000/api/notifications/${id}/read`, {
+      await fetch(`/api/notifications/${id}/read`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -133,7 +133,7 @@ export const useNotificationStore = create<NotificationState>((set, get) => ({
       unreadCount: 0,
     }))
     try {
-      await fetch('http://localhost:3000/api/notifications/read-all', {
+      await fetch('/api/notifications/read-all', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       })

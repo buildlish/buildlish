@@ -1,0 +1,14 @@
+{
+  "name": "Web Interface",
+  "code": "web",
+  "version": "1.0.0",
+  "description": "Web views and UI components for Tedred ERP",
+  "author": "Tedred ERP",
+  "category": "Interface",
+  "system": true,
+  "loadOrder": "last",
+  "moduleClass": null,
+  "initFunction": "initializeWebModule",
+  "entryPoint": "./src/index.ts",
+  "dependencies": ["base"]
+}

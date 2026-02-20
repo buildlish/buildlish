@@ -2,7 +2,7 @@ import { BaseModule } from '@tedred/module-base'
 import { ModelRegistry } from '@tedred/core'
 import { ModuleModel } from './models/Module.model'
 import { registerRoutes } from './routes'
-import type { Express } from 'express'
+import type { Express } from '@tedred/core'
 
 export class AppsModule extends BaseModule {
   static async initialize(): Promise<void> {

@@ -7,7 +7,8 @@ export const webnavigationViews = [
         name: { type: 'string', string: 'Name' },
         label: { type: 'string', string: 'Label' },
         url: { type: 'string', string: 'URL' },
-        navType: { type: 'selection', string: 'Type', selection: [['header','Header'],['footer','Footer'],['sidebar','Sidebar']] },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
+        navType: { type: 'enum', string: 'Type' },
         sortOrder: { type: 'integer', string: 'Order' },
         isActive: { type: 'boolean', string: 'Active' },
       },
@@ -29,8 +30,9 @@ export const webnavigationViews = [
         code: { type: 'string', string: 'Code', required: true },
         label: { type: 'string', string: 'Display Label', required: true },
         url: { type: 'string', string: 'URL' },
-        navType: { type: 'selection', string: 'Navigation Type', required: true, selection: [['header','Header'],['footer','Footer'],['sidebar','Sidebar']] },
-        target: { type: 'selection', string: 'Open In', selection: [['_self','Same Tab'],['_blank','New Tab']] },
+        projectId: { type: 'many2one', string: 'Project', required: true, relation: 'web_projects' },
+        navType: { type: 'enum', string: 'Navigation Type', required: true },
+        target: { type: 'enum', string: 'Open In' },
         parent_id: { type: 'many2one', string: 'Parent Item', relation: 'web_navigations' },
         sortOrder: { type: 'integer', string: 'Sort Order' },
         icon: { type: 'string', string: 'Icon' },
@@ -39,7 +41,7 @@ export const webnavigationViews = [
       },
       layout: {
         header: [
-          { columns: 2, fields: ['name', 'code', 'label', 'navType', 'isActive', 'sortOrder'] }
+          { columns: 2, fields: ['name', 'code', 'label', 'projectId', 'navType', 'isActive', 'sortOrder'] }
         ],
         tabs: [
           { name: 'Link', groups: [

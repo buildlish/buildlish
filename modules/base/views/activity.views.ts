@@ -4,7 +4,7 @@ export const activityViews = [
     definition: {
       id: 'activity.list', name: 'Activities', type: 'list', model: 'Activity',
       fields: {
-        type: { type: 'selection', string: 'Type', widget: 'badge', selection: [['login','Login'],['logout','Logout'],['create','Create'],['read','Read'],['update','Update'],['delete','Delete'],['export','Export'],['import','Import'],['api_call','API Call'],['other','Other']] },
+        type: { type: 'enum', string: 'Type', widget: 'badge' },
         userId: { type: 'many2one', string: 'User', relation: 'users' },
         resource: { type: 'string', string: 'Resource' },
         action: { type: 'string', string: 'Action' },
@@ -29,7 +29,7 @@ export const activityViews = [
     definition: {
       id: 'activity.form', name: 'Activity', type: 'form', model: 'Activity', edit: false,
       fields: {
-        type: { type: 'selection', string: 'Type', readonly: true, selection: [['login','Login'],['logout','Logout'],['create','Create'],['read','Read'],['update','Update'],['delete','Delete'],['export','Export'],['import','Import'],['api_call','API Call'],['other','Other']] },
+        type: { type: 'enum', string: 'Type', readonly: true },
         userId: { type: 'many2one', string: 'User', relation: 'users', readonly: true },
         sessionId: { type: 'many2one', string: 'Session', relation: 'sessions', readonly: true },
         resource: { type: 'string', string: 'Resource', readonly: true },

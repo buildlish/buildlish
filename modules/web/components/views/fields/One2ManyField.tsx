@@ -140,7 +140,7 @@ export const One2ManyField: React.FC<One2ManyFieldProps> = ({
       const endpoint = modelToEndpoint(relation)
       const domain = JSON.stringify([[foreignKey, '=', parentId]])
       const response = await fetch(
-        `http://localhost:3000/api/data/${endpoint}?domain=${encodeURIComponent(domain)}&limit=200&orderBy=sequence`,
+        `/api/data/${endpoint}?domain=${encodeURIComponent(domain)}&limit=200&orderBy=sequence`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,

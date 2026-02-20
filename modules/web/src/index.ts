@@ -1,5 +1,5 @@
 import { Application, Router, Request, Response } from 'express';
-import { Logger, AddonLoader, TenantContext, ModelRegistry, db } from '@tedred/core';
+import { Logger, AddonLoader, TenantContext, ModelRegistry, db, enrichViewDefinition, executeGraphQL, getSchemaSDL } from '@tedred/core';
 import { AuthService } from '@tedred/module-base';
 import path from 'path';
 
@@ -62,13 +62,35 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
   const router = Router();
 
+  // ── Locale middleware — wraps every request in TenantContext with locale ──
+  router.use((req: Request, _res: Response, next: any) => {
+    // 1. Explicit header override
+    let locale = (req.headers['x-locale'] as string) || ''
+    // 2. Normalize dashes → underscores (e.g. en-US → en_US)
+    locale = locale.replace('-', '_')
+    // 3. Fallback to default
+    if (!locale) locale = 'en_US'
+
+    const tenantId = process.env.DEFAULT_TENANT_ID || '00000000-0000-0000-0000-000000000000'
+    TenantContext.run({ tenantId, locale }, () => {
+      next()
+    })
+  })
+
   // Password reset endpoint (for admin setup)
   router.post('/api/auth/reset-password', async (req: Request, res: Response) => {
     try {
       const { userId, newPassword, adminKey } = req.body;
 
-      // Validate admin key from environment
-      const validAdminKey = process.env.ADMIN_SETUP_KEY || 'tedred-admin-setup-2024';
+      // Validate admin key from environment (ADMIN_SETUP_KEY must be set)
+      const validAdminKey = process.env.ADMIN_SETUP_KEY;
+      if (!validAdminKey) {
+        logger.error('ADMIN_SETUP_KEY environment variable is not set. Password reset is disabled.');
+        return res.status(503).json({
+          success: false,
+          message: 'Password reset is not configured. Set ADMIN_SETUP_KEY environment variable.'
+        });
+      }
       if (!adminKey || adminKey !== validAdminKey) {
         return res.status(403).json({
           success: false,
@@ -232,6 +254,45 @@ export async function initializeWebModule(app: Application): Promise<void> {
     }
   });
 
+  // PUT /api/auth/profile — update own profile
+  router.put('/api/auth/profile', async (req: Request, res: Response) => {
+    try {
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({ success: false, message: 'No token provided' });
+      }
+
+      const token = authHeader.substring(7);
+      const payload = await AuthService.verifyToken(token);
+
+      const UserModel = ModelRegistry.getAllModels().get('users');
+      if (!UserModel) {
+        return res.status(500).json({ success: false, message: 'User model not found' });
+      }
+
+      // Whitelist editable fields (matches user.modal view definition)
+      const allowed = ['firstName', 'lastName', 'displayName', 'email', 'phone', 'jobTitle', 'languageId', 'timezoneId'];
+      const updates: Record<string, any> = {};
+      for (const key of allowed) {
+        if (req.body[key] !== undefined) {
+          updates[key] = req.body[key];
+        }
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ success: false, message: 'No valid fields to update' });
+      }
+
+      await UserModel.update(payload.userId, updates);
+      const profile = await AuthService.getProfile(payload.userId);
+
+      res.json({ success: true, data: profile });
+    } catch (error: any) {
+      logger.error('Update profile failed:', error);
+      res.status(400).json({ success: false, error: { message: error.message || 'Update failed' } });
+    }
+  });
+
   // Helper: get model class from registry by table name
   function getModelFromRegistry(tableName: string): any {
     const models = ModelRegistry.getAllModels()
@@ -289,7 +350,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
         views = allViews.filter((v: any) => v.model?.toLowerCase() === lower)
       }
 
-      const definitions = views.map((v: any) => v.definition)
+      const definitions = views.map((v: any) => enrichViewDefinition(v.definition))
 
       res.json({
         success: true,
@@ -351,7 +412,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        data: results[0].definition
+        data: enrichViewDefinition(results[0].definition)
       });
     } catch (error: any) {
       logger.error('Failed to fetch view:', error);
@@ -915,8 +976,8 @@ export async function initializeWebModule(app: Application): Promise<void> {
       const path = await import('path');
 
       const modules: any[] = [];
-      // The server is running from /apps/main, so we need to go up to the project root
-      const projectRoot = process.cwd().endsWith('/apps/main') ?
+      // The server runs from /modules/web — go up to the project root
+      const projectRoot = process.cwd().endsWith('/modules/web') ?
         path.resolve(process.cwd(), '../..') :
         process.cwd();
       const modulesPath = path.join(projectRoot, 'modules');
@@ -1099,7 +1160,10 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       const count = await NotifModel.count({ user_id: decoded.userId, is_read: false })
       res.json({ success: true, count })
-    } catch (error) {
+    } catch (error: any) {
+      if (error.message?.includes('Session not found') || error.message?.includes('expired') || error.message?.includes('Invalid token')) {
+        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      }
       logger.error('Failed to fetch unread count:', error)
       res.status(500).json({ success: false, error: 'Failed to fetch unread count' })
     }
@@ -1163,7 +1227,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       }
 
       const sql = `
-        SELECT mf.*, u.username, u."displayName"
+        SELECT mf.*, u.username, u.displayname
         FROM mail_followers mf
         LEFT JOIN users u ON u.id = mf.user_id
         WHERE mf.model = $1 AND mf.record_id = $2
@@ -1243,7 +1307,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       const offset = Number(req.query.offset) || 0
 
       const sql = `
-        SELECT mm.*, u.username as author_name, u."displayName" as author_display_name
+        SELECT mm.*, u.username as author_name, u.displayname as author_display_name
         FROM mail_messages mm
         LEFT JOIN users u ON u.id = mm.author_id
         WHERE mm.channel_id = $1 AND mm.deleted_at IS NULL
@@ -1307,7 +1371,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       let auditLogs: any[] = []
       try {
         const auditSql = `
-          SELECT al.*, u.username as author_name, u."displayName" as author_display_name
+          SELECT al.*, u.username as author_name, u.displayname as author_display_name
           FROM audit_logs al
           LEFT JOIN users u ON u.id = al.user_id
           WHERE al.entity_type = $1 AND al.entity_id = $2
@@ -1323,7 +1387,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       let messages: any[] = []
       try {
         const msgSql = `
-          SELECT lm.*, u.username as author_name, u."displayName" as author_display_name
+          SELECT lm.*, u.username as author_name, u.displayname as author_display_name
           FROM log_messages lm
           LEFT JOIN users u ON u.id = lm.author_id
           WHERE lm.model = $1 AND lm.record_id = $2 AND lm.deleted_at IS NULL
@@ -1425,6 +1489,164 @@ export async function initializeWebModule(app: Application): Promise<void> {
     } catch (error) {
       logger.error('Failed to post chatter message:', error)
       res.status(500).json({ success: false, error: 'Failed to post message' })
+    }
+  })
+
+  // ── Dev Mode: Model introspection API ──
+  router.get('/api/dev/model/:model', async (req: Request, res: Response) => {
+    try {
+      const { model } = req.params
+      const models = ModelRegistry.getAllModels()
+      const ModelClass = resolveModel(models, model)
+
+      if (!ModelClass) {
+        return res.status(404).json({ success: false, error: `Model ${model} not found` })
+      }
+
+      const tableName = ModelClass.getTableName()
+      const schema = ModelClass.schema || {}
+      const options = ModelClass.options || {}
+
+      // Build field info
+      const fields: Record<string, any> = {}
+      for (const [fieldName, def] of Object.entries(schema) as [string, any][]) {
+        fields[fieldName] = {
+          type: def.type,
+          required: !!def.required,
+          unique: !!def.unique,
+          primary: !!def.primary,
+          virtual: !!def.virtual,
+          translate: !!def.translate,
+          compute: def.compute || null,
+          depends: def.depends || null,
+          reference: def.reference || null,
+          enum: def.enum || null,
+          selection: def.selection || null,
+          default: def.default !== undefined ? String(def.default) : null,
+        }
+      }
+
+      // Build API endpoints grouped by type
+      const prefix = '/api/v1'
+      const endpoint = `${prefix}/${tableName}`
+
+      const restEndpoints = [
+        { method: 'GET', path: endpoint, description: 'List records (paginated)' },
+        { method: 'POST', path: endpoint, description: 'Create record' },
+        { method: 'GET', path: `${endpoint}/:id`, description: 'Get record by ID' },
+        { method: 'PUT', path: `${endpoint}/:id`, description: 'Full update' },
+        { method: 'PATCH', path: `${endpoint}/:id`, description: 'Partial update' },
+        { method: 'DELETE', path: `${endpoint}/:id`, description: 'Delete record' },
+        { method: 'GET', path: `${endpoint}/count`, description: 'Count records' },
+        { method: 'POST', path: `${endpoint}/bulk`, description: 'Bulk operations' },
+        { method: 'GET', path: `${endpoint}/actions`, description: 'List server actions' },
+        { method: 'POST', path: `${endpoint}/action/:method`, description: 'Execute server action' },
+        { method: 'POST', path: `${endpoint}/onchange`, description: 'Trigger onchange' },
+        { method: 'POST', path: `${endpoint}/report/execute`, description: 'Execute report' },
+        { method: 'POST', path: `${endpoint}/report/export`, description: 'Export report (PDF/Excel/CSV)' },
+        { method: 'POST', path: `${endpoint}/export`, description: 'Simple list export' },
+      ]
+
+      const webEndpoints = [
+        { method: 'GET', path: `/api/data/${tableName}`, description: 'List with search, domain, pagination' },
+        { method: 'GET', path: `/api/data/${tableName}/:id`, description: 'Get by ID' },
+        { method: 'POST', path: `/api/data/${tableName}`, description: 'Create record' },
+        { method: 'PUT', path: `/api/data/${tableName}/:id`, description: 'Update record' },
+        { method: 'PATCH', path: `/api/data/${tableName}/:id`, description: 'Partial update' },
+        { method: 'DELETE', path: `/api/data/${tableName}/:id`, description: 'Delete record' },
+      ]
+
+      // Build GraphQL schema preview from fields
+      const graphqlFieldLines: string[] = []
+      for (const [fieldName, def] of Object.entries(schema) as [string, any][]) {
+        let gqlType = 'String'
+        switch (def.type) {
+          case 'integer': case 'bigint': case 'smallint': case 'serial': case 'bigserial': case 'number': gqlType = 'Int'; break
+          case 'decimal': case 'numeric': case 'real': case 'float': case 'double': case 'money': gqlType = 'Float'; break
+          case 'boolean': gqlType = 'Boolean'; break
+          case 'uuid': case 'relation': gqlType = 'ID'; break
+          case 'json': case 'jsonb': gqlType = 'JSON'; break
+          case 'date': gqlType = 'Date'; break
+          case 'datetime': case 'timestamp': case 'timestamptz': gqlType = 'DateTime'; break
+        }
+        if (def.required) gqlType += '!'
+        graphqlFieldLines.push(`  ${fieldName}: ${gqlType}`)
+      }
+      const graphqlSchema = `type ${ModelClass.name} {\n  id: ID!\n${graphqlFieldLines.join('\n')}\n}\n\ntype Query {\n  ${tableName}(id: ID!): ${ModelClass.name}\n  all${ModelClass.name}s(limit: Int, offset: Int, where: JSON): [${ModelClass.name}!]!\n  ${tableName}Count(where: JSON): Int!\n}\n\ntype Mutation {\n  create${ModelClass.name}(input: ${ModelClass.name}Input!): ${ModelClass.name}!\n  update${ModelClass.name}(id: ID!, input: ${ModelClass.name}Input!): ${ModelClass.name}\n  delete${ModelClass.name}(id: ID!): Boolean!\n}`
+
+      // Combine all into endpoints object keyed by API type
+      const endpoints = restEndpoints
+
+      // Workflow info
+      const workflow = ModelClass.workflow ? {
+        field: ModelClass.workflow.field,
+        states: ModelClass.workflow.states,
+        transitions: ModelClass.workflow.transitions?.map((t: any) => ({
+          from: t.from, to: t.to, label: t.label, groups: t.groups,
+        })),
+      } : null
+
+      // Actions info
+      const actions = ModelClass.actions || {}
+
+      // Onchange info
+      const onchange = ModelClass.onchange || {}
+
+      // Model options
+      const modelOptions = {
+        tableName,
+        timestamps: options.timestamps !== false,
+        softDelete: options.softDelete !== false,
+        multiTenant: options.multiTenant !== false,
+        audit: options.audit !== false,
+        acl: options.acl !== false,
+        cache: options.cache !== false,
+      }
+
+      res.json({
+        success: true,
+        data: {
+          className: ModelClass.name,
+          tableName,
+          options: modelOptions,
+          fields,
+          endpoints,
+          webEndpoints,
+          graphqlSchema,
+          workflow,
+          actions,
+          onchange,
+        }
+      })
+    } catch (error) {
+      logger.error('Dev model introspection failed:', error)
+      res.status(500).json({ success: false, error: 'Failed to introspect model' })
+    }
+  })
+
+  // ── Dev Mode: GraphQL execution endpoint ──
+  router.post('/api/dev/graphql', async (req: Request, res: Response) => {
+    try {
+      const { query, variables, operationName } = req.body
+      if (!query || typeof query !== 'string') {
+        return res.status(400).json({ success: false, error: 'Missing query string' })
+      }
+      const result = await executeGraphQL({ query, variables, operationName })
+      res.json({ success: true, ...result })
+    } catch (error: any) {
+      logger.error('GraphQL execution failed:', error)
+      res.status(500).json({ success: false, errors: [{ message: error.message || 'Execution failed' }] })
+    }
+  })
+
+  // ── Dev Mode: GraphQL SDL schema ──
+  router.get('/api/dev/graphql/schema', (_req: Request, res: Response) => {
+    try {
+      const sdl = getSchemaSDL()
+      res.json({ success: true, schema: sdl })
+    } catch (error: any) {
+      logger.error('GraphQL schema generation failed:', error)
+      res.status(500).json({ success: false, error: error.message })
     }
   })
 

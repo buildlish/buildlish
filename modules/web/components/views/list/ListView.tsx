@@ -55,11 +55,29 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { DataPagination } from '@/components/ui/data-pagination'
-import { Plus, Search, Trash2 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet'
+import { Plus, Search, Trash2, Download, Upload, FileText, FileSpreadsheet, FileDown, Loader2 } from 'lucide-react'
+import { saveAs } from 'file-saver'
+import { modelToEndpoint } from '@/lib/utils'
+import { ImportView } from '../import/ImportView'
 
 import { toast } from 'sonner'
 import { useRecordActions } from '@/hooks/useRecordActions'
 import { RecordActions } from '../shared/RecordActions'
+import { ActionToolbar } from '../shared/ActionToolbar'
+import type { ToolbarAction } from '../shared/ActionToolbar'
+import { useTranslation } from '@/lib/i18n'
 
 interface ListViewProps {
   definition: any
@@ -68,6 +86,7 @@ interface ListViewProps {
 }
 
 export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigate }) => {
+  const { t } = useTranslation()
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [page, setPage] = useState(1)
@@ -88,6 +107,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [recordToDelete, setRecordToDelete] = useState<any>(null)
   const [formState, setFormState] = useState<Record<string, any>>({})
+  const [exporting, setExporting] = useState(false)
+  const [showImport, setShowImport] = useState(false)
 
   // Fetch bound actions from Action model (DB-driven)
   const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
@@ -112,7 +133,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
 
   const handleEdit = async (record: any) => {
     try {
-      const response = await fetch(`http://localhost:3000/api/views/${definition.model}/form`, {
+      const response = await fetch(`/api/views/${definition.model}/form`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       if (response.ok) {
@@ -141,21 +162,21 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const confirmDelete = async () => {
     if (!recordToDelete) return
     try {
-      const response = await fetch(`http://localhost:3000/api/data/${definition.model}/${recordToDelete.id}`, {
+      const response = await fetch(`/api/data/${definition.model}/${recordToDelete.id}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       })
       if (response.ok) {
-        toast.success('Record deleted successfully')
+        toast.success(t('base.msg.record_deleted'))
         fetchData()
         setShowDeleteConfirm(false)
         setRecordToDelete(null)
       } else {
-        toast.error('Failed to delete record')
+        toast.error(t('base.msg.delete_failed'))
       }
     } catch (error) {
       console.error('Error deleting record:', error)
-      toast.error('Failed to delete record')
+      toast.error(t('base.msg.delete_failed'))
     }
   }
 
@@ -167,7 +188,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     delete newRecord.createdAt
     delete newRecord.updatedAt
     try {
-      const response = await fetch(`http://localhost:3000/api/data/${definition.model}`, {
+      const response = await fetch(`/api/data/${definition.model}`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -176,14 +197,14 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
         body: JSON.stringify(newRecord),
       })
       if (response.ok) {
-        toast.success('Record duplicated')
+        toast.success(t('base.msg.record_duplicated'))
         fetchData()
       } else {
-        toast.error('Failed to duplicate record')
+        toast.error(t('base.msg.duplicate_failed'))
       }
     } catch (error) {
       console.error('Error duplicating record:', error)
-      toast.error('Failed to duplicate record')
+      toast.error(t('base.msg.duplicate_failed'))
     }
   }
 
@@ -191,7 +212,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     if (selectedRecords.length === 0) return
     for (const id of selectedRecords) {
       try {
-        await fetch(`http://localhost:3000/api/data/${definition.model}/${id}`, {
+        await fetch(`/api/data/${definition.model}/${id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         })
@@ -199,14 +220,14 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
         console.error(`Error deleting record ${id}:`, error)
       }
     }
-    toast.success(`${selectedRecords.length} records deleted`)
+    toast.success(t('base.msg.records_deleted', { count: String(selectedRecords.length) }))
     setSelectedRecords([])
     fetchData()
   }
 
   const fetchFormView = async () => {
     try {
-      const response = await fetch(`http://localhost:3000/api/views/${definition.model}/form`, {
+      const response = await fetch(`/api/views/${definition.model}/form`, {
         headers: { 'Authorization': `Bearer ${token}` }
       })
       if (response.ok) {
@@ -247,7 +268,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       }
 
       const response = await fetch(
-        `http://localhost:3000/api/data/${definition.model}?${params.toString()}`,
+        `/api/data/${definition.model}?${params.toString()}`,
         {
           headers: {
             'Authorization': `Bearer ${token}`,
@@ -272,6 +293,58 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     e.preventDefault()
     setPage(1)
     fetchData()
+  }
+
+  const handleExport = async (format: 'pdf' | 'xlsx' | 'csv') => {
+    setExporting(true)
+    try {
+      const fields = Object.entries(definition.fields || {}).map(([field, def]: [string, any]) => ({
+        field,
+        label: def.string || field,
+        format: def.type === 'integer' || def.type === 'decimal' || def.type === 'float' ? 'number' : 'string',
+      }))
+
+      const filters: Record<string, any> = {}
+      if (searchTerm.trim()) {
+        filters.search = searchTerm.trim()
+      }
+      if (selectedFilter && selectedFilter !== 'all') {
+        const filter = definition.filters?.find((f: any) => f.id === selectedFilter)
+        if (filter?.domain) {
+          filters.domain = filter.domain
+        }
+      }
+
+      const modelName = modelToEndpoint(definition.model || '')
+      const response = await fetch(
+        `/api/v1/${modelName}/export`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            fields,
+            filters,
+            format,
+            ids: selectedRecords.length > 0 ? selectedRecords : undefined,
+          }),
+        }
+      )
+
+      if (!response.ok) throw new Error(`Export failed: ${response.statusText}`)
+
+      const blob = await response.blob()
+      const ext = format === 'xlsx' ? 'xlsx' : format === 'csv' ? 'csv' : 'pdf'
+      const filename = `${definition.name || 'export'}_${new Date().toISOString().split('T')[0]}.${ext}`
+      saveAs(blob, filename)
+      toast.success(`${format.toUpperCase()} exported`)
+    } catch (error: any) {
+      toast.error(error.message || 'Export failed')
+    } finally {
+      setExporting(false)
+    }
   }
 
   const renderFieldValue = (item: any, fieldName: string, fieldDef: any) => {
@@ -343,8 +416,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
 
     try {
       const url = isEdit
-        ? `http://localhost:3000/api/data/${definition.model}/${editingRecord.id}`
-        : `http://localhost:3000/api/data/${definition.model}`
+        ? `/api/data/${definition.model}/${editingRecord.id}`
+        : `/api/data/${definition.model}`
       const response = await fetch(url, {
         method: isEdit ? 'PUT' : 'POST',
         headers: {
@@ -355,7 +428,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       })
 
       if (response.ok) {
-        toast.success(isEdit ? 'Record updated' : 'Record created')
+        toast.success(isEdit ? t('base.msg.record_updated') : t('base.msg.record_created'))
         if (isEdit) {
           setShowEditForm(false)
           setEditingRecord(null)
@@ -365,11 +438,11 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
         fetchData()
       } else {
         const error = await response.json()
-        toast.error(error.error || `Failed to ${isEdit ? 'update' : 'create'} record`)
+        toast.error(error.error || (isEdit ? t('base.msg.update_failed') : t('base.msg.create_failed')))
       }
     } catch (error) {
       console.error(`Error ${isEdit ? 'updating' : 'creating'} record:`, error)
-      toast.error(`Failed to ${isEdit ? 'update' : 'create'} record`)
+      toast.error(isEdit ? t('base.msg.update_failed') : t('base.msg.create_failed'))
     }
   }
 
@@ -538,7 +611,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               <Input
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search..."
+                placeholder={`${t('base.action.search')}...`}
                 className="ps-9"
               />
             </form>
@@ -550,7 +623,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                 size="sm"
                 onClick={() => setSelectedFilter('all')}
               >
-                All
+                {t('base.action.all')}
               </Button>
               {definition.filters.map((filter: any) => (
                 <Button
@@ -569,21 +642,67 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
           {selectedRecords.length > 0 && (
             <>
               <span className="text-sm text-muted-foreground">
-                {selectedRecords.length} selected
+                {t('base.msg.selected', { count: String(selectedRecords.length) })}
               </span>
               <Button variant="destructive" size="sm" onClick={() => setShowBulkDeleteConfirm(true)}>
                 <Trash2 className="h-4 w-4" />
-                Delete
+                {t('base.action.delete')}
               </Button>
               <Button variant="outline" size="sm" onClick={() => setSelectedRecords([])}>
-                Clear
+                {t('base.action.clear')}
               </Button>
             </>
+          )}
+          {/* View-defined toolbar actions */}
+          {(definition.toolbar?.actions || definition.actions) && (
+            <ActionToolbar
+              actions={definition.toolbar?.actions || definition.actions}
+              onAction={(action: ToolbarAction) => {
+                if (action.type === 'object' && action.method) {
+                  const modelName = modelToEndpoint(definition.model || '')
+                  fetch(`/api/v1/${modelName}/action/${action.method}`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ ids: selectedRecords }),
+                  })
+                    .then((r) => r.json())
+                    .then(() => fetchData())
+                    .catch(() => {})
+                }
+              }}
+            />
+          )}
+          {definition.import !== false && (
+            <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
+              <Upload className="h-4 w-4" />
+              {t('base.action.import') || 'Import'}
+            </Button>
+          )}
+          {definition.export !== false && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={exporting}>
+                  {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  {t('base.action.export') || 'Export'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => handleExport('pdf')}>
+                  <FileText className="h-4 w-4 me-2" /> PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('xlsx')}>
+                  <FileSpreadsheet className="h-4 w-4 me-2" /> Excel
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleExport('csv')}>
+                  <FileDown className="h-4 w-4 me-2" /> CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
           {definition.create && (
             <Button onClick={() => onNavigate ? onNavigate('form', undefined, 'create') : fetchFormView()}>
               <Plus className="h-4 w-4" />
-              Create
+              {t('base.action.create')}
             </Button>
           )}
           <DataPagination
@@ -621,7 +740,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                 <TableHead key={fieldName}>{fieldDef.string}</TableHead>
               ))}
               {(definition.edit || definition.delete || boundActions.length > 0) && (
-                <TableHead className="text-end">Actions</TableHead>
+                <TableHead className="text-end">{t('base.view.actions')}</TableHead>
               )}
             </TableRow>
           </TableHeader>
@@ -644,7 +763,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                   colSpan={Object.keys(definition.fields).length + 2}
                   className="h-24 text-center text-muted-foreground"
                 >
-                  No data available
+                  {t('base.msg.no_data')}
                 </TableCell>
               </TableRow>
             ) : (
@@ -712,15 +831,15 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
           onInteractOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle>Create New {formDefinition?.name?.replace(/s$/, '')}</DialogTitle>
+            <DialogTitle>{t('base.dialog.create_new', { name: formDefinition?.name?.replace(/s$/, '') || '' })}</DialogTitle>
           </DialogHeader>
           <form onSubmit={(e) => handleFormSubmit(e, false)}>
             {renderFormFields()}
             <DialogFooter className="mt-4">
               <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>
-                Cancel
+                {t('base.action.cancel')}
               </Button>
-              <Button type="submit">Create</Button>
+              <Button type="submit">{t('base.action.create')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -737,7 +856,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
           onInteractOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle>Edit {formDefinition?.name?.replace(/s$/, '')}</DialogTitle>
+            <DialogTitle>{t('base.dialog.edit', { name: formDefinition?.name?.replace(/s$/, '') || '' })}</DialogTitle>
           </DialogHeader>
           <form onSubmit={(e) => handleFormSubmit(e, true)}>
             {renderFormFields()}
@@ -746,9 +865,9 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
                 setShowEditForm(false)
                 setEditingRecord(null)
               }}>
-                Cancel
+                {t('base.action.cancel')}
               </Button>
-              <Button type="submit">Update</Button>
+              <Button type="submit">{t('base.action.update')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -758,9 +877,9 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Confirmation</AlertDialogTitle>
+            <AlertDialogTitle>{t('base.dialog.delete_title')}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete this record? This action cannot be undone.
+              {t('base.msg.confirm_delete')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -768,13 +887,13 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               setShowDeleteConfirm(false)
               setRecordToDelete(null)
             }}>
-              Cancel
+              {t('base.action.cancel')}
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete
+              {t('base.action.delete')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -784,13 +903,13 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       <AlertDialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {selectedRecords.length} Records</AlertDialogTitle>
+            <AlertDialogTitle>{t('base.dialog.delete_bulk_title', { count: String(selectedRecords.length) })}</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to delete {selectedRecords.length} selected record{selectedRecords.length > 1 ? 's' : ''}? This action cannot be undone.
+              {t('base.msg.confirm_bulk_delete', { count: String(selectedRecords.length) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t('base.action.cancel')}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 handleBulkDelete()
@@ -798,11 +917,28 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
-              Delete All
+              {t('base.action.delete_all')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Import Sheet */}
+      <Sheet open={showImport} onOpenChange={setShowImport}>
+        <SheetContent side="right" className="w-[600px] sm:w-[700px] sm:max-w-[700px] overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>{t('base.action.import') || 'Import'} — {definition.name}</SheetTitle>
+          </SheetHeader>
+          <div className="mt-4">
+            <ImportView
+              model={definition.model}
+              token={token}
+              onComplete={() => fetchData()}
+              onClose={() => setShowImport(false)}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }

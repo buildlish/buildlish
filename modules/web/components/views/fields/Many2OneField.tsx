@@ -50,7 +50,7 @@ export const Many2OneField: React.FC<Many2OneFieldProps> = ({
       setLoading(true)
       const endpoint = modelToEndpoint(relation)
       const response = await fetch(
-        `http://localhost:3000/api/data/${endpoint}?limit=100`,
+        `/api/data/${endpoint}?limit=100`,
         {
           headers: {
             'Authorization': `Bearer ${token}`

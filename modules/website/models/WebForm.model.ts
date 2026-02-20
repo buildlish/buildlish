@@ -39,6 +39,11 @@ export class WebForm extends BaseModel {
     isActive: { type: 'boolean', default: true },
     requireAuth: { type: 'boolean', default: false },
 
+    projectId: {
+      type: 'uuid',
+      reference: { table: 'web_projects', field: 'id', onDelete: 'SET NULL' }
+    },
+
     companyId: {
       type: 'uuid',
       reference: { table: 'companies', field: 'id', onDelete: 'SET NULL' }
@@ -51,6 +56,7 @@ export class WebForm extends BaseModel {
   }
 
   static relations = {
+    project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },
     submissions: { type: 'hasMany', model: 'WebFormSubmission', foreignKey: 'formId' }
   }
@@ -58,6 +64,7 @@ export class WebForm extends BaseModel {
   static indexes = [
     { columns: ['code'], unique: true },
     { columns: ['targetModel'] },
+    { columns: ['projectId'] },
     { columns: ['companyId'] },
     { columns: ['isActive'] }
   ]

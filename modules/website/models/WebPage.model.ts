@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model, ModelRegistry } from '@tedred/core'
 
 @Model({
   tableName: 'web_pages',
@@ -33,6 +33,12 @@ export class WebPage extends BaseModel {
 
     content: { type: 'jsonb' },
 
+    projectId: {
+      type: 'uuid',
+      required: true,
+      reference: { table: 'web_projects', field: 'id', onDelete: 'CASCADE' }
+    },
+
     headerNavId: {
       type: 'uuid',
       reference: { table: 'web_navigations', field: 'id', onDelete: 'SET NULL' }
@@ -60,6 +66,7 @@ export class WebPage extends BaseModel {
   }
 
   static relations = {
+    project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },
     theme: { type: 'belongsTo', model: 'WebTheme', foreignKey: 'themeId' },
     headerNav: { type: 'belongsTo', model: 'WebNavigation', foreignKey: 'headerNavId' },
@@ -69,9 +76,34 @@ export class WebPage extends BaseModel {
   static indexes = [
     { columns: ['slug'] },
     { columns: ['status'] },
+    { columns: ['projectId'] },
     { columns: ['companyId'] },
     { columns: ['pageType'] },
     { columns: ['isHomepage'] },
-    { columns: ['companyId', 'slug'], unique: true }
+    { columns: ['projectId', 'slug'], unique: true }
   ]
+
+  // ── Business Methods ──
+
+  /** Find a published page by slug within a project */
+  static async findBySlug(projectId: string, slug: string): Promise<any | null> {
+    const pages = await this.findAll({
+      where: { projectId, slug, status: 'published' },
+      limit: 1
+    })
+    return pages[0] || null
+  }
+
+  /** Publish a page — set status to published and publishedAt to now */
+  static async publish(id: string): Promise<any> {
+    return this.update(id, {
+      status: 'published',
+      publishedAt: new Date().toISOString()
+    })
+  }
+
+  /** Unpublish a page — revert to draft */
+  static async unpublish(id: string): Promise<any> {
+    return this.update(id, { status: 'draft' })
+  }
 }

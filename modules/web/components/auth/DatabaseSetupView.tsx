@@ -2,6 +2,17 @@ import React, { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Progress } from '@/components/ui/progress'
+import { cn } from '@/lib/utils'
+import { Loader2, Database, Building2, UserCog, Settings, Check, AlertCircle, CheckCircle } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 
 const dbSetupSchema = z.object({
   dbHost: z.string().min(1, 'Database host is required'),
@@ -36,6 +47,13 @@ interface DatabaseSetupViewProps {
   onBack?: () => void
 }
 
+const STEPS = [
+  { icon: Database, label: 'base.setup.step_database' },
+  { icon: Building2, label: 'base.setup.step_company' },
+  { icon: UserCog, label: 'base.setup.step_admin' },
+  { icon: Settings, label: 'base.setup.step_settings' },
+]
+
 export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
   onSetup,
   onTestConnection,
@@ -46,10 +64,13 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
   const [error, setError] = useState<string | null>(null)
   const [connectionStatus, setConnectionStatus] = useState<'untested' | 'testing' | 'success' | 'failed'>('untested')
 
+  const { t } = useTranslation()
+
   const {
     register,
     handleSubmit,
     watch,
+    setValue,
     formState: { errors },
     trigger
   } = useForm<DbSetupFormData>({
@@ -70,7 +91,6 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
     if (!isValid) return
 
     setConnectionStatus('testing')
-
     const formData = watch()
 
     try {
@@ -82,7 +102,6 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
           dbUser: formData.dbUser,
           dbPassword: formData.dbPassword
         })
-
         setConnectionStatus(success ? 'success' : 'failed')
       }
     } catch (err) {
@@ -120,390 +139,299 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
     }
   }
 
+  const progressValue = (step / 4) * 100
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full">
-        <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
-          <div className="px-8 pt-8 pb-6 bg-gradient-to-r from-blue-600 to-indigo-600">
-            <h1 className="text-2xl font-bold text-white">Database Setup</h1>
-            <p className="text-blue-100 mt-2">Configure your Tedred ERP installation</p>
-
-            <div className="flex justify-between mt-6">
-              {[1, 2, 3, 4].map((s) => (
-                <div key={s} className="flex items-center">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
-                    step >= s ? 'bg-white text-blue-600' : 'bg-blue-500 text-white'
-                  }`}>
-                    {s}
-                  </div>
-                  {s < 4 && (
-                    <div className={`w-full h-1 ${
-                      step > s ? 'bg-white' : 'bg-blue-500'
-                    }`} style={{ width: '100px' }} />
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <div className="flex justify-between mt-2 text-xs text-blue-100">
-              <span>Database</span>
-              <span>Company</span>
-              <span>Admin</span>
-              <span>Settings</span>
-            </div>
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <div className="max-w-2xl w-full space-y-6">
+        {/* Logo & Title */}
+        <div className="text-center space-y-2">
+          <div className="w-14 h-14 bg-primary rounded-xl mx-auto flex items-center justify-center">
+            <span className="text-primary-foreground text-2xl font-bold">T</span>
           </div>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="px-8 py-6">
-            {error && (
-              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                {error}
-              </div>
-            )}
-
-            {step === 1 && (
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800 mb-4">Database Connection</h2>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Database Host
-                    </label>
-                    <input
-                      {...register('dbHost')}
-                      type="text"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    {errors.dbHost && (
-                      <p className="mt-1 text-sm text-red-600">{errors.dbHost.message}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Database Port
-                    </label>
-                    <input
-                      {...register('dbPort', { valueAsNumber: true })}
-                      type="number"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    {errors.dbPort && (
-                      <p className="mt-1 text-sm text-red-600">{errors.dbPort.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Database Name
-                  </label>
-                  <input
-                    {...register('dbName')}
-                    type="text"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                  {errors.dbName && (
-                    <p className="mt-1 text-sm text-red-600">{errors.dbName.message}</p>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Database User
-                    </label>
-                    <input
-                      {...register('dbUser')}
-                      type="text"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    {errors.dbUser && (
-                      <p className="mt-1 text-sm text-red-600">{errors.dbUser.message}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Database Password
-                    </label>
-                    <input
-                      {...register('dbPassword')}
-                      type="password"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    {errors.dbPassword && (
-                      <p className="mt-1 text-sm text-red-600">{errors.dbPassword.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                {onTestConnection && (
-                  <button
-                    type="button"
-                    onClick={handleTestConnection}
-                    className="w-full py-2 px-4 border border-blue-600 text-blue-600 rounded-lg hover:bg-blue-50"
-                  >
-                    {connectionStatus === 'testing' ? 'Testing...' : 'Test Connection'}
-                  </button>
-                )}
-
-                {connectionStatus === 'success' && (
-                  <div className="p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
-                    Connection successful!
-                  </div>
-                )}
-
-                {connectionStatus === 'failed' && (
-                  <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                    Connection failed. Please check your settings.
-                  </div>
-                )}
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800 mb-4">Company Information</h2>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Company Name
-                  </label>
-                  <input
-                    {...register('companyName')}
-                    type="text"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                  {errors.companyName && (
-                    <p className="mt-1 text-sm text-red-600">{errors.companyName.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Company Code
-                  </label>
-                  <input
-                    {...register('companyCode')}
-                    type="text"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    placeholder="ACME"
-                  />
-                  {errors.companyCode && (
-                    <p className="mt-1 text-sm text-red-600">{errors.companyCode.message}</p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {step === 3 && (
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800 mb-4">Administrator Account</h2>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      First Name
-                    </label>
-                    <input
-                      {...register('adminFirstName')}
-                      type="text"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    {errors.adminFirstName && (
-                      <p className="mt-1 text-sm text-red-600">{errors.adminFirstName.message}</p>
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Last Name
-                    </label>
-                    <input
-                      {...register('adminLastName')}
-                      type="text"
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    />
-                    {errors.adminLastName && (
-                      <p className="mt-1 text-sm text-red-600">{errors.adminLastName.message}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Email Address
-                  </label>
-                  <input
-                    {...register('adminEmail')}
-                    type="email"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                  {errors.adminEmail && (
-                    <p className="mt-1 text-sm text-red-600">{errors.adminEmail.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Username
-                  </label>
-                  <input
-                    {...register('adminUsername')}
-                    type="text"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                  {errors.adminUsername && (
-                    <p className="mt-1 text-sm text-red-600">{errors.adminUsername.message}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Password
-                  </label>
-                  <input
-                    {...register('adminPassword')}
-                    type="password"
-                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                  />
-                  {errors.adminPassword && (
-                    <p className="mt-1 text-sm text-red-600">{errors.adminPassword.message}</p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {step === 4 && (
-              <div className="space-y-4">
-                <h2 className="text-lg font-semibold text-gray-800 mb-4">System Settings</h2>
-
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Timezone
-                    </label>
-                    <select
-                      {...register('timezone')}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="UTC">UTC</option>
-                      <option value="America/New_York">Eastern Time</option>
-                      <option value="America/Chicago">Central Time</option>
-                      <option value="America/Denver">Mountain Time</option>
-                      <option value="America/Los_Angeles">Pacific Time</option>
-                      <option value="Europe/London">London</option>
-                      <option value="Europe/Paris">Paris</option>
-                      <option value="Asia/Tokyo">Tokyo</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Currency
-                    </label>
-                    <select
-                      {...register('currency')}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="USD">USD - US Dollar</option>
-                      <option value="EUR">EUR - Euro</option>
-                      <option value="GBP">GBP - British Pound</option>
-                      <option value="JPY">JPY - Japanese Yen</option>
-                      <option value="CNY">CNY - Chinese Yuan</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Language
-                    </label>
-                    <select
-                      {...register('language')}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="en-US">English (US)</option>
-                      <option value="es-ES">Spanish</option>
-                      <option value="fr-FR">French</option>
-                      <option value="de-DE">German</option>
-                      <option value="zh-CN">Chinese</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-3 pt-4">
-                  <label className="flex items-center">
-                    <input
-                      {...register('enableDemo')}
-                      type="checkbox"
-                      className="w-4 h-4 border-gray-300 rounded text-blue-600"
-                    />
-                    <span className="ml-2 text-sm text-gray-700">Install demo data</span>
-                  </label>
-
-                  <label className="flex items-center">
-                    <input
-                      {...register('enableMultiTenant')}
-                      type="checkbox"
-                      className="w-4 h-4 border-gray-300 rounded text-blue-600"
-                    />
-                    <span className="ml-2 text-sm text-gray-700">Enable multi-tenancy</span>
-                  </label>
-
-                  <label className="flex items-center">
-                    <input
-                      {...register('enableAudit')}
-                      type="checkbox"
-                      className="w-4 h-4 border-gray-300 rounded text-blue-600"
-                    />
-                    <span className="ml-2 text-sm text-gray-700">Enable audit logging</span>
-                  </label>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-6 flex justify-between">
-              {step > 1 && (
-                <button
-                  type="button"
-                  onClick={() => setStep(step - 1)}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-                >
-                  Previous
-                </button>
-              )}
-
-              {step === 1 && onBack && (
-                <button
-                  type="button"
-                  onClick={onBack}
-                  className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
-                >
-                  Back
-                </button>
-              )}
-
-              {step < 4 ? (
-                <button
-                  type="button"
-                  onClick={handleNextStep}
-                  className="ml-auto px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-                >
-                  Next
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  className="ml-auto px-6 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50"
-                >
-                  {isLoading ? 'Installing...' : 'Complete Setup'}
-                </button>
-              )}
-            </div>
-          </form>
+          <h1 className="text-2xl font-bold">{t('base.setup.title')}</h1>
+          <p className="text-muted-foreground text-sm">{t('base.setup.description')}</p>
         </div>
+
+        {/* Step Indicator */}
+        <div className="space-y-3">
+          <div className="flex justify-between">
+            {STEPS.map((s, i) => {
+              const StepIcon = s.icon
+              const stepNum = i + 1
+              const isComplete = step > stepNum
+              const isCurrent = step === stepNum
+              return (
+                <div key={i} className="flex flex-col items-center gap-1.5">
+                  <div className={cn(
+                    "w-9 h-9 rounded-full flex items-center justify-center text-sm font-medium transition-all duration-300 ease-smooth",
+                    isComplete && "bg-primary text-primary-foreground",
+                    isCurrent && "bg-primary text-primary-foreground shadow-sm",
+                    !isComplete && !isCurrent && "bg-muted text-muted-foreground"
+                  )}>
+                    {isComplete ? <Check className="h-4 w-4" /> : <StepIcon className="h-4 w-4" />}
+                  </div>
+                  <span className={cn(
+                    "text-xs",
+                    isCurrent ? "text-foreground font-medium" : "text-muted-foreground"
+                  )}>
+                    {t(s.label)}
+                  </span>
+                </div>
+              )
+            })}
+          </div>
+          <Progress value={progressValue} className="h-1" />
+        </div>
+
+        {/* Form Card */}
+        <Card>
+          <form onSubmit={handleSubmit(onSubmit)}>
+            <CardContent className="pt-6">
+              {error && (
+                <Alert variant="destructive" className="mb-4">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              )}
+
+              {/* Step 1: Database */}
+              {step === 1 && (
+                <div className="space-y-4">
+                  <CardHeader className="p-0 pb-4">
+                    <CardTitle className="text-lg">{t('base.setup.db_connection')}</CardTitle>
+                  </CardHeader>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>{t('base.setup.db_host')}</Label>
+                      <Input {...register('dbHost')} className={cn(errors.dbHost && "border-destructive")} />
+                      {errors.dbHost && <p className="text-[0.8rem] text-destructive">{errors.dbHost.message}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t('base.setup.db_port')}</Label>
+                      <Input {...register('dbPort', { valueAsNumber: true })} type="number" className={cn(errors.dbPort && "border-destructive")} />
+                      {errors.dbPort && <p className="text-[0.8rem] text-destructive">{errors.dbPort.message}</p>}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('base.setup.db_name')}</Label>
+                    <Input {...register('dbName')} className={cn(errors.dbName && "border-destructive")} />
+                    {errors.dbName && <p className="text-[0.8rem] text-destructive">{errors.dbName.message}</p>}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>{t('base.setup.db_user')}</Label>
+                      <Input {...register('dbUser')} className={cn(errors.dbUser && "border-destructive")} />
+                      {errors.dbUser && <p className="text-[0.8rem] text-destructive">{errors.dbUser.message}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t('base.setup.db_password')}</Label>
+                      <Input {...register('dbPassword')} type="password" className={cn(errors.dbPassword && "border-destructive")} />
+                      {errors.dbPassword && <p className="text-[0.8rem] text-destructive">{errors.dbPassword.message}</p>}
+                    </div>
+                  </div>
+
+                  {onTestConnection && (
+                    <Button type="button" variant="outline" className="w-full" onClick={handleTestConnection} disabled={connectionStatus === 'testing'}>
+                      {connectionStatus === 'testing' && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {connectionStatus === 'testing' ? t('base.msg.loading') : t('base.action.test_connection')}
+                    </Button>
+                  )}
+
+                  {connectionStatus === 'success' && (
+                    <Alert variant="success">
+                      <CheckCircle className="h-4 w-4" />
+                      <AlertDescription>{t('base.msg.connection_success')}</AlertDescription>
+                    </Alert>
+                  )}
+                  {connectionStatus === 'failed' && (
+                    <Alert variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertDescription>{t('base.msg.connection_failed')}</AlertDescription>
+                    </Alert>
+                  )}
+                </div>
+              )}
+
+              {/* Step 2: Company */}
+              {step === 2 && (
+                <div className="space-y-4">
+                  <CardHeader className="p-0 pb-4">
+                    <CardTitle className="text-lg">{t('base.setup.company_info')}</CardTitle>
+                  </CardHeader>
+
+                  <div className="space-y-2">
+                    <Label>{t('base.setup.company_name')}</Label>
+                    <Input {...register('companyName')} className={cn(errors.companyName && "border-destructive")} />
+                    {errors.companyName && <p className="text-[0.8rem] text-destructive">{errors.companyName.message}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('base.setup.company_code')}</Label>
+                    <Input {...register('companyCode')} placeholder="ACME" className={cn(errors.companyCode && "border-destructive")} />
+                    {errors.companyCode && <p className="text-[0.8rem] text-destructive">{errors.companyCode.message}</p>}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Admin */}
+              {step === 3 && (
+                <div className="space-y-4">
+                  <CardHeader className="p-0 pb-4">
+                    <CardTitle className="text-lg">{t('base.setup.admin_account')}</CardTitle>
+                  </CardHeader>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>{t('base.field.first_name')}</Label>
+                      <Input {...register('adminFirstName')} className={cn(errors.adminFirstName && "border-destructive")} />
+                      {errors.adminFirstName && <p className="text-[0.8rem] text-destructive">{errors.adminFirstName.message}</p>}
+                    </div>
+                    <div className="space-y-2">
+                      <Label>{t('base.field.last_name')}</Label>
+                      <Input {...register('adminLastName')} className={cn(errors.adminLastName && "border-destructive")} />
+                      {errors.adminLastName && <p className="text-[0.8rem] text-destructive">{errors.adminLastName.message}</p>}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('base.setup.email_address')}</Label>
+                    <Input {...register('adminEmail')} type="email" className={cn(errors.adminEmail && "border-destructive")} />
+                    {errors.adminEmail && <p className="text-[0.8rem] text-destructive">{errors.adminEmail.message}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('base.auth.username')}</Label>
+                    <Input {...register('adminUsername')} className={cn(errors.adminUsername && "border-destructive")} />
+                    {errors.adminUsername && <p className="text-[0.8rem] text-destructive">{errors.adminUsername.message}</p>}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label>{t('base.auth.password')}</Label>
+                    <Input {...register('adminPassword')} type="password" className={cn(errors.adminPassword && "border-destructive")} />
+                    {errors.adminPassword && <p className="text-[0.8rem] text-destructive">{errors.adminPassword.message}</p>}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Settings */}
+              {step === 4 && (
+                <div className="space-y-4">
+                  <CardHeader className="p-0 pb-4">
+                    <CardTitle className="text-lg">{t('base.setup.system_settings')}</CardTitle>
+                  </CardHeader>
+
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <Label>{t('base.field.timezone')}</Label>
+                      <Select defaultValue={watch('timezone')} onValueChange={(v) => setValue('timezone', v)}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="UTC">UTC</SelectItem>
+                          <SelectItem value="America/New_York">Eastern Time</SelectItem>
+                          <SelectItem value="America/Chicago">Central Time</SelectItem>
+                          <SelectItem value="America/Denver">Mountain Time</SelectItem>
+                          <SelectItem value="America/Los_Angeles">Pacific Time</SelectItem>
+                          <SelectItem value="Europe/London">London</SelectItem>
+                          <SelectItem value="Europe/Paris">Paris</SelectItem>
+                          <SelectItem value="Asia/Tokyo">Tokyo</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>{t('base.field.currency')}</Label>
+                      <Select defaultValue={watch('currency')} onValueChange={(v) => setValue('currency', v)}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="USD">USD - US Dollar</SelectItem>
+                          <SelectItem value="EUR">EUR - Euro</SelectItem>
+                          <SelectItem value="GBP">GBP - British Pound</SelectItem>
+                          <SelectItem value="JPY">JPY - Japanese Yen</SelectItem>
+                          <SelectItem value="CNY">CNY - Chinese Yuan</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label>{t('base.field.language')}</Label>
+                      <Select defaultValue={watch('language')} onValueChange={(v) => setValue('language', v)}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="en-US">English (US)</SelectItem>
+                          <SelectItem value="es-ES">Spanish</SelectItem>
+                          <SelectItem value="fr-FR">French</SelectItem>
+                          <SelectItem value="de-DE">German</SelectItem>
+                          <SelectItem value="zh-CN">Chinese</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-2">
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="enableDemo"
+                        checked={watch('enableDemo')}
+                        onCheckedChange={(checked) => setValue('enableDemo', checked === true)}
+                      />
+                      <Label htmlFor="enableDemo" className="font-normal cursor-pointer">{t('base.setup.install_demo')}</Label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="enableMultiTenant"
+                        checked={watch('enableMultiTenant')}
+                        onCheckedChange={(checked) => setValue('enableMultiTenant', checked === true)}
+                      />
+                      <Label htmlFor="enableMultiTenant" className="font-normal cursor-pointer">{t('base.setup.multi_tenancy')}</Label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Checkbox
+                        id="enableAudit"
+                        checked={watch('enableAudit')}
+                        onCheckedChange={(checked) => setValue('enableAudit', checked === true)}
+                      />
+                      <Label htmlFor="enableAudit" className="font-normal cursor-pointer">{t('base.setup.audit_logging')}</Label>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Navigation Buttons */}
+              <div className="mt-6 flex justify-between">
+                {step > 1 ? (
+                  <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>
+                    {t('base.action.previous')}
+                  </Button>
+                ) : onBack ? (
+                  <Button type="button" variant="outline" onClick={onBack}>
+                    {t('base.action.back')}
+                  </Button>
+                ) : <div />}
+
+                {step < 4 ? (
+                  <Button type="button" onClick={handleNextStep}>
+                    {t('base.action.next')}
+                  </Button>
+                ) : (
+                  <Button type="submit" disabled={isLoading}>
+                    {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {isLoading ? t('base.msg.installing') : t('base.action.complete_setup')}
+                  </Button>
+                )}
+              </div>
+            </CardContent>
+          </form>
+        </Card>
+
+        <p className="text-center text-xs text-muted-foreground">
+          &copy; {new Date().getFullYear()} Tedred ERP
+        </p>
       </div>
     </div>
   )

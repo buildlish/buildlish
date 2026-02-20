@@ -1,0 +1,13 @@
+{
+  "name": "Apps Manager",
+  "code": "apps",
+  "version": "1.0.0",
+  "description": "Module management system for installing and managing applications",
+  "author": "Tedred ERP",
+  "category": "Management",
+  "system": true,
+  "loadOrder": "first",
+  "moduleClass": "AppsModule",
+  "entryPoint": "./src/index.ts",
+  "dependencies": ["base"]
+}

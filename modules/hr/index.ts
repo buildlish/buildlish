@@ -1,5 +1,4 @@
-import { logger } from '@tedred/core'
-import { Express } from 'express'
+import { logger, Express } from '@tedred/core'
 
 export class HrModule {
   private static initialized = false
@@ -54,5 +53,3 @@ export class HrModule {
     })
   }
 }
-
-HrModule.initialize().catch(console.error)

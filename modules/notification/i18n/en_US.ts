@@ -1,0 +1,15 @@
+export default {
+  'notification.menu.notifications': 'Notifications',
+  'notification.field.title': 'Title',
+  'notification.field.body': 'Body',
+  'notification.field.type': 'Type',
+  'notification.field.is_read': 'Read',
+  'notification.field.user': 'User',
+  'notification.field.date': 'Date',
+  'notification.filter.unread': 'Unread',
+  'notification.filter.read': 'Read',
+  'notification.filter.all': 'All',
+  'notification.action.mark_read': 'Mark as Read',
+  'notification.action.mark_all_read': 'Mark All as Read',
+  'notification.msg.no_notifications': 'No notifications',
+}

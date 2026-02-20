@@ -1,5 +1,4 @@
-import { logger } from '@tedred/core'
-import { Express } from 'express'
+import { logger, Express } from '@tedred/core'
 
 // Module initialization
 export class AccountingModule {
@@ -68,6 +67,3 @@ export class AccountingModule {
     })
   }
 }
-
-// Auto-initialize on import
-AccountingModule.initialize().catch(console.error)

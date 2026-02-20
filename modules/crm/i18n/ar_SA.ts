@@ -1,0 +1,26 @@
+export default {
+  'crm.menu.crm': 'إدارة العلاقات',
+  'crm.menu.leads': 'العملاء المحتملون',
+  'crm.menu.opportunities': 'الفرص',
+  'crm.menu.contacts': 'جهات الاتصال',
+  'crm.menu.activities': 'الأنشطة',
+  'crm.menu.pipeline': 'مسار المبيعات',
+
+  'crm.field.lead_name': 'اسم العميل المحتمل',
+  'crm.field.contact_name': 'اسم جهة الاتصال',
+  'crm.field.company_name': 'اسم الشركة',
+  'crm.field.stage': 'المرحلة',
+  'crm.field.probability': 'الاحتمالية',
+  'crm.field.expected_revenue': 'الإيرادات المتوقعة',
+  'crm.field.source': 'المصدر',
+  'crm.field.priority': 'الأولوية',
+  'crm.field.assigned_to': 'مسند إلى',
+  'crm.field.next_action': 'الإجراء التالي',
+  'crm.field.next_action_date': 'تاريخ الإجراء التالي',
+
+  'crm.status.new': 'جديد',
+  'crm.status.qualified': 'مؤهل',
+  'crm.status.proposition': 'عرض',
+  'crm.status.won': 'فاز',
+  'crm.status.lost': 'خسر',
+}

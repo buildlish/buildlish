@@ -20,6 +20,7 @@ export class WebNavigation extends BaseModel {
       type: 'enum',
       enumName: 'web_nav_target_enum',
       enum: ['_self', '_blank'],
+      selection: [['_self', 'Same Tab'], ['_blank', 'New Tab']],
       default: '_self'
     },
 
@@ -33,6 +34,12 @@ export class WebNavigation extends BaseModel {
     parent_id: {
       type: 'uuid',
       reference: { table: 'web_navigations', field: 'id', onDelete: 'SET NULL' }
+    },
+
+    projectId: {
+      type: 'uuid',
+      required: true,
+      reference: { table: 'web_projects', field: 'id', onDelete: 'CASCADE' }
     },
 
     sortOrder: { type: 'integer', default: 0 },
@@ -53,6 +60,7 @@ export class WebNavigation extends BaseModel {
   static relations = {
     parent: { type: 'belongsTo', model: 'WebNavigation', foreignKey: 'parent_id' },
     children: { type: 'hasMany', model: 'WebNavigation', foreignKey: 'parent_id' },
+    project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' }
   }
 
@@ -60,7 +68,37 @@ export class WebNavigation extends BaseModel {
     { columns: ['code'] },
     { columns: ['navType'] },
     { columns: ['parent_id'] },
+    { columns: ['projectId'] },
     { columns: ['companyId'] },
     { columns: ['sortOrder'] }
   ]
+
+  // ── Business Methods ──
+
+  /** Get the navigation tree for a project filtered by type (header/footer/sidebar) */
+  static async getTreeByType(projectId: string, navType: 'header' | 'footer' | 'sidebar'): Promise<any[]> {
+    const items = await this.findAll({
+      where: { projectId, navType, isActive: true },
+      orderBy: ['sortOrder']
+    }) as any[]
+
+    // Build tree from flat list
+    const map = new Map<string, any>()
+    const roots: any[] = []
+
+    for (const item of items) {
+      map.set(item.id, { ...item, children: [] })
+    }
+
+    for (const item of items) {
+      const node = map.get(item.id)!
+      if (item.parent_id && map.has(item.parent_id)) {
+        map.get(item.parent_id)!.children.push(node)
+      } else {
+        roots.push(node)
+      }
+    }
+
+    return roots
+  }
 }

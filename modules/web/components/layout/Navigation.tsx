@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/collapsible'
 import { ChevronRight, Circle } from 'lucide-react'
 import * as LucideIcons from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 
 interface NavigationProps {
   token: string
@@ -34,6 +35,7 @@ function getIcon(iconName?: string): React.ElementType {
 }
 
 export const Navigation: React.FC<NavigationProps> = ({ token }) => {
+  const { t } = useTranslation()
   const [allMenus, setAllMenus] = useState<MenuItem[]>([])
   const [loading, setLoading] = useState(true)
   const setNavMenuItems = useNavigationStore((s) => s.setMenuItems)
@@ -45,7 +47,7 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
   useEffect(() => {
     const fetchMenus = async () => {
       try {
-        const response = await fetch('http://localhost:3000/api/menus?limit=100', {
+        const response = await fetch('/api/menus?limit=100', {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json',
@@ -155,7 +157,7 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
   if (loading) {
     return (
       <SidebarGroup>
-        <SidebarGroupLabel>Menu</SidebarGroupLabel>
+        <SidebarGroupLabel>{t('base.menu.menu')}</SidebarGroupLabel>
         <SidebarGroupContent>
           <SidebarMenu>
             {[1, 2, 3].map((i) => (

@@ -1,5 +1,5 @@
 export { BaseModel } from './BaseModel'
-export type { FieldDefinition, ModelSchema, ModelOptions, QueryOptions } from './BaseModel'
+export type { FieldType, FieldDefinition, ModelSchema, ModelOptions, ModelMixin, QueryOptions } from './base/types'
 export {
   Model,
   Table,
@@ -20,3 +20,4 @@ export {
 export { ModelRegistry } from './registry'
 export { ViewValidator } from './ViewValidator'
 export type { ViewDefinition } from './ViewValidator'
+export { enrichViewDefinition, enumValueToLabel } from './viewEnricher'

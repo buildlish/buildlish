@@ -1,0 +1,45 @@
+{
+  "name": "CRM",
+  "code": "crm",
+  "version": "1.0.0",
+  "description": "Manage leads, opportunities, and sales pipeline",
+  "author": "Tedred ERP",
+  "category": "Sales",
+  "system": false,
+  "moduleClass": "CrmModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "app": {
+    "icon": "handshake",
+    "color": "#f59e0b",
+    "sequence": 10,
+    "category": "Sales",
+    "description": "Manage leads, opportunities, and sales pipeline"
+  },
+  "menus": [
+    {
+      "name": "Sales",
+      "code": "crm_sales",
+      "icon": "trending-up",
+      "sequence": 10,
+      "metadata": { "defaultOpen": true },
+      "children": [
+        { "name": "Pipeline", "code": "crm_pipeline", "model": "CrmLead", "view_id": "crmlead.kanban", "view_type": "kanban", "icon": "kanban", "sequence": 1 },
+        { "name": "Leads", "code": "crm_leads", "model": "CrmLead", "view_id": "crmlead.list", "view_type": "list", "icon": "user-plus", "sequence": 2 },
+        { "name": "Activities", "code": "crm_activities", "model": "CrmActivity", "view_id": "crmactivity.list", "view_type": "list", "icon": "calendar-check", "sequence": 3 }
+      ]
+    },
+    {
+      "name": "Configuration",
+      "code": "crm_config",
+      "icon": "settings",
+      "sequence": 20,
+      "metadata": { "defaultOpen": false },
+      "children": [
+        { "name": "Stages", "code": "crm_stages", "model": "CrmStage", "view_id": "crmstage.list", "view_type": "list", "icon": "layers", "sequence": 1 },
+        { "name": "Tags", "code": "crm_tags", "model": "CrmTag", "view_id": "crmtag.list", "view_type": "list", "icon": "tag", "sequence": 2 }
+      ]
+    }
+  ],
+  "data": ["data/stages.ts"]
+}

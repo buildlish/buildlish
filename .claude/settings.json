@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(for dir in modules/accounting modules/apps modules/base modules/crm modules/documents modules/expenses modules/helpdesk modules/hr modules/inventory modules/mail modules/manufacturing modules/notification modules/project modules/purchase modules/sales)"
+    ]
+  }
+}

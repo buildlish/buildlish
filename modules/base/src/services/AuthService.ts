@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
-import { User, Session } from '../../models'
+import { User, Session, Language } from '../../models'
 import { config, logger } from '@tedred/core'
 import { PermissionService } from './PermissionService'
 
@@ -31,6 +31,9 @@ export interface UserProfile {
   departmentId?: string
   jobTitle?: string
   lastLoginAt?: Date
+  language?: string    // ISO locale code (e.g. "en_US", "ar_SA") resolved from languageId
+  languageId?: string  // FK to languages table
+  direction?: string   // "ltr" or "rtl" from the Language record
 }
 
 export interface SessionData {
@@ -56,12 +59,11 @@ export interface SessionMetadata {
  * Handles user authentication, session management, and security
  */
 export class AuthService {
-  private static readonly JWT_SECRET: string = (config.get('JWT_SECRET') as string) || 'default-jwt-secret-change-in-production'
+  private static readonly JWT_SECRET: string = config.get('JWT_SECRET') as string
   private static readonly JWT_EXPIRES_IN = config.get('JWT_EXPIRES_IN') as string || '24h'
   private static readonly REFRESH_EXPIRES_IN = '7d'
-  // TODO: Re-enable when login tracking is wired up
-  // private static readonly MAX_FAILED_ATTEMPTS = 5
-  // private static readonly LOCKOUT_DURATION = 15 * 60 * 1000 // 15 minutes
+  private static readonly MAX_FAILED_ATTEMPTS = 5
+  private static readonly LOCKOUT_DURATION = 15 * 60 * 1000 // 15 minutes
 
   /**
    * Authenticate user and create session
@@ -93,13 +95,6 @@ export class AuthService {
         throw new Error('Invalid credentials')
       }
 
-      // Debug logging
-      logger.info(`Found user for login:`, {
-        id: user.id,
-        username: user.username,
-        password: user.password ? user.password.substring(0, 20) + '...' : 'null'
-      })
-
       // Check account status
       if (user.status !== 'active') {
         logger.warn(`Login attempt for inactive account: ${user.username}`, {
@@ -121,16 +116,16 @@ export class AuthService {
       // Verify password
       const isValidPassword = await bcrypt.compare(password, user.password)
       if (!isValidPassword) {
-        // await this.handleFailedLogin(user)
+        await this.handleFailedLogin(user)
         logger.warn(`Failed login attempt: ${user.username}`, {
           userId: user.id,
-          failedAttempts: 0
+          failedAttempts: (user.failedLoginAttempts || 0) + 1
         })
         throw new Error('Invalid credentials')
       }
 
       // Reset failed attempts on successful login
-      // await this.handleSuccessfulLogin(user, metadata)
+      await this.handleSuccessfulLogin(user, metadata)
 
       // Resolve permissions from DB (groups → roles → permissions)
       const [resolvedPermissions, resolvedRoles] = await Promise.all([
@@ -489,31 +484,34 @@ export class AuthService {
     }
   }
 
-  // TODO: Re-enable when login tracking is wired up
-  // private static async handleFailedLogin(user: any): Promise<void> {
-  //   const failedAttempts = (user.failedLoginAttempts || 0) + 1
-  //   const updateData: any = { failedLoginAttempts: failedAttempts }
-  //   if (failedAttempts >= this.MAX_FAILED_ATTEMPTS) {
-  //     updateData.lockedUntil = new Date(Date.now() + this.LOCKOUT_DURATION)
-  //   }
-  //   await User.update<any>(user.id, updateData)
-  // }
-  //
-  // private static async handleSuccessfulLogin(user: any, metadata?: SessionMetadata): Promise<void> {
-  //   await User.update<any>(user.id, {
-  //     failedLoginAttempts: 0, lockedUntil: null,
-  //     lastLoginAt: new Date(), lastLoginIp: metadata?.ipAddress,
-  //     loginCount: (user.loginCount || 0) + 1
-  //   })
-  // }
+  private static async handleFailedLogin(user: any): Promise<void> {
+    const failedAttempts = (user.failedLoginAttempts || 0) + 1
+    const updateData: any = { failedLoginAttempts: failedAttempts }
+    if (failedAttempts >= this.MAX_FAILED_ATTEMPTS) {
+      updateData.lockedUntil = new Date(Date.now() + this.LOCKOUT_DURATION)
+      logger.warn(`Account locked due to ${failedAttempts} failed attempts`, { userId: user.id })
+    }
+    await User.update<any>(user.id, updateData)
+  }
+
+  private static async handleSuccessfulLogin(user: any, metadata?: SessionMetadata): Promise<void> {
+    await User.update<any>(user.id, {
+      failedLoginAttempts: 0, lockedUntil: null,
+      lastLoginAt: new Date(), lastLoginIp: metadata?.ipAddress,
+      loginCount: (user.loginCount || 0) + 1
+    })
+  }
 
   /**
    * Format user profile for response
    */
   private static async formatUserProfile(user: any): Promise<UserProfile> {
-    const [permissions, roles] = await Promise.all([
+    const langId = user.languageid || user.languageId
+
+    const [permissions, roles, lang] = await Promise.all([
       PermissionService.resolveUserPermissions(user.id),
       PermissionService.resolveUserRoles(user.id),
+      langId ? Language.findById<any>(langId) : Promise.resolve(null),
     ])
 
     return {
@@ -529,7 +527,10 @@ export class AuthService {
       companyId: user.companyid || user.companyId,
       departmentId: user.departmentid || user.departmentId,
       jobTitle: user.jobtitle || user.jobTitle,
-      lastLoginAt: user.lastloginat || user.lastLoginAt
+      lastLoginAt: user.lastloginat || user.lastLoginAt,
+      languageId: langId,
+      language: lang?.isocode || lang?.isoCode || 'en_US',
+      direction: lang?.direction || 'ltr',
     }
   }
 

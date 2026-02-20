@@ -2,6 +2,7 @@ import { BaseModel, Model } from '@tedred/core'
 
 @Model({
   tableName: 'cities',
+  acl: false,
   timestamps: true,
   softDelete: false,
   audit: false,
@@ -12,7 +13,7 @@ export class City extends BaseModel {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 
     countryCode: { type: 'string', required: true, length: 2, reference: { table: 'countries', field: 'code' } },
-    stateCode: { type: 'string', length: 10, reference: { table: 'states', field: 'code' } },
+    stateCode: { type: 'string', length: 10 },
     name: { type: 'string', required: true, length: 100 },
     localName: { type: 'string', length: 100 },
 

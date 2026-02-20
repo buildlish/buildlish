@@ -1,10 +1,15 @@
 import { AsyncLocalStorage } from 'async_hooks'
 import { db as _db } from './connection'
 
-interface TenantInfo {
+export interface TenantInfo {
   tenantId: string
   userId?: string
   permissions?: string[]
+  groups?: string[]
+  locale?: string
+  companyId?: string
+  departmentId?: string
+  branchId?: string
 }
 
 class TenantContextManager {
@@ -39,6 +44,10 @@ class TenantContextManager {
 
   getUserId(): string | undefined {
     return this.getCurrentTenant()?.userId
+  }
+
+  getLocale(): string {
+    return this.getCurrentTenant()?.locale || 'en_US'
   }
 
   hasPermission(permission: string): boolean {

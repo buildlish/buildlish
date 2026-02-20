@@ -5,6 +5,7 @@ export const webdomainViews = [
       id: 'webdomain.list', name: 'Domains', type: 'list', model: 'WebDomain',
       fields: {
         domain: { type: 'string', string: 'Domain' },
+        projectId: { type: 'many2one', string: 'Project', relation: 'web_projects' },
         companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
         sslEnabled: { type: 'boolean', string: 'SSL' },
         isPrimary: { type: 'boolean', string: 'Primary' },
@@ -24,20 +25,18 @@ export const webdomainViews = [
       id: 'webdomain.form', name: 'Domain', type: 'form', model: 'WebDomain', edit: true,
       fields: {
         domain: { type: 'string', string: 'Domain Name', required: true },
+        projectId: { type: 'many2one', string: 'Project', required: true, relation: 'web_projects' },
         companyId: { type: 'many2one', string: 'Company', required: true, relation: 'companies' },
-        homepageId: { type: 'many2one', string: 'Homepage', relation: 'web_pages' },
-        themeId: { type: 'many2one', string: 'Default Theme', relation: 'web_themes' },
         sslEnabled: { type: 'boolean', string: 'SSL Enabled' },
         isActive: { type: 'boolean', string: 'Active' },
         isPrimary: { type: 'boolean', string: 'Primary Domain' },
       },
       layout: {
         header: [
-          { columns: 2, fields: ['domain', 'companyId', 'isActive', 'isPrimary'] }
+          { columns: 2, fields: ['domain', 'projectId', 'companyId', 'isActive', 'isPrimary'] }
         ],
         tabs: [
           { name: 'Settings', groups: [
-            { string: 'Website', columns: 2, fields: ['homepageId', 'themeId'] },
             { string: 'Security', columns: 2, fields: ['sslEnabled'] },
           ]},
         ],

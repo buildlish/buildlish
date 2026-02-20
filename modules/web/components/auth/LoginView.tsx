@@ -7,8 +7,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { PasswordInput } from '@/components/ui/password-input'
 import { cn } from '@/lib/utils'
-import { Loader2 } from 'lucide-react'
+import { AlertCircle, Loader2 } from 'lucide-react'
+import { useTranslation } from '@/lib/i18n'
 
 const loginSchema = z.object({
   username: z.string().min(1, 'Username is required'),
@@ -33,10 +36,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onSignup,
   logo,
   title = 'Tedred ERP',
-  subtitle = 'Sign in to your account'
+  subtitle
 }) => {
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { t } = useTranslation()
 
   const {
     register,
@@ -57,7 +61,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
     try {
       await onLogin(data)
     } catch (err: any) {
-      setError(err.message || 'Login failed. Please try again.')
+      setError(err.message || t('base.auth.login_failed'))
     } finally {
       setIsLoading(false)
     }
@@ -76,24 +80,25 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </div>
             )}
             <CardTitle className="text-2xl">{title}</CardTitle>
-            <CardDescription>{subtitle}</CardDescription>
+            <CardDescription>{subtitle || t('base.auth.login_subtitle')}</CardDescription>
           </CardHeader>
 
           <CardContent>
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
               {error && (
-                <div className="p-3 rounded-md bg-destructive/10 border border-destructive/20 text-destructive text-sm">
-                  {error}
-                </div>
+                <Alert variant="destructive">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="username">Username or Email</Label>
+                <Label htmlFor="username">{t('base.auth.username')}</Label>
                 <Input
                   {...register('username')}
                   id="username"
                   type="text"
-                  placeholder="Enter your username"
+                  placeholder={t('base.auth.username')}
                   autoComplete="username"
                   className={cn(errors.username && "border-destructive")}
                 />
@@ -103,12 +108,11 @@ export const LoginView: React.FC<LoginViewProps> = ({
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="password">Password</Label>
-                <Input
+                <Label htmlFor="password">{t('base.auth.password')}</Label>
+                <PasswordInput
                   {...register('password')}
                   id="password"
-                  type="password"
-                  placeholder="Enter your password"
+                  placeholder={t('base.auth.password')}
                   autoComplete="current-password"
                   className={cn(errors.password && "border-destructive")}
                 />
@@ -125,7 +129,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     onCheckedChange={(checked) => setValue('rememberMe', checked === true)}
                   />
                   <Label htmlFor="rememberMe" className="text-sm font-normal cursor-pointer">
-                    Remember me
+                    {t('base.auth.remember_me')}
                   </Label>
                 </div>
 
@@ -136,26 +140,26 @@ export const LoginView: React.FC<LoginViewProps> = ({
                     className="px-0 h-auto text-sm"
                     onClick={onForgotPassword}
                   >
-                    Forgot password?
+                    {t('base.auth.forgot_password')}
                   </Button>
                 )}
               </div>
 
               <Button type="submit" className="w-full" disabled={isLoading}>
                 {isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                {isLoading ? 'Signing in...' : 'Sign In'}
+                {isLoading ? t('base.auth.signing_in') : t('base.auth.login_title')}
               </Button>
 
               {onSignup && (
                 <div className="text-center text-sm">
-                  <span className="text-muted-foreground">Don't have an account? </span>
+                  <span className="text-muted-foreground">{t('base.auth.no_account')} </span>
                   <Button
                     type="button"
                     variant="link"
                     className="px-0 h-auto text-sm"
                     onClick={onSignup}
                   >
-                    Sign up
+                    {t('base.auth.sign_up')}
                   </Button>
                 </div>
               )}
@@ -164,7 +168,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         </Card>
 
         <p className="mt-6 text-center text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Tedred ERP. All rights reserved.
+          &copy; {new Date().getFullYear()} Tedred ERP. {t('base.auth.all_rights')}
         </p>
       </div>
     </div>

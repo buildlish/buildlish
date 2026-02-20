@@ -16,7 +16,7 @@ export class WebSocketService {
   }
 
   initialize(server: HttpServer): SocketIOServer {
-    const origins = (process.env.CORS_ORIGINS || 'http://localhost:3000,http://localhost:5173,http://localhost:5174,http://localhost:5175').split(',')
+    const origins = (process.env.CORS_ORIGINS || `http://localhost:${process.env.PORT || '3000'}`).split(',')
 
     this.io = new SocketIOServer(server, {
       cors: { origin: origins, credentials: true },
@@ -27,7 +27,7 @@ export class WebSocketService {
       const token = socket.handshake.auth.token
       if (!token) return next(new Error('Authentication required'))
       try {
-        const jwtSecret = config.get('JWT_SECRET') || 'default-jwt-secret-change-in-production'
+        const jwtSecret = config.get('JWT_SECRET') as string
         const decoded = jwt.verify(token, jwtSecret as string) as any
         socket.data.userId = decoded.userId
         socket.data.tenantId = decoded.tenantId

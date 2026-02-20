@@ -4,12 +4,12 @@ export const settingsViews = [
     definition: {
       id: 'settings.list', name: 'Settings', type: 'list', model: 'Setting',
       fields: {
-        scope: { type: 'selection', string: 'Scope', widget: 'badge', selection: [['system','System'],['company','Company'],['branch','Branch'],['department','Department'],['user','User']] },
+        scope: { type: 'enum', string: 'Scope', widget: 'badge' },
         module: { type: 'string', string: 'Module' },
         category: { type: 'string', string: 'Category' },
         key: { type: 'string', string: 'Key' },
         label: { type: 'string', string: 'Label' },
-        type: { type: 'selection', string: 'Type', selection: [['string','String'],['number','Number'],['boolean','Boolean'],['date','Date'],['json','JSON'],['array','Array']] },
+        type: { type: 'enum', string: 'Type' },
         isPublic: { type: 'boolean', string: 'Public' },
         isReadOnly: { type: 'boolean', string: 'Read-Only' },
       },
@@ -28,7 +28,7 @@ export const settingsViews = [
     definition: {
       id: 'settings.form', name: 'Setting', type: 'form', model: 'Setting', edit: true,
       fields: {
-        scope: { type: 'selection', string: 'Scope', required: true, selection: [['system','System'],['company','Company'],['branch','Branch'],['department','Department'],['user','User']] },
+        scope: { type: 'enum', string: 'Scope', required: true },
         scopeId: { type: 'string', string: 'Scope ID' },
         module: { type: 'string', string: 'Module', required: true },
         category: { type: 'string', string: 'Category', required: true },
@@ -36,7 +36,7 @@ export const settingsViews = [
         label: { type: 'string', string: 'Label' },
         description: { type: 'text', string: 'Description' },
         help: { type: 'text', string: 'Help Text' },
-        type: { type: 'selection', string: 'Value Type', required: true, selection: [['string','String'],['number','Number'],['boolean','Boolean'],['date','Date'],['json','JSON'],['array','Array']] },
+        type: { type: 'enum', string: 'Value Type', required: true },
         value: { type: 'json', string: 'Value', required: true },
         defaultValue: { type: 'json', string: 'Default Value' },
         validation: { type: 'json', string: 'Validation Rules' },

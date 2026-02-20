@@ -1,0 +1,27 @@
+export default {
+  'sales.menu.sales': 'Sales',
+  'sales.menu.quotations': 'Quotations',
+  'sales.menu.orders': 'Sales Orders',
+  'sales.menu.customers': 'Customers',
+  'sales.menu.products': 'Products',
+  'sales.menu.invoicing': 'Invoicing',
+
+  'sales.field.order_number': 'Order Number',
+  'sales.field.customer': 'Customer',
+  'sales.field.order_date': 'Order Date',
+  'sales.field.delivery_date': 'Delivery Date',
+  'sales.field.total': 'Total',
+  'sales.field.subtotal': 'Subtotal',
+  'sales.field.tax': 'Tax',
+  'sales.field.discount': 'Discount',
+  'sales.field.quantity': 'Quantity',
+  'sales.field.unit_price': 'Unit Price',
+  'sales.field.product': 'Product',
+  'sales.field.salesperson': 'Salesperson',
+
+  'sales.status.draft': 'Draft',
+  'sales.status.sent': 'Sent',
+  'sales.status.confirmed': 'Confirmed',
+  'sales.status.done': 'Done',
+  'sales.status.cancelled': 'Cancelled',
+}
