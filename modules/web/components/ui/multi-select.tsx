@@ -48,21 +48,22 @@ function MultiSelect({
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false)
 
-  const selectedOptions = options.filter((o) => value.includes(o.value))
+  const safeValue = value ?? []
+  const selectedOptions = options.filter((o) => safeValue.includes(o.value))
 
   const handleSelect = (optionValue: string) => {
-    const isSelected = value.includes(optionValue)
+    const isSelected = safeValue.includes(optionValue)
     if (isSelected) {
-      onChange?.(value.filter((v) => v !== optionValue))
+      onChange?.(safeValue.filter((v) => v !== optionValue))
     } else {
-      if (maxItems && value.length >= maxItems) return
-      onChange?.([...value, optionValue])
+      if (maxItems && safeValue.length >= maxItems) return
+      onChange?.([...safeValue, optionValue])
     }
   }
 
   const handleRemove = (optionValue: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    onChange?.(value.filter((v) => v !== optionValue))
+    onChange?.(safeValue.filter((v) => v !== optionValue))
   }
 
   return (
@@ -112,7 +113,7 @@ function MultiSelect({
             <CommandEmpty>{emptyMessage}</CommandEmpty>
             <CommandGroup>
               {options.map((option) => {
-                const isSelected = value.includes(option.value)
+                const isSelected = safeValue.includes(option.value)
                 return (
                   <CommandItem
                     key={option.value}

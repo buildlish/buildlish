@@ -1,48 +1,83 @@
 import React, { useState, useEffect } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
-import { ArrowLeft, Pencil, Save, X } from 'lucide-react'
+import { ArrowLeft, Pencil, Save, X, PanelRightOpen } from 'lucide-react'
 import { saveAs } from 'file-saver'
 import { modelToEndpoint } from '@/lib/utils'
+import { useModelDetail, modelKeys } from '@/hooks/useModelQuery'
 import { useNavigationStore } from '@/stores/navigation'
 import { useRecordActions } from '@/hooks/useRecordActions'
+import { useServerActions } from '@/hooks/useServerActions'
 import { ActionToolbar } from '../shared/ActionToolbar'
 import type { ToolbarAction } from '../shared/ActionToolbar'
 import { PrintTemplateDialog } from '../shared/PrintTemplateDialog'
 import type { PrintTemplate } from '../shared/PrintTemplateDialog'
-import {
-  StringField,
-  EmailField,
-  PasswordField,
-  BooleanField,
-  SelectionField,
-  TextField,
-  NumberField,
-  DateField,
-  Many2OneField,
-  PhoneField,
-  UrlField,
-  ColorField,
-  SlugField,
-  HtmlField,
-  TimeField,
-  MoneyField,
-  JsonField,
-  FileField,
-  UuidField,
-  PageBuilderField,
-  One2ManyField,
-  RatingField,
-  Many2ManyField,
-} from '../fields'
-import type { GroupDefinition, LayoutDefinition } from '@/types/view.types'
+import { renderField } from '../fields'
+import type { GroupDefinition, LayoutDefinition, DynamicTabDefinition } from '@/types/view.types'
+import { useDynamicTabs } from '@/hooks/useDynamicTabs'
 import { ChatterWidget } from '../shared/ChatterWidget'
-import { getWidget } from '@/lib/widgetRegistry'
+import { StatusBar } from '../shared/StatusBar'
+import { SmartButtons } from '../shared/SmartButtons'
+import { WizardDialog } from '../shared/WizardDialog'
+import type { ActionResponse, ServerAction } from '@/hooks/useServerActions'
 import { useTranslation } from '@/lib/i18n'
+import { FormSidebar } from '../shared/FormSidebar'
+import { useFormShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { Slot } from '@/core/useComponent'
+
+/**
+ * Resolve header actions from unified `header.actions` config (with backward compat).
+ *
+ * Supports mixed array: string (DB server action code) + ActionDefinition (inline).
+ * Falls back to legacy: serverActions → toolbar.actions → actions.
+ */
+function resolveHeaderActions(
+  definition: any,
+  serverActions: Record<string, ServerAction>,
+): ToolbarAction[] {
+  // Resolve raw action list from unified header or legacy props
+  const rawActions: (string | any)[] =
+    definition.header?.actions
+    || definition.serverActions
+    || definition.toolbar?.actions
+    || definition.actions
+    || []
+
+  return rawActions
+    .map((item: string | any) => {
+      if (typeof item === 'string') {
+        // DB server action reference — look up from fetched actions
+        const action = serverActions[item]
+        if (!action) return null
+        // Build combined domain: states restriction + explicit domain
+        const conditions: any[] = []
+        if (action.states?.length) {
+          conditions.push([action.stateField || 'status', 'in', action.states])
+        }
+        if (action.domain && Array.isArray(action.domain)) {
+          conditions.push(...action.domain)
+        }
+        return {
+          id: `server_${item}`,
+          name: action.label,
+          type: 'object' as const,
+          method: item,
+          icon: action.icon,
+          confirm: action.confirm,
+          primary: true,
+          domain: conditions.length ? conditions : undefined,
+        }
+      }
+      // Inline action definition — pass through directly
+      return item
+    })
+    .filter(Boolean) as ToolbarAction[]
+}
 
 interface FormViewProps {
   definition: any
@@ -58,7 +93,7 @@ const SYSTEM_FIELDS = ['id', 'created_at', 'updated_at', 'created_by', 'updated_
  * Auto-generates a layout from a flat fields object.
  * Groups fields by type category into logical sections.
  */
-function autoLayout(fields: Record<string, any>): LayoutDefinition {
+function autoLayout(fields: Record<string, any>, t: (key: string) => string): LayoutDefinition {
   const fieldNames = Object.keys(fields).filter(f => !SYSTEM_FIELDS.includes(f))
 
   const primary: string[] = []
@@ -70,7 +105,7 @@ function autoLayout(fields: Record<string, any>): LayoutDefinition {
     const def = fields[name]
     const type = def.type
 
-    if (type === 'many2one' || type === 'relation') {
+    if (type === 'many2one' || type === 'relation' || type === 'many2many') {
       relations.push(name)
     } else if (['text', 'html', 'json', 'jsonb', 'xml'].includes(type)) {
       details.push(name)
@@ -84,16 +119,16 @@ function autoLayout(fields: Record<string, any>): LayoutDefinition {
   const groups: GroupDefinition[] = []
 
   if (primary.length > 0) {
-    groups.push({ string: 'General', columns: 2, fields: primary })
+    groups.push({ string: t('base.form.general'), columns: 2, fields: primary })
   }
   if (relations.length > 0) {
-    groups.push({ string: 'Relations', columns: 2, fields: relations })
+    groups.push({ string: t('base.form.relations'), columns: 2, fields: relations })
   }
   if (details.length > 0) {
-    groups.push({ string: 'Details', columns: 1, fields: details })
+    groups.push({ string: t('base.form.details'), columns: 1, fields: details })
   }
   if (meta.length > 0) {
-    groups.push({ string: 'Other', columns: 2, fields: meta })
+    groups.push({ string: t('base.form.other'), columns: 2, fields: meta })
   }
 
   return { header: groups }
@@ -131,53 +166,146 @@ function getRecordDisplayName(rec: any, definition: any): string | undefined {
 
 export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId, mode: initialMode, onBack }) => {
   const [formData, setFormData] = useState<any>({})
-  const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<any>({})
   const [mode, setMode] = useState<'create' | 'edit' | 'view'>(initialMode || (recordId ? 'view' : 'create'))
   const setRecordName = useNavigationStore((s) => s.setRecordName)
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
+
+  // Fetch record via react-query
+  const { data: recordData, isLoading: recordLoading } = useModelDetail({
+    model: definition.model,
+    id: recordId || '',
+    token,
+    enabled: !!recordId,
+  })
+
+  // Sync query data → editable formData
+  useEffect(() => {
+    if (recordData) {
+      setFormData(recordData)
+      setRecordName(getRecordDisplayName(recordData, definition))
+    }
+  }, [recordData])
+
+  // Dynamic tabs from related model
+  const dynamicTabConfig = definition.layout?.dynamicTabs as DynamicTabDefinition | undefined
+  const { tabs: dynamicTabs } = useDynamicTabs(dynamicTabConfig, token)
 
   // Print template picker state
   const [printTemplates, setPrintTemplates] = useState<PrintTemplate[]>([])
   const [showPrintPicker, setShowPrintPicker] = useState(false)
+  const [showSidebar, setShowSidebar] = useState(false)
+
+  // Keyboard shortcuts
+  const formSubmitRef = React.useRef<HTMLFormElement>(null)
+  useFormShortcuts({
+    onSave: () => {
+      if (mode === 'edit' || mode === 'create') {
+        formSubmitRef.current?.requestSubmit()
+      }
+    },
+    onEdit: definition.edit ? () => setMode('edit') : undefined,
+    onDiscard: () => {
+      if (mode === 'edit' && recordId) setMode('view')
+      else if (mode === 'create') onBack?.()
+    },
+    onBack: onBack,
+    isEditing: mode === 'edit' || mode === 'create',
+  })
 
   // Fetch bound actions from Action model (DB-driven)
   const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
     definition.model, 'form', token, () => fetchRecord()
   )
 
-  useEffect(() => {
+  // Workflow data via react-query
+  const { data: workflowData } = useQuery({
+    queryKey: ['model', definition.model, 'workflow', recordId],
+    queryFn: async ({ signal }) => {
+      const endpoint = modelToEndpoint(definition.model || '')
+      const res = await fetch(`/api/v1/${endpoint}/workflow/${recordId}`, {
+        headers: { 'Authorization': `Bearer ${token}` },
+        signal,
+      })
+      if (!res.ok) return null
+      const result = await res.json()
+      return result.data
+    },
+    enabled: !!definition._workflow && !!recordId,
+  })
+
+  // Print template existence check via react-query
+  const { data: hasPrintTemplates = false } = useQuery({
+    queryKey: ['model', definition.model, 'printTemplates', 'exists'],
+    queryFn: async ({ signal }) => {
+      const modelName = modelToEndpoint(definition.model)
+      const res = await fetch(`/api/v1/${modelName}/print-templates`, {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      })
+      if (!res.ok) return false
+      const result = await res.json()
+      return Array.isArray(result?.data) && result.data.length > 0
+    },
+    enabled: !!definition.model && definition.print !== false,
+    staleTime: 5 * 60_000,
+  })
+
+  // Counter to force SmartButtons re-fetch after actions
+  const [smartButtonRefreshKey, setSmartButtonRefreshKey] = useState(0)
+
+  // Invalidation-based refetch (replaces manual fetchRecord)
+  const fetchRecord = () => {
     if (recordId) {
-      fetchRecord()
-    }
-  }, [recordId])
-
-  const fetchRecord = async () => {
-    try {
-      setLoading(true)
-      const response = await fetch(
-        `/api/data/${definition.model}/${recordId}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
-
-      if (response.ok) {
-        const result = await response.json()
-        setFormData(result.data)
-        // Set breadcrumb display name (like Odoo's _rec_name)
-        const rec = result.data
-        setRecordName(getRecordDisplayName(rec, definition))
-      }
-    } catch (error) {
-      console.error('Error fetching record:', error)
-    } finally {
-      setLoading(false)
+      queryClient.invalidateQueries({ queryKey: modelKeys.detail(definition.model, recordId) })
+      queryClient.invalidateQueries({ queryKey: ['model', definition.model, 'workflow', recordId] })
+      setSmartButtonRefreshKey((k) => k + 1)
     }
   }
+
+  // Wizard dialog state (for Action Response Protocol)
+  const [wizardState, setWizardState] = useState<{
+    open: boolean
+    response: ActionResponse | null
+    ids: string[]
+  }>({ open: false, response: null, ids: [] })
+
+  /** Handle structured action responses from server actions */
+  const handleActionResponse = (response: ActionResponse, _model: string, ids: string[]) => {
+    switch (response.effect) {
+      case 'wizard':
+        setWizardState({ open: true, response, ids })
+        break
+      case 'redirect': {
+        const targetModel = response.model || definition.model
+        window.location.href = response.id
+          ? `/${targetModel}/${response.id}`
+          : `/${targetModel}`
+        break
+      }
+      case 'notification':
+        if (response.type === 'error') toast.error(response.message || t('base.view.error'))
+        else if (response.type === 'warning') toast.warning(response.message || t('base.view.warning'))
+        else toast.success(response.message || t('base.msg.action_completed'))
+        fetchRecord()
+        break
+      case 'reload':
+      case 'close':
+        fetchRecord()
+        break
+      case 'download':
+      case 'url':
+        if (response.url) window.open(response.url, response.target || '_blank')
+        break
+    }
+  }
+
+  // Fetch server actions (DB-driven, seeded from modules/*/actions/)
+  const {
+    actions: serverActions,
+    executeAction: executeServerAction,
+  } = useServerActions(definition.model, token, () => fetchRecord(), handleActionResponse, 'form')
 
   const handleInputChange = (fieldName: string, value: any) => {
     setFormData({ ...formData, [fieldName]: value })
@@ -290,12 +418,12 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
           body: JSON.stringify(templateId ? { templateId } : {}),
         }
       )
-      if (!response.ok) throw new Error('Print failed')
+      if (!response.ok) throw new Error(t('base.msg.print_failed'))
       const blob = await response.blob()
       saveAs(blob, `${definition.name || 'document'}_${recordId}.pdf`)
-      toast.success(t('base.msg.exported') || 'PDF exported')
+      toast.success(t('base.msg.exported'))
     } catch (error: any) {
-      toast.error(error.message || 'Print failed')
+      toast.error(error.message || t('base.msg.print_failed'))
     }
   }
 
@@ -328,15 +456,28 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     e.preventDefault()
 
     try {
-      setLoading(true)
       const o2mFields = getOne2ManyFields()
 
-      // Separate parent data from one2many data, strip virtual __translations keys
+      // Separate parent data from one2many data, strip virtual __translations keys,
+      // and convert FK {id, name} objects back to plain UUID strings for the server
       const parentData: any = {}
       for (const [key, value] of Object.entries(formData)) {
         if (o2mFields[key]) continue
         if (key.endsWith('__translations')) continue
-        parentData[key] = value
+        // FK-expanded values come as { id, name } objects — extract the id for saving
+        if (value && typeof value === 'object' && !Array.isArray(value) && (value as any).id && (value as any).name) {
+          parentData[key] = (value as any).id
+        } else {
+          parentData[key] = value
+        }
+      }
+
+      // Clean up empty/invalid values — send null instead of NaN or empty strings
+      for (const key of Object.keys(parentData)) {
+        const v = parentData[key]
+        if (v === '' || (typeof v === 'number' && isNaN(v))) {
+          parentData[key] = null
+        }
       }
 
       // 1. Save parent record
@@ -354,7 +495,12 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       })
 
       if (!response.ok) {
-        toast.error(t('base.msg.save_failed'))
+        try {
+          const errBody = await response.json()
+          toast.error(errBody.error || t('base.msg.save_failed'))
+        } catch {
+          toast.error(t('base.msg.save_failed'))
+        }
         return
       }
 
@@ -366,23 +512,10 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
         await saveOne2ManyLines(savedId, fieldName, fieldDef)
       }
 
-      // 3. Refresh parent to get backend-computed totals
+      // 3. Invalidate queries to refresh computed totals
       if (savedId) {
-        try {
-          const refreshRes = await fetch(
-            `/api/data/${definition.model}/${savedId}`,
-            {
-              headers: {
-                'Authorization': `Bearer ${token}`,
-                'Content-Type': 'application/json',
-              },
-            }
-          )
-          if (refreshRes.ok) {
-            const refreshResult = await refreshRes.json()
-            setFormData(refreshResult.data)
-          }
-        } catch {}
+        queryClient.invalidateQueries({ queryKey: modelKeys.detail(definition.model, savedId) })
+        queryClient.invalidateQueries({ queryKey: modelKeys.all(definition.model) })
       }
 
       toast.success(recordId ? t('base.msg.record_updated') : t('base.msg.record_created'))
@@ -398,179 +531,28 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     } catch (error) {
       console.error('Error saving record:', error)
       toast.error(t('base.msg.save_failed'))
-    } finally {
-      setLoading(false)
     }
   }
 
-  const renderField = (fieldName: string, fieldDef: any) => {
+  const renderFormField = (fieldName: string, fieldDef: any) => {
     const isReadOnly = mode === 'view' || fieldDef.readonly
 
-    const baseProps: any = {
-      name: fieldName,
-      label: fieldDef.string || fieldName,
-      required: fieldDef.required,
-      readonly: isReadOnly,
+    return renderField({
+      fieldName,
+      fieldDef,
       value: formData[fieldName],
       onChange: (val: any) => handleInputChange(fieldName, val),
-    }
-
-    // Pass translation props for translatable fields
-    if (fieldDef.translate) {
-      baseProps.translate = true
-      baseProps.translations = formData[`${fieldName}__translations`] || {}
-      baseProps.onTranslationsSave = (trans: Record<string, string>) => handleInputChange(fieldName, trans)
-      baseProps.token = token
-    }
-
-    // Check widget registry first — modules can override/extend field rendering
-    if (fieldDef.widget) {
-      const RegisteredWidget = getWidget(fieldDef.widget)
-      if (RegisteredWidget) {
-        return <RegisteredWidget {...baseProps} fieldDef={fieldDef} formData={formData} token={token} />
-      }
-    }
-
-    switch (fieldDef.type) {
-      case 'char':
-      case 'string':
-      case 'varchar':
-        return <StringField {...baseProps} placeholder={fieldDef.placeholder} maxLength={fieldDef.length} />
-
-      case 'text':
-        return <TextField {...baseProps} placeholder={fieldDef.placeholder} rows={fieldDef.rows} />
-
-      case 'html':
-        return <HtmlField {...baseProps} placeholder={fieldDef.placeholder} rows={fieldDef.rows} />
-
-      case 'integer':
-      case 'smallint':
-      case 'serial':
-      case 'number':
-        return <NumberField {...baseProps} type="integer" min={fieldDef.min} max={fieldDef.max} step={fieldDef.step} placeholder={fieldDef.placeholder} />
-
-      case 'float':
-      case 'double':
-      case 'real':
-        return <NumberField {...baseProps} type="float" min={fieldDef.min} max={fieldDef.max} step={fieldDef.step} placeholder={fieldDef.placeholder} />
-
-      case 'decimal':
-      case 'numeric':
-        return <NumberField {...baseProps} type="float" step={fieldDef.step || Math.pow(10, -(fieldDef.scale || 2))} placeholder={fieldDef.placeholder} />
-
-      case 'bigint':
-      case 'bigserial':
-        return <NumberField {...baseProps} type="integer" placeholder={fieldDef.placeholder} />
-
-      case 'money':
-        return (
-          <MoneyField
-            {...baseProps}
-            currency={formData[`${fieldName}_currency`] || fieldDef.currency}
-            onCurrencyChange={fieldDef.currencyField ? (c) => handleInputChange(`${fieldName}_currency`, c) : undefined}
-          />
-        )
-
-      case 'boolean':
-        return <BooleanField {...baseProps} value={!!formData[fieldName]} />
-
-      case 'date':
-        return <DateField {...baseProps} />
-
-      case 'datetime':
-      case 'timestamp':
-      case 'timestamptz':
-        return <DateField {...baseProps} includeTime />
-
-      case 'time':
-        return <TimeField {...baseProps} />
-
-      case 'selection':
-      case 'enum':
-        return <SelectionField {...baseProps} options={fieldDef.selection || (fieldDef.enum || []).map((v: string) => [v, v])} placeholder={fieldDef.placeholder} />
-
-      case 'many2one':
-      case 'relation':
-        return <Many2OneField {...baseProps} relation={fieldDef.relation || fieldDef.reference?.table} token={token} placeholder={fieldDef.placeholder} />
-
-      case 'email':
-        return <EmailField {...baseProps} placeholder={fieldDef.placeholder} />
-
-      case 'phone':
-        return <PhoneField {...baseProps} placeholder={fieldDef.placeholder} />
-
-      case 'password':
-        return <PasswordField {...baseProps} placeholder={fieldDef.placeholder} />
-
-      case 'url':
-        return <UrlField {...baseProps} placeholder={fieldDef.placeholder} />
-
-      case 'slug':
-        return <SlugField {...baseProps} placeholder={fieldDef.placeholder} />
-
-      case 'color':
-        return <ColorField {...baseProps} />
-
-      case 'uuid':
-        return <UuidField name={fieldName} label={fieldDef.string || fieldName} value={formData[fieldName]} readonly={isReadOnly} />
-
-      case 'json':
-      case 'jsonb':
-        if (fieldDef.widget === 'page_builder') {
-          return <PageBuilderField {...baseProps} />
-        }
-        return <JsonField {...baseProps} rows={fieldDef.rows} placeholder={fieldDef.placeholder} />
-
-      case 'bytea':
-      case 'blob':
-      case 'binary':
-        return <FileField {...baseProps} accept={fieldDef.accept} />
-
-      case 'inet':
-      case 'cidr':
-      case 'macaddr':
-        return <StringField {...baseProps} placeholder={fieldDef.placeholder || fieldDef.type.toUpperCase()} />
-
-      case 'xml':
-        return <TextField {...baseProps} placeholder={fieldDef.placeholder} rows={fieldDef.rows || 6} />
-
-      case 'interval':
-        return <StringField {...baseProps} placeholder={fieldDef.placeholder || 'e.g. 1 day 2 hours'} />
-
-      case 'point':
-      case 'line':
-      case 'polygon':
-        return <JsonField {...baseProps} rows={fieldDef.rows || 3} />
-
-      case 'array':
-        return <JsonField {...baseProps} rows={fieldDef.rows || 4} />
-
-      case 'rating':
-        return <RatingField {...baseProps} max={fieldDef.max} />
-
-      case 'many2many':
-        return <Many2ManyField {...baseProps} relation={fieldDef.relation} token={token} />
-
-      case 'one2many':
-        return (
-          <One2ManyField
-            {...baseProps}
-            columns={fieldDef.columns}
-            relation={fieldDef.relation}
-            foreignKey={fieldDef.foreignKey}
-            parentId={recordId}
-            token={token}
-            compute={fieldDef.compute}
-            totals={fieldDef.totals}
-            onTotalsChange={fieldDef.totals ? (totals) => {
-              setFormData((prev: any) => ({ ...prev, ...totals }))
-            } : undefined}
-          />
-        )
-
-      default:
-        return <StringField {...baseProps} placeholder={fieldDef.placeholder} />
-    }
+      token,
+      readonly: isReadOnly,
+      formData,
+      translations: formData[`${fieldName}__translations`] || {},
+      onTranslationsSave: (trans: Record<string, string>) => handleInputChange(fieldName, trans),
+      parentId: recordId,
+      onCurrencyChange: fieldDef.currencyField ? (c) => handleInputChange(`${fieldName}_currency`, c) : undefined,
+      onTotalsChange: fieldDef.totals ? (totals) => {
+        setFormData((prev: any) => ({ ...prev, ...totals }))
+      } : undefined,
+    })
   }
 
   // Check if this view has a chatter widget declared
@@ -593,7 +575,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
     return (
       <div key={fieldName} className={isFullWidth ? 'md:col-span-2' : ''}>
-        {renderField(fieldName, fieldDef)}
+        {renderFormField(fieldName, fieldDef)}
         {fieldDef.help && (
           <p className="text-xs text-muted-foreground mt-1">{fieldDef.help}</p>
         )}
@@ -606,15 +588,16 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
   const renderGroup = (group: GroupDefinition, index: number) => {
     const cols = group.columns || 2
+    const groupId = group.string || `group-${index}`
     return (
-      <div key={group.string || `group-${index}`}>
+      <div key={groupId} data-studio-id={`group:${groupId}`} data-studio-type="group" data-studio-config={JSON.stringify({ string: group.string, columns: cols })}>
         {group.string && (
           <>
-            <h3 className="text-sm font-medium text-muted-foreground mb-3">{group.string}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">{t(group.string)}</h3>
             <Separator className="mb-4" />
           </>
         )}
-        <div className={`grid grid-cols-1 ${cols === 2 ? 'md:grid-cols-2' : ''} gap-4 mb-6`}>
+        <div className={`grid grid-cols-1 ${cols === 2 ? 'md:grid-cols-2' : ''} gap-x-6 gap-y-4 mb-6`}>
           {group.fields.map((fieldName) => renderFieldWrapper(fieldName))}
         </div>
       </div>
@@ -639,14 +622,24 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
         }))
       }
     } else if (definition.fields) {
-      layout = autoLayout(definition.fields)
+      layout = autoLayout(definition.fields, t)
     } else {
       return null
     }
 
     const headerGroups = layout.header || []
-    const tabs = layout.tabs || []
+    const staticTabs = layout.tabs || []
     const footerGroups = layout.footer || []
+
+    // Merge static tabs with dynamic tabs (from related model)
+    const allTabs = [
+      ...staticTabs,
+      ...dynamicTabs.map(dt => ({
+        name: dt.label,
+        groups: dynamicTabConfig?.content || [],
+        _dynamicTabRecordId: dt.id,
+      })),
+    ]
 
     return (
       <>
@@ -659,19 +652,19 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
           </Card>
         )}
 
-        {/* Tabbed sections */}
-        {tabs.length > 0 && (
+        {/* Tabbed sections (static + dynamic) */}
+        {allTabs.length > 0 && (
           <Card>
             <CardContent className="pt-6">
-              <Tabs defaultValue={tabs[0]?.name ?? ''} className="w-full">
-                <TabsList className="mb-4">
-                  {tabs.map((tab) => (
-                    <TabsTrigger key={tab.name} value={tab.name}>
-                      {tab.name}
+              <Tabs defaultValue={allTabs[0]?.name ?? ''} className="w-full">
+                <TabsList className="mb-4 flex-wrap">
+                  {allTabs.map((tab) => (
+                    <TabsTrigger key={tab.name} value={tab.name} data-studio-id={`tab:${tab.name}`} data-studio-type="tab" data-studio-config={JSON.stringify({ name: tab.name })}>
+                      {t(tab.name)}
                     </TabsTrigger>
                   ))}
                 </TabsList>
-                {tabs.map((tab) => (
+                {allTabs.map((tab) => (
                   <TabsContent key={tab.name} value={tab.name}>
                     {renderGroups(tab.groups)}
                   </TabsContent>
@@ -693,7 +686,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     )
   }
 
-  if (loading) {
+  if (recordLoading) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
@@ -704,51 +697,58 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
   return (
     <div className="space-y-4">
-      <form onSubmit={handleSubmit}>
+      <form ref={formSubmitRef} onSubmit={handleSubmit} data-studio-id={`view:${definition.id || 'form'}`} data-studio-type="view" data-view-id={definition.id} data-view-type="form" data-model={definition.model} data-studio-config={JSON.stringify({ name: definition.name, edit: definition.edit, search: definition.search, create: definition.create, delete: definition.delete })}>
         {/* Header */}
-        <div className="flex items-center justify-between mb-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4" data-studio-id="component:form.header" data-studio-type="component" data-component-key="form.header">
           <div className="flex items-center gap-3">
             {onBack && (
               <Button type="button" variant="ghost" size="icon" onClick={onBack}>
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4 rtl:rotate-180" />
               </Button>
             )}
-            <h1 className="text-2xl font-bold">{definition.name}</h1>
+            <h1 className="text-xl font-semibold">{t(definition.name)}</h1>
             {mode === 'view' && (
               <span className="text-sm text-muted-foreground">{t('base.view.view_mode')}</span>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {onBack && mode !== 'create' && (
               <Button type="button" variant="outline" onClick={onBack}>
                 {t('base.action.back_to_list')}
               </Button>
             )}
-            {/* ActionToolbar: bound actions + print + custom toolbar actions */}
-            {mode === 'view' && recordId && (
-              <ActionToolbar
-                boundActions={boundActions}
-                record={formData}
-                onExecuteAction={executeAction}
-                isActionLoading={isActionLoading}
-                onPrint={handlePrint}
-                showPrint={definition.print !== false}
-                actions={definition.toolbar?.actions || definition.actions}
-                onAction={(action: ToolbarAction) => {
-                  if (action.type === 'object' && action.method) {
-                    const modelName = modelToEndpoint(definition.model || '')
-                    fetch(`/api/v1/${modelName}/action/${action.method}`, {
-                      method: 'POST',
-                      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ ids: [recordId] }),
-                    })
-                      .then((r) => r.json())
-                      .then(() => fetchRecord())
-                      .catch(() => {})
-                  }
-                }}
-              />
-            )}
+            {/* ActionToolbar: resolved from unified header.actions config */}
+            {mode === 'view' && recordId && (() => {
+              const headerActions = resolveHeaderActions(definition, serverActions)
+              return (
+                <ActionToolbar
+                  boundActions={boundActions}
+                  record={formData}
+                  onExecuteAction={executeAction}
+                  isActionLoading={isActionLoading}
+                  onPrint={handlePrint}
+                  showPrint={hasPrintTemplates}
+                  actions={headerActions}
+                  onAction={(action: ToolbarAction) => {
+                    if (action.type === 'object' && action.method) {
+                      if (action.id?.startsWith('server_')) {
+                        executeServerAction(action.method, [recordId!])
+                      } else {
+                        const modelName = modelToEndpoint(definition.model || '')
+                        fetch(`/api/v1/${modelName}/action/${action.method}`, {
+                          method: 'POST',
+                          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ ids: [recordId] }),
+                        })
+                          .then((r) => r.json())
+                          .then(() => fetchRecord())
+                          .catch(() => {})
+                      }
+                    }
+                  }}
+                />
+              )
+            })()}
             {mode === 'view' && definition.edit && (
               <Button type="button" onClick={() => setMode('edit')}>
                 <Pencil className="h-4 w-4" />
@@ -781,16 +781,96 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
                 </Button>
               </>
             )}
+            {/* Slot: modules can inject custom form header actions */}
+            <Slot
+              name="slot.form.actions"
+              context={{ model: definition.model }}
+              slotProps={{ token, recordId, formData, mode, definition }}
+              className="flex items-center gap-2"
+            />
+            {/* Sidebar toggle — for existing records */}
+            {recordId && mode !== 'create' && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                title={t('base.sidebar.record_details') || 'Record Details'}
+                onClick={() => setShowSidebar(true)}
+              >
+                <PanelRightOpen className="h-4 w-4" />
+              </Button>
+            )}
           </div>
         </div>
 
+        {/* StatusBar — workflow state pipeline */}
+        {definition._workflow && recordId && mode !== 'create' && workflowData && (
+          <div className="mb-4" data-studio-id="component:statusbar" data-studio-type="component" data-component-key="statusbar">
+            <StatusBar
+              workflow={definition._workflow}
+              currentState={formData[definition._workflow.field] || workflowData.currentState}
+              transitions={workflowData.transitions}
+              readonly={mode !== 'view'}
+              onTransition={async (toState: string) => {
+                try {
+                  const endpoint = modelToEndpoint(definition.model || '')
+                  const res = await fetch(`/api/v1/${endpoint}/${recordId}`, {
+                    method: 'PATCH',
+                    headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ [definition._workflow.field]: toState }),
+                  })
+                  if (res.ok) {
+                    toast.success(t('base.msg.status_changed', { state: toState }))
+                    fetchRecord()
+                  } else {
+                    const err = await res.json()
+                    toast.error(err.error || t('base.msg.transition_failed'))
+                  }
+                } catch {
+                  toast.error(t('base.msg.transition_failed'))
+                }
+              }}
+            />
+          </div>
+        )}
+
+        {/* Smart buttons — related record counts (between StatusBar and form) */}
+        {(definition.header?.smartButtons || definition.smartButtons) && recordId && mode !== 'create' && (
+          <div className="mb-4" data-studio-id="component:smartbuttons" data-studio-type="component" data-component-key="smartbuttons">
+            <SmartButtons
+              buttons={definition.header?.smartButtons || definition.smartButtons}
+              record={formData}
+              token={token}
+              refreshKey={smartButtonRefreshKey}
+              onNavigate={(targetModel, domain) => {
+                useNavigationStore.getState().navigateToModelList(targetModel, domain as any[])
+              }}
+            />
+          </div>
+        )}
+
+        {/* Slot: before form content — modules can inject banners, alerts, etc. */}
+        <Slot
+          name="slot.form.before"
+          context={{ model: definition.model }}
+          slotProps={{ token, recordId, formData, mode, definition }}
+        />
+
         {/* Form Content with Layout */}
         {renderLayout()}
+
+        {/* Slot: after form content — modules can inject extra sections */}
+        <Slot
+          name="slot.form.after"
+          context={{ model: definition.model }}
+          slotProps={{ token, recordId, formData, mode, definition }}
+        />
       </form>
 
       {/* Chatter Widget — shown for existing records when view declares chatter */}
       {hasChatter && recordId && mode !== 'create' && (
-        <div className="mt-6">
+        <div className="mt-6" data-studio-id="component:chatter" data-studio-type="component" data-component-key="chatter">
           <ChatterWidget model={definition.model} recordId={recordId} token={token} />
         </div>
       )}
@@ -802,6 +882,38 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
         templates={printTemplates}
         onSelect={(templateId) => printWithTemplate(templateId)}
       />
+
+      {/* Wizard dialog — dynamic form from action response */}
+      {wizardState.response && (
+        <WizardDialog
+          open={wizardState.open}
+          onOpenChange={(open) => setWizardState(prev => ({ ...prev, open }))}
+          title={wizardState.response.title || t('base.view.actions')}
+          fields={wizardState.response.fields || {}}
+          onSubmit={wizardState.response.onSubmit || ''}
+          model={definition.model}
+          recordIds={wizardState.ids}
+          token={token}
+          size={wizardState.response.size}
+          onSuccess={() => fetchRecord()}
+          onActionResponse={(resp) => {
+            handleActionResponse(resp, definition.model, wizardState.ids)
+          }}
+        />
+      )}
+
+      {/* Record details sidebar */}
+      {recordId && (
+        <FormSidebar
+          open={showSidebar}
+          onOpenChange={setShowSidebar}
+          model={definition.model}
+          recordId={recordId}
+          record={formData}
+          token={token}
+          definition={definition}
+        />
+      )}
     </div>
   )
 }

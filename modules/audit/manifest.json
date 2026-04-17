@@ -1,0 +1,19 @@
+{
+  "name": "Audit & Compliance",
+  "code": "audit",
+  "version": "2.0.0",
+  "description": "Complete audit trail with compliance policies, automated checks, and compliance dashboard",
+  "category": "Administration",
+  "system": false,
+  "moduleClass": "AuditModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["audit_trails", "audit_policies", "compliance_checks"],
+  "app": {
+    "icon": "shield-check",
+    "color": "#6366f1",
+    "sequence": 85,
+    "category": "Administration",
+    "description": "Audit trails, compliance policies, and automated checks"
+  }
+}

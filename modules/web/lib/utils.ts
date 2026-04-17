@@ -12,6 +12,13 @@ export function cn(...inputs: ClassValue[]) {
  */
 export function modelToEndpoint(relation: string): string {
   if (!relation) return relation
+
+  // Handle dot notation (e.g. 'crm.lead' → 'crm_lead') then pluralize
+  if (relation.includes('.')) {
+    const base = relation.replace(/\./g, '_')
+    return pluralize(base)
+  }
+
   // If already lowercase with underscores (e.g. 'companies', 'sales_orders'), assume it's already a table name
   if (relation === relation.toLowerCase()) return relation
 
@@ -21,7 +28,10 @@ export function modelToEndpoint(relation: string): string {
     .toLowerCase()
     .replace(/^_/, '')
 
-  // Simple English pluralization rules
+  return pluralize(name)
+}
+
+function pluralize(name: string): string {
   if (name.endsWith('y') && !name.endsWith('ay') && !name.endsWith('ey') && !name.endsWith('oy') && !name.endsWith('uy')) {
     return name.slice(0, -1) + 'ies'
   }

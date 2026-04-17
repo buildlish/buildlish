@@ -37,9 +37,9 @@ export const PrintTemplateDialog: React.FC<PrintTemplateDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t('base.print.choose_template') || 'Choose Print Template'}</DialogTitle>
+          <DialogTitle>{t('base.print.choose_template')}</DialogTitle>
           <DialogDescription>
-            {t('base.print.choose_template_desc') || 'Select which template to use for printing this document.'}
+            {t('base.print.choose_template_desc')}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2 py-2">

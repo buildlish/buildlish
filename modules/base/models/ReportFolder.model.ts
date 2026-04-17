@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'report_folders',

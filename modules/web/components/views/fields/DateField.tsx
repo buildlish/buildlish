@@ -1,7 +1,7 @@
 import React from 'react'
 import { format, parseISO } from 'date-fns'
 import { Calendar as CalendarIcon, Clock } from 'lucide-react'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { TimePicker } from '@/components/ui/time-picker'
@@ -13,9 +13,10 @@ interface DateFieldProps {
   label: string
   required?: boolean
   value?: string
-  onChange?: (value: string) => void
+  onChange?: (value: string | null) => void
   readonly?: boolean
   includeTime?: boolean
+  help?: string
 }
 
 export const DateField: React.FC<DateFieldProps> = ({
@@ -25,7 +26,8 @@ export const DateField: React.FC<DateFieldProps> = ({
   value,
   onChange,
   readonly = false,
-  includeTime = false
+  includeTime = false,
+  help,
 }) => {
   const dateValue = value ? parseISO(value) : undefined
   const timeValue = value && includeTime
@@ -34,7 +36,7 @@ export const DateField: React.FC<DateFieldProps> = ({
 
   const handleDateSelect = (date: Date | undefined) => {
     if (!date) {
-      onChange?.('')
+      onChange?.(null)
       return
     }
     if (includeTime && timeValue) {
@@ -47,18 +49,29 @@ export const DateField: React.FC<DateFieldProps> = ({
   }
 
   const handleTimeChange = (time: string) => {
-    const base = dateValue ?? new Date()
+    if (!dateValue) return
+    const base = new Date(dateValue)
     const [h, m] = time.split(':').map(Number)
     base.setHours(h ?? 0, m ?? 0)
     onChange?.(base.toISOString())
   }
 
+  if (readonly) {
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] flex items-center">
+          {dateValue
+            ? format(dateValue, includeTime ? 'PPP HH:mm' : 'PPP')
+            : <span className="text-muted-foreground">—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <Popover>
         <PopoverTrigger asChild>
           <Button

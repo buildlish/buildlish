@@ -1,4 +1,4 @@
-import { logger, Express } from '@tedred/core'
+import { logger, Express } from '@buildlish/core'
 
 // Export all models
 export * from './models'
@@ -24,13 +24,56 @@ export class BaseModule {
       const { registerBaseModels } = await import('./models/index.js')
       await registerBaseModels()
 
-      const { BaseModel } = await import('@tedred/core')
+      const { BaseModel, db } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
+      // Migrate all app_id FKs from old 'apps' table to 'modules' table
+      try {
+        const fkCheck = await db.query(`
+          SELECT tc.table_name, tc.constraint_name, ccu.table_name AS foreign_table
+          FROM information_schema.table_constraints tc
+          JOIN information_schema.constraint_column_usage ccu ON tc.constraint_name = ccu.constraint_name
+          WHERE tc.constraint_type = 'FOREIGN KEY'
+          AND ccu.table_name = 'apps'
+        `)
+        const oldFKs = (fkCheck.rows || []).filter((r: any) => r.foreign_table === 'apps')
+        if (oldFKs.length > 0) {
+          logger.info(`Migrating ${oldFKs.length} FK constraint(s) from apps → modules...`)
+          for (const fk of oldFKs) {
+            await db.execute(`ALTER TABLE "${fk.table_name}" DROP CONSTRAINT IF EXISTS "${fk.constraint_name}"`)
+            // Remap app_id values from apps IDs to modules IDs
+            await db.execute(`
+              UPDATE "${fk.table_name}" t SET app_id = mod.id
+              FROM apps a, modules mod
+              WHERE t.app_id = a.id AND a.code = mod.code
+            `)
+            await db.execute(`
+              ALTER TABLE "${fk.table_name}" ADD CONSTRAINT "${fk.constraint_name}"
+              FOREIGN KEY (app_id) REFERENCES modules(id) ON DELETE CASCADE ON UPDATE CASCADE
+            `)
+          }
+          logger.info('✅ Migrated all app_id FKs to modules table')
+        }
+      } catch (e: any) {
+        logger.warn('apps→modules FK migration skipped:', e.message)
+      }
+
       if (process.env.ENABLE_AUDIT_LOG === 'true') {
-        const { AuditLog } = await import('@tedred/core')
+        const { AuditLog } = await import('@buildlish/core')
         await AuditLog.createAuditTable()
       }
+
+      // Start the webhook event listener
+      const { WebhookService } = await import('./src/services/WebhookService.js')
+      WebhookService.start()
+
+      // Start periodic report schedule processor (every 60s)
+      const { ReportScheduleService } = await import('./src/services/ReportScheduleService.js')
+      setInterval(() => {
+        ReportScheduleService.processDueSchedules().catch(err => {
+          logger.error('ReportScheduleService tick error:', err)
+        })
+      }, 60_000)
 
       this.initialized = true
       logger.info('✅ Base module initialized successfully with automatic table creation')
@@ -52,7 +95,7 @@ export class BaseModule {
     try {
       logger.info('🚀 Generating automatic APIs for all models...')
 
-      const { ApiRouter } = await import('@tedred/core')
+      const { ApiRouter } = await import('@buildlish/core')
 
       await ApiRouter.mount(app, {
         prefix: '/api/v1',
@@ -91,7 +134,7 @@ export class BaseModule {
   }
 
   private static async cleanupDeprecatedMenus(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
+    const { ModelRegistry } = await import('@buildlish/core')
     const MenuModel = ModelRegistry.getAllModels().get('menus')
     if (!MenuModel) return
 
@@ -103,187 +146,189 @@ export class BaseModule {
       }
     } catch {}
 
-    // Clean up old app codes that were replaced by manifest-driven codes
-    const AppModel = ModelRegistry.getAllModels().get('apps')
-    if (!AppModel) return
+    // Clean up old app codes that were replaced by manifest-driven module codes
+    const ModuleModel = ModelRegistry.getAllModels().get('modules')
+    if (!ModuleModel) return
 
     try {
       const oldAppCodes = ['settings', 'discuss'] // replaced by 'base' and 'mail'
       for (const code of oldAppCodes) {
-        const old = await AppModel.findAll({ where: { code }, limit: 1 })
+        const old = await ModuleModel.findAll({ where: { code }, limit: 1 })
         if (old.length > 0) {
           const oldId = (old[0] as any).id
-          // Reassign any menus still pointing to the old app
+          // Reassign any menus still pointing to the old module
           if (MenuModel) {
             const orphanMenus: any[] = await MenuModel.findAll({ where: { app_id: oldId }, limit: 100 })
             if (orphanMenus.length > 0) {
-              // Find the correct new app
               const newCode = code === 'settings' ? 'base' : 'mail'
-              const newApps = await AppModel.findAll({ where: { code: newCode }, limit: 1 })
-              const newAppId = (newApps[0] as any)?.id
-              if (newAppId) {
+              const newModules = await ModuleModel.findAll({ where: { code: newCode }, limit: 1 })
+              const newModuleId = (newModules[0] as any)?.id
+              if (newModuleId) {
                 for (const menu of orphanMenus) {
-                  await MenuModel.update(menu.id, { app_id: newAppId })
+                  await MenuModel.update(menu.id, { app_id: newModuleId })
                 }
               }
             }
           }
-          await AppModel.delete(oldId)
         }
       }
     } catch {}
   }
 
   private static async seedLanguages(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
-    const LanguageModel = ModelRegistry.getAllModels().get('languages')
-    if (!LanguageModel) {
-      logger.warn('Language model not found in registry, skipping language seed')
+    const { db } = await import('@buildlish/core')
+
+    // Skip if already seeded
+    const count = await db.getOne<{ count: string }>('SELECT COUNT(*)::text as count FROM languages')
+    if (count && parseInt(count.count) > 50) {
+      logger.info(`Languages already seeded (${count.count} rows), skipping`)
       return
     }
 
     const { languages } = await import('./data/languages.js')
 
-    for (const lang of languages) {
-      try {
-        const existing = await LanguageModel.findAll({ where: { code: lang.code }, limit: 1 })
-        if (existing.length === 0) {
-          await LanguageModel.create({
-            ...lang,
-            status: 'active',
-            isDefault: lang.isDefault || false,
-          })
-        }
-      } catch (e) {
-        // Skip duplicates silently
+    // Batch insert with ON CONFLICT
+    const chunkSize = 50
+    for (let i = 0; i < languages.length; i += chunkSize) {
+      const chunk = languages.slice(i, i + chunkSize)
+      const values: string[] = []
+      const params: any[] = []
+      let idx = 1
+      for (const lang of chunk) {
+        values.push(`($${idx++}, $${idx++}, $${idx++}, $${idx++}, $${idx++}, 'active')`)
+        params.push(lang.code, lang.name, lang.nativeName || lang.name, lang.direction || 'ltr', lang.isDefault || false)
       }
+      await db.query(`
+        INSERT INTO languages (code, name, nativename, direction, isdefault, status)
+        VALUES ${values.join(', ')}
+        ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, nativename = EXCLUDED.nativename
+      `, params)
     }
 
     logger.info(`Seeded ${languages.length} languages`)
   }
 
   private static async seedCountries(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
-    const CountryModel = ModelRegistry.getAllModels().get('countries')
-    if (!CountryModel) {
-      logger.warn('Country model not found in registry, skipping country seed')
+    const { db } = await import('@buildlish/core')
+
+    const count = await db.getOne<{ count: string }>('SELECT COUNT(*)::text as count FROM countries')
+    if (count && parseInt(count.count) > 100) {
+      logger.info(`Countries already seeded (${count.count} rows), skipping`)
       return
     }
 
     const { countries } = await import('./data/countries.js')
 
-    for (const country of countries) {
-      try {
-        const existing = await CountryModel.findAll({ where: { code: country.code }, limit: 1 })
-        if (existing.length === 0) {
-          await CountryModel.create({
-            ...country,
-            status: 'active',
-          })
-        }
-      } catch (e) {
-        // Skip duplicates silently
+    const chunkSize = 50
+    for (let i = 0; i < countries.length; i += chunkSize) {
+      const chunk = countries.slice(i, i + chunkSize)
+      const values: string[] = []
+      const params: any[] = []
+      let idx = 1
+      for (const c of chunk) {
+        values.push(`($${idx++}, $${idx++}, $${idx++}, 'active')`)
+        params.push(c.code, c.name, c.phoneCode || '')
       }
+      await db.query(`
+        INSERT INTO countries (code, name, phonecode, status)
+        VALUES ${values.join(', ')}
+        ON CONFLICT (code) DO NOTHING
+      `, params)
     }
 
     logger.info(`Seeded ${countries.length} countries`)
   }
 
   private static async seedTimezones(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
-    const TimezoneModel = ModelRegistry.getAllModels().get('timezones')
-    if (!TimezoneModel) {
-      logger.warn('Timezone model not found in registry, skipping timezone seed')
+    const { db } = await import('@buildlish/core')
+
+    const count = await db.getOne<{ count: string }>('SELECT COUNT(*)::text as count FROM timezones')
+    if (count && parseInt(count.count) > 30) {
+      logger.info(`Timezones already seeded (${count.count} rows), skipping`)
       return
     }
 
     const { timezones } = await import('./data/timezones.js')
 
+    const values: string[] = []
+    const params: any[] = []
+    let idx = 1
     for (const tz of timezones) {
-      try {
-        const existing = await TimezoneModel.findAll({ where: { name: tz.name }, limit: 1 })
-        if (existing.length === 0) {
-          await TimezoneModel.create({
-            ...tz,
-            status: 'active',
-            isDefault: tz.isDefault || false,
-          })
-        }
-      } catch (e) {
-        // Skip duplicates silently
-      }
+      values.push(`($${idx++}, $${idx++}, $${idx++}, $${idx++}, $${idx++}, $${idx++}, 'active')`)
+      params.push(tz.name, tz.label || '', tz.utcOffset || '', tz.offsetMinutes || 0, tz.countryCode || '', tz.isDefault || false)
     }
+
+    await db.query(`
+      INSERT INTO timezones (name, label, utcoffset, offsetminutes, countrycode, isdefault, status)
+      VALUES ${values.join(', ')}
+      ON CONFLICT (name) DO NOTHING
+    `, params)
 
     logger.info(`Seeded ${timezones.length} timezones`)
   }
 
   private static async seedCurrencies(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
-    const CurrencyModel = ModelRegistry.getAllModels().get('currencies')
-    if (!CurrencyModel) {
-      logger.warn('Currency model not found in registry, skipping currency seed')
+    const { db } = await import('@buildlish/core')
+
+    const count = await db.getOne<{ count: string }>('SELECT COUNT(*)::text as count FROM currencies')
+    if (count && parseInt(count.count) > 30) {
+      logger.info(`Currencies already seeded (${count.count} rows), skipping`)
       return
     }
 
     const { currencies } = await import('./data/currencies.js')
 
+    const values: string[] = []
+    const params: any[] = []
+    let idx = 1
     for (const cur of currencies) {
-      try {
-        const existing = await CurrencyModel.findAll({ where: { code: cur.code }, limit: 1 })
-        if (existing.length === 0) {
-          await CurrencyModel.create({
-            ...cur,
-            status: 'active',
-            isDefault: cur.isDefault || false,
-          })
-        }
-      } catch (e) {
-        // Skip duplicates silently
-      }
+      values.push(`($${idx++}, $${idx++}, $${idx++}, $${idx++}, $${idx++}, 'active')`)
+      params.push(cur.code, cur.name, cur.symbol || cur.code, cur.decimals ?? 2, cur.isDefault || false)
     }
+
+    await db.query(`
+      INSERT INTO currencies (code, name, symbol, decimals, isdefault, status)
+      VALUES ${values.join(', ')}
+      ON CONFLICT (code) DO NOTHING
+    `, params)
 
     logger.info(`Seeded ${currencies.length} currencies`)
   }
 
   private static async seedPermissions(): Promise<void> {
-    const { ModelRegistry } = await import('@tedred/core')
-    const PermissionModel = ModelRegistry.getAllModels().get('permissions')
-    const RoleModel = ModelRegistry.getAllModels().get('roles')
-    const GroupModel = ModelRegistry.getAllModels().get('groups')
-    const RolePermissionModel = ModelRegistry.getAllModels().get('role_permissions')
-    const GroupRoleModel = ModelRegistry.getAllModels().get('group_roles')
-    const UserGroupModel = ModelRegistry.getAllModels().get('user_groups')
+    const { ModelRegistry, db } = await import('@buildlish/core')
 
-    if (!PermissionModel || !RoleModel || !GroupModel || !RolePermissionModel || !GroupRoleModel || !UserGroupModel) {
-      logger.warn('Permission models not found, skipping permission seed')
-      return
-    }
-
-    // 1. Generate CRUD permissions for ALL registered models
     const allModels = ModelRegistry.getAllModels()
     const actions = ['create', 'read', 'update', 'delete', 'list', 'export', 'import']
-    const permissionIds: Record<string, string> = {}
+
+    // 1. Bulk-upsert all CRUD permissions in a single query
+    const permValues: string[] = []
+    const permParams: any[] = []
+    let paramIdx = 1
 
     for (const [tableName] of allModels) {
       for (const action of actions) {
         const code = `${tableName}:${action}`
         const name = `${action.charAt(0).toUpperCase() + action.slice(1)} ${tableName}`
-        try {
-          const existing = await PermissionModel.findAll({ where: { code }, limit: 1 })
-          let perm: any
-          if (existing.length === 0) {
-            perm = await PermissionModel.create({ name, code, resource: tableName, action, module: 'base', is_active: true })
-          } else {
-            perm = existing[0]
-          }
-          permissionIds[code] = perm.id
-        } catch {
-          // Skip duplicates
-        }
+        permValues.push(`($${paramIdx++}, $${paramIdx++}, $${paramIdx++}, $${paramIdx++}, $${paramIdx++}, true)`)
+        permParams.push(name, code, tableName, action, 'base')
       }
     }
 
-    // 2. Seed default roles
+    if (permValues.length > 0) {
+      await db.query(`
+        INSERT INTO permissions (name, code, resource, action, module, is_active)
+        VALUES ${permValues.join(', ')}
+        ON CONFLICT (code) DO NOTHING
+      `, permParams)
+    }
+
+    // Load all permissions into a map
+    const allPerms = await db.getMany<{ id: string; code: string }>('SELECT id, code FROM permissions')
+    const permissionIds: Record<string, string> = {}
+    for (const p of allPerms) permissionIds[p.code] = p.id
+
+    // 2. Bulk-upsert default roles
     const defaultRoles = [
       { name: 'Super Admin', code: 'super_admin', description: 'Full system access', sequence: 1 },
       { name: 'Admin', code: 'admin', description: 'Administrative access', sequence: 2 },
@@ -292,67 +337,68 @@ export class BaseModule {
       { name: 'Guest', code: 'guest', description: 'Read-only access', sequence: 5 },
     ]
 
-    const roleIds: Record<string, string> = {}
-    for (const roleData of defaultRoles) {
-      try {
-        const existing = await RoleModel.findAll({ where: { code: roleData.code }, limit: 1 })
-        let role: any
-        if (existing.length === 0) {
-          role = await RoleModel.create({ ...roleData, is_active: true })
-        } else {
-          role = existing[0]
-        }
-        roleIds[roleData.code] = role.id
-      } catch {
-        // Skip
-      }
+    for (const r of defaultRoles) {
+      await db.query(`
+        INSERT INTO roles (name, code, description, sequence, is_active)
+        VALUES ($1, $2, $3, $4, true)
+        ON CONFLICT (code) DO NOTHING
+      `, [r.name, r.code, r.description, r.sequence])
     }
 
-    // 3. Assign permissions to roles
-    const assignPermToRole = async (roleCode: string, permCode: string) => {
-      if (!roleIds[roleCode] || !permissionIds[permCode]) return
-      try {
-        const exists = await RolePermissionModel.findAll({
-          where: { role_id: roleIds[roleCode], permission_id: permissionIds[permCode] }, limit: 1
-        })
-        if (exists.length === 0) {
-          await RolePermissionModel.create({ role_id: roleIds[roleCode], permission_id: permissionIds[permCode] })
-        }
-      } catch {
-        // Skip duplicates
-      }
+    const allRoles = await db.getMany<{ id: string; code: string }>('SELECT id, code FROM roles')
+    const roleIds: Record<string, string> = {}
+    for (const r of allRoles) roleIds[r.code] = r.id
+
+    // 3. Bulk-assign permissions to roles
+    const buildRolePermPairs = (roleCode: string, permCodes: string[]): Array<[string, string]> => {
+      const roleId = roleIds[roleCode]
+      if (!roleId) return []
+      return permCodes.filter(c => permissionIds[c]).map(c => [roleId, permissionIds[c]!])
     }
 
     // super_admin gets ALL permissions
-    for (const code of Object.keys(permissionIds)) {
-      await assignPermToRole('super_admin', code)
-    }
+    const allPermCodes = Object.keys(permissionIds)
+    const superAdminPairs = buildRolePermPairs('super_admin', allPermCodes)
 
-    // admin gets permissions for admin-relevant resources
+    // admin gets admin-relevant resources
     const adminResources = ['users', 'roles', 'permissions', 'groups', 'user_groups', 'group_roles', 'role_permissions',
-      'settings', 'menus', 'views', 'configs', 'activities', 'sessions', 'apps', 'actions', 'log_messages',
+      'settings', 'menus', 'views', 'configs', 'activities', 'sessions', 'modules', 'actions', 'log_messages',
       'companies', 'departments', 'branches']
-    for (const resource of adminResources) {
-      for (const action of actions) {
-        await assignPermToRole('admin', `${resource}:${action}`)
-      }
-    }
+    const adminPermCodes = adminResources.flatMap(r => actions.map(a => `${r}:${a}`))
+    const adminPairs = buildRolePermPairs('admin', adminPermCodes)
 
-    // manager gets all CRUD on data resources
+    // manager gets data resources
     const managerResources = ['companies', 'departments', 'branches', 'users', 'currencies', 'languages', 'countries', 'states', 'cities', 'sequences']
-    for (const resource of managerResources) {
-      for (const action of actions) {
-        await assignPermToRole('manager', `${resource}:${action}`)
+    const managerPermCodes = managerResources.flatMap(r => actions.map(a => `${r}:${a}`))
+    const managerPairs = buildRolePermPairs('manager', managerPermCodes)
+
+    // user gets read/list on everything
+    const userPermCodes = Array.from(allModels.keys()).flatMap(t => [`${t}:read`, `${t}:list`])
+    const userPairs = buildRolePermPairs('user', userPermCodes)
+
+    const allPairs = [...superAdminPairs, ...adminPairs, ...managerPairs, ...userPairs]
+
+    if (allPairs.length > 0) {
+      // Batch in chunks of 500 to avoid query size limits
+      const chunkSize = 500
+      for (let i = 0; i < allPairs.length; i += chunkSize) {
+        const chunk = allPairs.slice(i, i + chunkSize)
+        const rpValues: string[] = []
+        const rpParams: any[] = []
+        let idx = 1
+        for (const [roleId, permId] of chunk) {
+          rpValues.push(`($${idx++}, $${idx++})`)
+          rpParams.push(roleId, permId)
+        }
+        await db.query(`
+          INSERT INTO role_permissions (role_id, permission_id)
+          VALUES ${rpValues.join(', ')}
+          ON CONFLICT DO NOTHING
+        `, rpParams)
       }
     }
 
-    // user gets read/list on most resources
-    for (const [tableName] of allModels) {
-      await assignPermToRole('user', `${tableName}:read`)
-      await assignPermToRole('user', `${tableName}:list`)
-    }
-
-    // 4. Seed default groups
+    // 4. Bulk-upsert default groups
     const defaultGroups = [
       { name: 'Administration / Settings', code: 'admin_settings', category: 'Administration', description: 'Full administrative access', sequence: 1 },
       { name: 'Administration / Access Rights', code: 'admin_access', category: 'Administration', description: 'Manage users, groups, and permissions', sequence: 2 },
@@ -360,79 +406,60 @@ export class BaseModule {
       { name: 'Portal User', code: 'portal_user', category: 'General', description: 'External portal access', sequence: 4 },
     ]
 
-    const groupIds: Record<string, string> = {}
-    for (const groupData of defaultGroups) {
-      try {
-        const existing = await GroupModel.findAll({ where: { code: groupData.code }, limit: 1 })
-        let group: any
-        if (existing.length === 0) {
-          group = await GroupModel.create({ ...groupData, is_active: true })
-        } else {
-          group = existing[0]
-        }
-        groupIds[groupData.code] = group.id
-      } catch {
-        // Skip
-      }
+    for (const g of defaultGroups) {
+      await db.query(`
+        INSERT INTO groups (name, code, category, description, sequence, is_active)
+        VALUES ($1, $2, $3, $4, $5, true)
+        ON CONFLICT (code) DO NOTHING
+      `, [g.name, g.code, g.category, g.description, g.sequence])
     }
+
+    const allGroups = await db.getMany<{ id: string; code: string }>('SELECT id, code FROM groups')
+    const groupIds: Record<string, string> = {}
+    for (const g of allGroups) groupIds[g.code] = g.id
 
     // 5. Assign roles to groups
-    const assignRoleToGroup = async (groupCode: string, roleCode: string) => {
-      if (!groupIds[groupCode] || !roleIds[roleCode]) return
-      try {
-        const exists = await GroupRoleModel.findAll({
-          where: { group_id: groupIds[groupCode], role_id: roleIds[roleCode] }, limit: 1
-        })
-        if (exists.length === 0) {
-          await GroupRoleModel.create({ group_id: groupIds[groupCode], role_id: roleIds[roleCode] })
-        }
-      } catch {
-        // Skip
+    const groupRoleAssignments = [
+      ['admin_settings', 'super_admin'],
+      ['admin_access', 'admin'],
+      ['internal_user', 'user'],
+      ['portal_user', 'guest'],
+    ]
+
+    for (const [groupCode, roleCode] of groupRoleAssignments) {
+      const gId = groupIds[groupCode!]
+      const rId = roleIds[roleCode!]
+      if (gId && rId) {
+        await db.query(`
+          INSERT INTO group_roles (group_id, role_id)
+          VALUES ($1, $2)
+          ON CONFLICT DO NOTHING
+        `, [gId, rId])
       }
     }
 
-    await assignRoleToGroup('admin_settings', 'super_admin')
-    await assignRoleToGroup('admin_access', 'admin')
-    await assignRoleToGroup('internal_user', 'user')
-    await assignRoleToGroup('portal_user', 'guest')
-
-    // 6. Migrate existing users: assign all users to internal_user, admins to admin_settings
-    const UserModel = ModelRegistry.getAllModels().get('users')
-    if (UserModel) {
-      try {
-        const allUsers = await UserModel.findAll({ limit: 1000 })
-        for (const user of allUsers as any[]) {
-          if (groupIds['internal_user']) {
-            try {
-              const exists = await UserGroupModel.findAll({
-                where: { user_id: user.id, group_id: groupIds['internal_user'] }, limit: 1
-              })
-              if (exists.length === 0) {
-                await UserGroupModel.create({ user_id: user.id, group_id: groupIds['internal_user'] })
-              }
-            } catch { /* skip */ }
-          }
-
-          const legacyRoles = user.roles || []
-          if (legacyRoles.includes('super_admin') || legacyRoles.includes('admin') || user.type === 'admin') {
-            if (groupIds['admin_settings']) {
-              try {
-                const exists = await UserGroupModel.findAll({
-                  where: { user_id: user.id, group_id: groupIds['admin_settings'] }, limit: 1
-                })
-                if (exists.length === 0) {
-                  await UserGroupModel.create({ user_id: user.id, group_id: groupIds['admin_settings'] })
-                }
-              } catch { /* skip */ }
-            }
-          }
-        }
-      } catch {
-        // Skip migration errors
-      }
+    // 6. Migrate existing users: assign to internal_user, admins to admin_settings
+    if (groupIds['internal_user']) {
+      await db.query(`
+        INSERT INTO user_groups (user_id, group_id)
+        SELECT id, $1 FROM users
+        WHERE NOT EXISTS (
+          SELECT 1 FROM user_groups WHERE user_id = users.id AND group_id = $1
+        )
+      `, [groupIds['internal_user']])
     }
 
-    const permCount = Object.keys(permissionIds).length
-    logger.info(`Seeded ${permCount} permissions, ${defaultRoles.length} roles, ${defaultGroups.length} groups`)
+    if (groupIds['admin_settings']) {
+      await db.query(`
+        INSERT INTO user_groups (user_id, group_id)
+        SELECT id, $1 FROM users
+        WHERE type = 'admin'
+        AND NOT EXISTS (
+          SELECT 1 FROM user_groups WHERE user_id = users.id AND group_id = $1
+        )
+      `, [groupIds['admin_settings']])
+    }
+
+    logger.info(`Seeded ${Object.keys(permissionIds).length} permissions, ${defaultRoles.length} roles, ${defaultGroups.length} groups`)
   }
 }

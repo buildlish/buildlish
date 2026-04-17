@@ -6,6 +6,7 @@ import { ModelRegistry } from '../model/registry'
 import { ApiRouter } from '../api/ApiRouter'
 import { internalAuthMiddleware } from './internalAuth'
 import { logger } from '../logger'
+import { requestContextMiddleware } from '../api/middleware/requestContext'
 import type { ServiceManifest } from './ServiceRegistry'
 import fs from 'fs'
 import path from 'path'
@@ -23,6 +24,8 @@ export interface StandaloneServiceOptions {
   internalSecret?: string
   /** View definitions to seed */
   views?: any[]
+  /** Menu definitions to seed */
+  menus?: any[]
   /** Additional setup before starting */
   setup?: (app: Express) => void | Promise<void>
 }
@@ -32,7 +35,7 @@ export interface StandaloneServiceOptions {
  *
  * Usage:
  * ```ts
- * import { createStandaloneService } from '@tedred/core'
+ * import { createStandaloneService } from '@buildlish/core'
  * import { Lead, CrmStage } from './models'
  *
  * createStandaloneService({
@@ -52,15 +55,22 @@ export async function createStandaloneService(options: StandaloneServiceOptions)
   logger.info(`Starting standalone service: ${manifest.code} (${manifest.language})`)
 
   // 2. Register models in local ModelRegistry
+  //    @Model decorator auto-registers via BaseModel.register(this) in static block.
+  //    We ensure ModelRegistry (separate map) is also populated for API routing.
   for (const ModelClass of options.models) {
-    ModelClass.register()
-    logger.info(`  Registered model: ${ModelClass.getTableName()}`)
+    const tableName = ModelClass.getTableName()
+    if (!ModelRegistry.get(tableName)) {
+      ModelRegistry.register(tableName, ModelClass)
+    }
+    logger.info(`  Registered model: ${tableName}`)
   }
 
   // 3. Create Express app
   const app = express()
   app.use(cors())
-  app.use(express.json({ limit: '10mb' }))
+  app.use(requestContextMiddleware(manifest.code))
+  app.use(express.json({ limit: '2mb' }))
+  app.use(express.urlencoded({ extended: true, limit: '2mb' }))
 
   // 4. Health + manifest endpoints
   app.get('/health', (_req, res) => {
@@ -93,21 +103,78 @@ export async function createStandaloneService(options: StandaloneServiceOptions)
     logger.info(`Service "${manifest.code}" listening on port ${port}`)
   })
 
-  // 10. Register with gateway
-  await registerWithGateway(manifest, port, gatewayUrl, internalSecret)
+  // Merge views/menus from options into manifest for registration
+  if (options.views && options.views.length > 0) {
+    manifest.views = options.views
+  }
+  if (options.menus && options.menus.length > 0) {
+    manifest.menus = options.menus
+  }
 
-  // Graceful shutdown
-  const shutdown = async () => {
-    logger.info(`Shutting down service "${manifest.code}"...`)
+  // Ensure models list is populated from registered model classes
+  if (!manifest.models || manifest.models.length === 0) {
+    manifest.models = options.models.map(m => m.getTableName())
+  }
+
+  // 10. Register with gateway (with auto-reconnect)
+  let registrationTimer: ReturnType<typeof setInterval> | null = null
+  const tryRegister = async () => {
+    const ok = await registerWithGateway(manifest, port, gatewayUrl, internalSecret)
+    if (ok && registrationTimer) {
+      clearInterval(registrationTimer)
+      registrationTimer = null
+    }
+    return ok
+  }
+
+  const registered = await tryRegister()
+  if (!registered) {
+    // Retry every 10 seconds until gateway is available
+    logger.info(`Will retry gateway registration every 10s...`)
+    registrationTimer = setInterval(() => tryRegister(), 10_000)
+  }
+
+  // Graceful shutdown with connection draining
+  let shuttingDown = false
+  const SHUTDOWN_TIMEOUT_MS = parseInt(process.env.SHUTDOWN_TIMEOUT || '10000')
+
+  const shutdown = async (signal: string) => {
+    if (shuttingDown) return
+    shuttingDown = true
+    logger.info(`Received ${signal} — shutting down service "${manifest.code}"...`)
+
+    if (registrationTimer) clearInterval(registrationTimer)
+
+    // 1. Deregister from gateway (best effort)
     try {
       await deregisterFromGateway(manifest.code, gatewayUrl, internalSecret)
     } catch {}
-    server.close()
+
+    // 2. Stop accepting new connections + drain existing
+    server.close(() => {
+      logger.info(`Service "${manifest.code}" connections drained`)
+    })
+
+    // 3. Close database pool
+    try {
+      const { DatabaseConnection } = require('../database')
+      await DatabaseConnection.getInstance()?.close()
+    } catch {}
+
+    logger.info(`Service "${manifest.code}" shutdown complete`)
     process.exit(0)
   }
 
-  process.on('SIGINT', shutdown)
-  process.on('SIGTERM', shutdown)
+  const forceExit = (signal: string) => {
+    shutdown(signal)
+    setTimeout(() => {
+      logger.error(`Shutdown timed out after ${SHUTDOWN_TIMEOUT_MS}ms — forcing exit`)
+      process.exit(1)
+    }, SHUTDOWN_TIMEOUT_MS).unref()
+  }
+
+  process.on('SIGINT', () => forceExit('SIGINT'))
+  process.on('SIGTERM', () => forceExit('SIGTERM'))
 
   return app
 }
@@ -140,7 +207,7 @@ function loadManifest(input: string | ServiceManifest): ServiceManifest {
 async function createTables(models: (typeof BaseModel)[]): Promise<void> {
   for (const ModelClass of models) {
     try {
-      await ModelClass.createTable()
+      await ModelClass.createTable(ModelClass)
       logger.info(`  Table ready: ${ModelClass.getTableName()}`)
     } catch (err: any) {
       // Table likely already exists — that's fine with shared DB
@@ -156,7 +223,7 @@ async function registerWithGateway(
   port: number,
   gatewayUrl: string,
   internalSecret?: string,
-): Promise<void> {
+): Promise<boolean> {
   const registrationManifest = {
     ...manifest,
     baseUrl: manifest.baseUrl || `http://localhost:${port}`,
@@ -174,12 +241,15 @@ async function registerWithGateway(
 
     if (res.ok) {
       logger.info(`Registered with gateway at ${gatewayUrl}`)
+      return true
     } else {
       const body = await res.text()
       logger.warn(`Gateway registration returned ${res.status}: ${body}`)
+      return false
     }
   } catch (err: any) {
-    logger.warn(`Could not register with gateway (${gatewayUrl}): ${err.message}. Will retry on next health check.`)
+    logger.warn(`Could not register with gateway (${gatewayUrl}): ${err.message}`)
+    return false
   }
 }
 

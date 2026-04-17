@@ -22,12 +22,13 @@
     "paths": {
       "@/*": ["./*"],
       "@website/*": ["../website/*"],
-      "@mail/*": ["../mail/*"]
+      "@mail/*": ["../mail/*"],
+      "@maker/*": ["../maker/*"]
     },
 
     "outDir": "./dist",
     "rootDir": "../"
   },
-  "include": ["**/*.ts", "**/*.tsx", "../website/components/**/*.ts", "../website/components/**/*.tsx", "../mail/components/**/*.ts", "../mail/components/**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "../website/components/**/*.ts", "../website/components/**/*.tsx", "../mail/components/**/*.ts", "../mail/components/**/*.tsx", "../builder/components/**/*.ts", "../builder/components/**/*.tsx", "../maker/components/**/*.ts", "../maker/components/**/*.tsx"],
   "exclude": ["node_modules", "dist"]
 }

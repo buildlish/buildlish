@@ -1,1 +1,5 @@
 export { default as authRoutes } from './auth'
+export { default as databaseRoutes } from './database'
+export { default as oauth2Routes } from './oauth2'
+export { default as tenantRoutes } from './tenant'
+export { default as inferencerRoutes } from './inferencer'

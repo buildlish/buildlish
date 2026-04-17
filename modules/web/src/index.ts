@@ -1,163 +1,267 @@
-import { Application, Router, Request, Response } from 'express';
-import { Logger, AddonLoader, TenantContext, ModelRegistry, db, enrichViewDefinition, executeGraphQL, getSchemaSDL, ServiceRegistry, gatewayProxy } from '@tedred/core';
-import type { ServiceManifest } from '@tedred/core';
-import { AuthService } from '@tedred/module-base';
-import path from 'path';
+import { Application, Router, Request, Response } from "express";
+import {
+  Logger,
+  AddonLoader,
+  TenantContext,
+  ModelRegistry,
+  db,
+  enrichViewDefinition,
+  executeGraphQL,
+  getSchemaSDL,
+  ServiceRegistry,
+  gatewayProxy,
+  ViewMerger,
+  handleSearch,
+  TenantPoolManager,
+  TenantRegistry,
+  tenantResolverMiddleware,
+  config,
+} from "@buildlish/core";
+import type { ServiceManifest } from "@buildlish/core";
+import { AuthService } from "@buildlish/module-base";
+import path from "path";
 
-const logger = new Logger('WebModule');
+const logger = new Logger("WebModule");
 
 /**
  * Resolves a model name (class name, table name, or singular) to a registered ModelClass.
  * Tries multiple naming conventions to find the right model in the registry.
  */
-function resolveModel(models: Map<string, any>, model: string): any | undefined {
-  const lower = model.toLowerCase()
+function resolveModel(
+  models: Map<string, any>,
+  model: string,
+): any | undefined {
+  const lower = model.toLowerCase();
 
   // 1. Exact match (e.g. "companies" → "companies")
-  let ModelClass = models.get(lower)
-  if (ModelClass) return ModelClass
+  let ModelClass = models.get(lower);
+  if (ModelClass) return ModelClass;
 
   // 2. Proper pluralization (e.g. "company" → "companies", "branch" → "branches")
-  const plural = pluralize(lower)
-  ModelClass = models.get(plural)
-  if (ModelClass) return ModelClass
+  const plural = pluralize(lower);
+  ModelClass = models.get(plural);
+  if (ModelClass) return ModelClass;
 
   // 3. Simple append 's' (e.g. "user" → "users")
-  ModelClass = models.get(lower + 's')
-  if (ModelClass) return ModelClass
+  ModelClass = models.get(lower + "s");
+  if (ModelClass) return ModelClass;
 
   // 4. PascalCase → snake_case (e.g. "WebPage" → "web_pages", "WebTheme" → "web_themes")
-  const snake = model.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
-  ModelClass = models.get(snake)
-  if (ModelClass) return ModelClass
-  ModelClass = models.get(pluralize(snake))
-  if (ModelClass) return ModelClass
-  ModelClass = models.get(snake + 's')
-  if (ModelClass) return ModelClass
+  const snake = model.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase();
+  ModelClass = models.get(snake);
+  if (ModelClass) return ModelClass;
+  ModelClass = models.get(pluralize(snake));
+  if (ModelClass) return ModelClass;
+  ModelClass = models.get(snake + "s");
+  if (ModelClass) return ModelClass;
 
   // 5. Try match by class name (e.g. "Company" → Company.name === "Company")
   for (const [, value] of models) {
     if (value.name === model || value.name?.toLowerCase() === lower) {
-      return value
+      return value;
     }
   }
 
-  return undefined
+  // 6. Try match by table name containing the model name (e.g. "Vehicle" → "alromaih_vehicles")
+  const snakePlural = pluralize(snake);
+  for (const [tableName, value] of models) {
+    if (
+      tableName.endsWith("_" + snakePlural) ||
+      tableName.endsWith("_" + snake)
+    ) {
+      return value;
+    }
+  }
+
+  return undefined;
 }
 
 /**
  * Simple English pluralization for model name resolution.
  */
 function pluralize(name: string): string {
-  if (name.endsWith('y') && !name.endsWith('ay') && !name.endsWith('ey') && !name.endsWith('oy') && !name.endsWith('uy')) {
-    return name.slice(0, -1) + 'ies'
+  if (
+    name.endsWith("y") &&
+    !name.endsWith("ay") &&
+    !name.endsWith("ey") &&
+    !name.endsWith("oy") &&
+    !name.endsWith("uy")
+  ) {
+    return name.slice(0, -1) + "ies";
   }
-  if (name.endsWith('s') || name.endsWith('x') || name.endsWith('z') || name.endsWith('ch') || name.endsWith('sh')) {
-    return name + 'es'
+  if (
+    name.endsWith("s") ||
+    name.endsWith("x") ||
+    name.endsWith("z") ||
+    name.endsWith("ch") ||
+    name.endsWith("sh")
+  ) {
+    return name + "es";
   }
-  return name + 's'
+  return name + "s";
 }
 
 export async function initializeWebModule(app: Application): Promise<void> {
-  logger.info('Initializing web module...');
+  logger.info("Initializing web module...");
+
+  // ── Database-per-tenant initialization ──
+  if (config.getTenantStrategy() === 'database') {
+    const systemDbUrl = process.env.DATABASE_URL
+    if (systemDbUrl) {
+      TenantPoolManager.initSystemPool(systemDbUrl)
+      await TenantRegistry.ensureSystemTable()
+      logger.info('Multi-database tenant mode enabled')
+    }
+  }
 
   const router = Router();
+
+  // ── Tenant resolver middleware (database-per-tenant) ──
+  // Must come before locale/auth middleware so req.tenantId is available
+  router.use(tenantResolverMiddleware());
 
   // ── Locale middleware — wraps every request in TenantContext with locale ──
   router.use((req: Request, _res: Response, next: any) => {
     // 1. Explicit header override
-    let locale = (req.headers['x-locale'] as string) || ''
+    let locale = (req.headers["x-locale"] as string) || "";
     // 2. Normalize dashes → underscores (e.g. en-US → en_US)
-    locale = locale.replace('-', '_')
+    locale = locale.replace("-", "_");
     // 3. Fallback to default
-    if (!locale) locale = 'en_US'
+    if (!locale) locale = "en_US";
 
-    const tenantId = process.env.DEFAULT_TENANT_ID || '00000000-0000-0000-0000-000000000000'
+    // When TENANT_STRATEGY=database, tenantId is set by tenantResolverMiddleware
+    const tenantId = (req as any).tenantId ||
+      process.env.DEFAULT_TENANT_ID || "00000000-0000-0000-0000-000000000000";
     TenantContext.run({ tenantId, locale }, () => {
-      next()
-    })
-  })
+      next();
+    });
+  });
 
   // ── Internal service registration endpoints (microservices) ──
-  const internalSecret = process.env.INTERNAL_SECRET || ''
+  const internalSecret = process.env.INTERNAL_SECRET || "";
 
   function verifyInternalSecret(req: Request, res: Response): boolean {
-    if (!internalSecret) return true // No secret configured — allow
-    const reqSecret = req.headers['x-internal-secret'] as string
+    if (!internalSecret) return true; // No secret configured — allow
+    const reqSecret = req.headers["x-internal-secret"] as string;
     if (reqSecret !== internalSecret) {
-      res.status(403).json({ success: false, error: 'Invalid internal secret' })
-      return false
+      res
+        .status(403)
+        .json({ success: false, error: "Invalid internal secret" });
+      return false;
     }
-    return true
+    return true;
   }
 
   // POST /internal/services/register — remote service announces itself
-  app.post('/internal/services/register', async (req: Request, res: Response) => {
-    try {
-      if (!verifyInternalSecret(req, res)) return
+  app.post(
+    "/internal/services/register",
+    async (req: Request, res: Response) => {
+      try {
+        if (!verifyInternalSecret(req, res)) return;
 
-      const manifest = req.body as ServiceManifest
-      if (!manifest.code || !manifest.baseUrl || !manifest.models) {
-        return res.status(400).json({ success: false, error: 'Missing required fields: code, baseUrl, models' })
+        const manifest = req.body as ServiceManifest;
+        if (!manifest.code || !manifest.baseUrl || !manifest.models) {
+          return res.status(400).json({
+            success: false,
+            error: "Missing required fields: code, baseUrl, models",
+          });
+        }
+
+        // Register in ServiceRegistry
+        ServiceRegistry.register(manifest);
+
+        // Seed app, menus, views from manifest into DB
+        await seedRemoteServiceData(manifest);
+
+        // Run initial health check
+        await ServiceRegistry.checkHealth(manifest.code);
+
+        logger.info(
+          `Remote service registered: ${manifest.code} → ${manifest.baseUrl}`,
+        );
+        res.json({
+          success: true,
+          message: `Service "${manifest.code}" registered`,
+        });
+      } catch (error: any) {
+        logger.error("Service registration failed:", error);
+        res.status(500).json({
+          success: false,
+          error: error.message || "Registration failed",
+        });
       }
-
-      // Register in ServiceRegistry
-      ServiceRegistry.register(manifest)
-
-      // Seed app, menus, views from manifest into DB
-      await seedRemoteServiceData(manifest)
-
-      // Run initial health check
-      await ServiceRegistry.checkHealth(manifest.code)
-
-      logger.info(`Remote service registered: ${manifest.code} → ${manifest.baseUrl}`)
-      res.json({ success: true, message: `Service "${manifest.code}" registered` })
-    } catch (error: any) {
-      logger.error('Service registration failed:', error)
-      res.status(500).json({ success: false, error: error.message || 'Registration failed' })
-    }
-  })
+    },
+  );
 
   // DELETE /internal/services/:code — deregister a service
-  app.delete('/internal/services/:code', async (req: Request, res: Response) => {
-    try {
-      if (!verifyInternalSecret(req, res)) return
+  app.delete(
+    "/internal/services/:code",
+    async (req: Request, res: Response) => {
+      try {
+        if (!verifyInternalSecret(req, res)) return;
 
-      const { code } = req.params
-      const removed = ServiceRegistry.unregister(code)
+        const { code } = req.params;
+        const removed = ServiceRegistry.unregister(code);
 
-      if (!removed) {
-        return res.status(404).json({ success: false, error: `Service "${code}" not found` })
+        if (!removed) {
+          return res
+            .status(404)
+            .json({ success: false, error: `Service "${code}" not found` });
+        }
+
+        logger.info(`Remote service deregistered: ${code}`);
+        res.json({ success: true, message: `Service "${code}" deregistered` });
+      } catch (error: any) {
+        logger.error("Service deregistration failed:", error);
+        res.status(500).json({ success: false, error: error.message });
       }
-
-      logger.info(`Remote service deregistered: ${code}`)
-      res.json({ success: true, message: `Service "${code}" deregistered` })
-    } catch (error: any) {
-      logger.error('Service deregistration failed:', error)
-      res.status(500).json({ success: false, error: error.message })
-    }
-  })
+    },
+  );
 
   // GET /internal/services — list registered services + health
-  app.get('/internal/services', async (_req: Request, res: Response) => {
-    res.json({ success: true, data: ServiceRegistry.getSummary() })
-  })
+  app.get("/internal/services", async (_req: Request, res: Response) => {
+    res.json({ success: true, data: ServiceRegistry.getSummary() });
+  });
+
+  // POST /internal/services/verify — test connectivity from a remote service
+  app.post("/internal/services/verify", async (req: Request, res: Response) => {
+    // Verify internal secret
+    if (internalSecret && req.headers["x-internal-secret"] !== internalSecret) {
+      return res
+        .status(403)
+        .json({ success: false, error: "Invalid internal secret" });
+    }
+
+    const totalModules = ModelRegistry.list().length;
+    const remoteServices = ServiceRegistry.getSummary();
+
+    res.json({
+      success: true,
+      gateway: "Buildlish",
+      version: "1.0.0",
+      models: totalModules,
+      services: remoteServices.length,
+      timestamp: new Date().toISOString(),
+    });
+  });
 
   // Start periodic health checks for remote services
-  ServiceRegistry.startHealthChecks()
+  ServiceRegistry.startHealthChecks();
 
   // ── Gateway proxy — intercepts /api/v1/:model for remote service models ──
-  app.use(gatewayProxy(internalSecret))
+  app.use(gatewayProxy(internalSecret));
 
   /**
    * Seeds app, menus, and views from a remote service manifest into the DB.
    * Uses the same pattern as ModuleLoader.seedFromManifest().
    */
-  async function seedRemoteServiceData(manifest: ServiceManifest): Promise<void> {
+  async function seedRemoteServiceData(
+    manifest: ServiceManifest,
+  ): Promise<void> {
     // Seed app
     if (manifest.app) {
       try {
-        const AppModel = ModelRegistry.getAllModels().get('apps')
+        const AppModel = ModelRegistry.getAllModels().get("apps");
         if (AppModel) {
           const appData = {
             name: manifest.app.name || manifest.name,
@@ -166,172 +270,222 @@ export async function initializeWebModule(app: Application): Promise<void> {
             color: manifest.app.color,
             module: manifest.code,
             sequence: manifest.app.sequence,
-            status: 'active',
+            status: "active",
             category: manifest.app.category,
             description: manifest.app.description,
-          }
-          const existing: any[] = await AppModel.findAll({ where: { code: appData.code }, limit: 1 })
+          };
+          const existing: any[] = await AppModel.findAll({
+            where: { code: appData.code },
+            limit: 1,
+          });
           if (existing.length === 0) {
-            await AppModel.create(appData)
+            await AppModel.create(appData);
           } else {
-            await AppModel.update(existing[0].id, appData)
+            await AppModel.update(existing[0].id, appData);
           }
         }
       } catch (e: any) {
-        logger.warn(`Failed to seed app for service ${manifest.code}: ${e.message}`)
+        logger.warn(
+          `Failed to seed app for service ${manifest.code}: ${e.message}`,
+        );
       }
     }
 
     // Seed menus
     if (manifest.menus && manifest.menus.length > 0) {
       try {
-        const MenuModel = ModelRegistry.getAllModels().get('menus')
-        const AppModel = ModelRegistry.getAllModels().get('apps')
+        const MenuModel = ModelRegistry.getAllModels().get("menus");
+        const AppModel = ModelRegistry.getAllModels().get("apps");
         if (MenuModel) {
-          let appId: string | null = null
+          let appId: string | null = null;
           if (AppModel) {
-            const apps: any[] = await AppModel.findAll({ where: { code: manifest.code }, limit: 1 })
-            appId = apps[0]?.id || null
+            const apps: any[] = await AppModel.findAll({
+              where: { code: manifest.code },
+              limit: 1,
+            });
+            appId = apps[0]?.id || null;
           }
 
           for (const menuDef of manifest.menus as any[]) {
-            const isGroup = !!(menuDef.children && menuDef.children.length > 0)
+            const isGroup = !!(menuDef.children && menuDef.children.length > 0);
 
             const upsertMenu = async (data: any): Promise<any> => {
-              const existing: any[] = await MenuModel.findAll({ where: { code: data.code }, limit: 1 })
-              if (existing.length === 0) return await MenuModel.create(data)
-              const record = existing[0] as any
-              await MenuModel.update(record.id, data)
-              return { ...record, ...data, id: record.id }
-            }
+              const existing: any[] = await MenuModel.findAll({
+                where: { code: data.code },
+                limit: 1,
+              });
+              if (existing.length === 0) return await MenuModel.create(data);
+              const record = existing[0] as any;
+              await MenuModel.update(record.id, data);
+              return { ...record, ...data, id: record.id };
+            };
 
             if (isGroup) {
               const group = await upsertMenu({
-                name: menuDef.name, code: menuDef.code, sequence: menuDef.sequence,
-                level: 0, type: 'group', icon: menuDef.icon, is_active: true, app_id: appId,
+                name: menuDef.name,
+                code: menuDef.code,
+                sequence: menuDef.sequence,
+                level: 0,
+                type: "group",
+                icon: menuDef.icon,
+                is_active: true,
+                app_id: appId,
                 metadata: menuDef.metadata || { defaultOpen: false },
-              })
+              });
               if (group) {
                 for (const child of menuDef.children) {
                   await upsertMenu({
-                    name: child.name, code: child.code, model: child.model,
-                    view_id: child.view_id, view_type: child.view_type, icon: child.icon,
-                    sequence: child.sequence, parent_id: group.id, app_id: appId,
-                    level: 1, type: 'menu', action_type: 'view', is_active: true,
-                  })
+                    name: child.name,
+                    code: child.code,
+                    model: child.model,
+                    view_id: child.view_id,
+                    view_type: child.view_type,
+                    icon: child.icon,
+                    sequence: child.sequence,
+                    parent_id: group.id,
+                    app_id: appId,
+                    level: 1,
+                    type: "menu",
+                    action_type: "view",
+                    is_active: true,
+                  });
                 }
               }
             } else {
               await upsertMenu({
-                name: menuDef.name, code: menuDef.code, model: menuDef.model,
-                view_id: menuDef.view_id, view_type: menuDef.view_type, icon: menuDef.icon,
-                sequence: menuDef.sequence, level: 0, type: 'menu',
-                action_type: menuDef.model ? 'view' : undefined, is_active: true, app_id: appId,
-              })
+                name: menuDef.name,
+                code: menuDef.code,
+                model: menuDef.model,
+                view_id: menuDef.view_id,
+                view_type: menuDef.view_type,
+                icon: menuDef.icon,
+                sequence: menuDef.sequence,
+                level: 0,
+                type: "menu",
+                action_type: menuDef.model ? "view" : undefined,
+                is_active: true,
+                app_id: appId,
+              });
             }
           }
         }
       } catch (e: any) {
-        logger.warn(`Failed to seed menus for service ${manifest.code}: ${e.message}`)
+        logger.warn(
+          `Failed to seed menus for service ${manifest.code}: ${e.message}`,
+        );
       }
     }
 
     // Seed views
     if (manifest.views && manifest.views.length > 0) {
       try {
-        const ViewModel = ModelRegistry.getAllModels().get('views')
+        const ViewModel = ModelRegistry.getAllModels().get("views");
         if (ViewModel) {
           for (const viewData of manifest.views) {
-            const existing: any[] = await ViewModel.findAll({ where: { id: viewData.id }, limit: 1 })
+            const existing: any[] = await ViewModel.findAll({
+              where: { id: viewData.id },
+              limit: 1,
+            });
             if (existing.length > 0) {
-              await ViewModel.update(viewData.id, viewData)
+              await ViewModel.update(viewData.id, viewData);
             } else {
-              await ViewModel.create(viewData)
+              await ViewModel.create(viewData);
             }
           }
         }
       } catch (e: any) {
-        logger.warn(`Failed to seed views for service ${manifest.code}: ${e.message}`)
+        logger.warn(
+          `Failed to seed views for service ${manifest.code}: ${e.message}`,
+        );
       }
     }
   }
 
   // Password reset endpoint (for admin setup)
-  router.post('/api/auth/reset-password', async (req: Request, res: Response) => {
-    try {
-      const { userId, newPassword, adminKey } = req.body;
+  router.post(
+    "/api/auth/reset-password",
+    async (req: Request, res: Response) => {
+      try {
+        const { userId, newPassword, adminKey } = req.body;
 
-      // Validate admin key from environment (ADMIN_SETUP_KEY must be set)
-      const validAdminKey = process.env.ADMIN_SETUP_KEY;
-      if (!validAdminKey) {
-        logger.error('ADMIN_SETUP_KEY environment variable is not set. Password reset is disabled.');
-        return res.status(503).json({
+        // Validate admin key from environment (ADMIN_SETUP_KEY must be set)
+        const validAdminKey = process.env.ADMIN_SETUP_KEY;
+        if (!validAdminKey) {
+          logger.error(
+            "ADMIN_SETUP_KEY environment variable is not set. Password reset is disabled.",
+          );
+          return res.status(503).json({
+            success: false,
+            message:
+              "Password reset is not configured. Set ADMIN_SETUP_KEY environment variable.",
+          });
+        }
+        if (!adminKey || adminKey !== validAdminKey) {
+          return res.status(403).json({
+            success: false,
+            message: "Invalid admin key",
+          });
+        }
+
+        if (!userId || !newPassword) {
+          return res.status(400).json({
+            success: false,
+            message: "User ID and new password are required",
+          });
+        }
+
+        if (newPassword.length < 8) {
+          return res.status(400).json({
+            success: false,
+            message: "Password must be at least 8 characters long",
+          });
+        }
+
+        // Use AuthService to reset password
+        await AuthService.resetPassword(userId, newPassword);
+
+        res.json({
+          success: true,
+          message: "Password reset successfully",
+        });
+      } catch (error: any) {
+        logger.error("Password reset failed:", error);
+        res.status(500).json({
           success: false,
-          message: 'Password reset is not configured. Set ADMIN_SETUP_KEY environment variable.'
+          message: error.message || "Password reset failed",
         });
       }
-      if (!adminKey || adminKey !== validAdminKey) {
-        return res.status(403).json({
-          success: false,
-          message: 'Invalid admin key'
-        });
-      }
-
-      if (!userId || !newPassword) {
-        return res.status(400).json({
-          success: false,
-          message: 'User ID and new password are required'
-        });
-      }
-
-      if (newPassword.length < 8) {
-        return res.status(400).json({
-          success: false,
-          message: 'Password must be at least 8 characters long'
-        });
-      }
-
-      // Use AuthService to reset password
-      await AuthService.resetPassword(userId, newPassword);
-
-      res.json({
-        success: true,
-        message: 'Password reset successfully'
-      });
-
-    } catch (error: any) {
-      logger.error('Password reset failed:', error);
-      res.status(500).json({
-        success: false,
-        message: error.message || 'Password reset failed'
-      });
-    }
-  });
+    },
+  );
 
   // Authentication routes
-  router.post('/api/auth/login', async (req: Request, res: Response) => {
+  router.post("/api/auth/login", async (req: Request, res: Response) => {
     try {
       const { username, password, rememberMe } = req.body;
 
       if (!username || !password) {
         return res.status(400).json({
           success: false,
-          message: 'Username and password are required'
+          message: "Username and password are required",
         });
       }
 
       // Get session metadata from request
       const metadata = {
         ipAddress: req.ip,
-        userAgent: req.get('User-Agent'),
-        device: req.get('User-Agent')?.includes('Mobile') ? 'Mobile' : 'Desktop',
-        browser: req.get('User-Agent')?.includes('Chrome') ? 'Chrome' : 'Unknown'
+        userAgent: req.get("User-Agent"),
+        device: req.get("User-Agent")?.includes("Mobile")
+          ? "Mobile"
+          : "Desktop",
+        browser: req.get("User-Agent")?.includes("Chrome")
+          ? "Chrome"
+          : "Unknown",
       };
 
       // Use production AuthService
       const authResult = await AuthService.login(
         { username, password, rememberMe },
-        metadata
+        metadata,
       );
 
       res.json({
@@ -339,26 +493,25 @@ export async function initializeWebModule(app: Application): Promise<void> {
         token: authResult.token,
         refreshToken: authResult.refreshToken,
         user: authResult.user,
-        session: authResult.session
+        session: authResult.session,
       });
-
     } catch (error: any) {
-      logger.error('Login failed:', error);
+      logger.error("Login failed:", error);
       res.status(401).json({
         success: false,
-        message: error.message || 'Authentication failed'
+        message: error.message || "Authentication failed",
       });
     }
   });
 
-  router.post('/api/auth/refresh', async (req: Request, res: Response) => {
+  router.post("/api/auth/refresh", async (req: Request, res: Response) => {
     try {
       const { refreshToken } = req.body;
 
       if (!refreshToken) {
         return res.status(400).json({
           success: false,
-          message: 'Refresh token is required'
+          message: "Refresh token is required",
         });
       }
 
@@ -368,46 +521,45 @@ export async function initializeWebModule(app: Application): Promise<void> {
       res.json({
         success: true,
         token: result.token,
-        refreshToken: result.refreshToken
+        refreshToken: result.refreshToken,
       });
-
     } catch (error: any) {
-      logger.error('Token refresh failed:', error);
+      logger.error("Token refresh failed:", error);
       res.status(401).json({
         success: false,
-        message: error.message || 'Invalid or expired refresh token'
+        message: error.message || "Invalid or expired refresh token",
       });
     }
   });
 
-  router.post('/api/auth/logout', async (req: Request, res: Response) => {
+  router.post("/api/auth/logout", async (req: Request, res: Response) => {
     try {
       const authHeader = req.headers.authorization;
-      if (authHeader && authHeader.startsWith('Bearer ')) {
+      if (authHeader && authHeader.startsWith("Bearer ")) {
         const token = authHeader.substring(7);
         await AuthService.logout(token);
       }
 
       res.json({
         success: true,
-        message: 'Logged out successfully'
+        message: "Logged out successfully",
       });
     } catch (error: any) {
-      logger.error('Logout failed:', error);
+      logger.error("Logout failed:", error);
       res.status(500).json({
         success: false,
-        message: error.message || 'Internal server error'
+        message: error.message || "Internal server error",
       });
     }
   });
 
-  router.get('/api/auth/me', async (req: Request, res: Response) => {
+  router.get("/api/auth/me", async (req: Request, res: Response) => {
     try {
       const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
         return res.status(401).json({
           success: false,
-          message: 'No token provided'
+          message: "No token provided",
         });
       }
 
@@ -421,36 +573,48 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        user: user
+        user: user,
       });
-
     } catch (error: any) {
-      logger.error('Get user failed:', error);
+      logger.error("Get user failed:", error);
       res.status(401).json({
         success: false,
-        message: error.message || 'Invalid token'
+        message: error.message || "Invalid token",
       });
     }
   });
 
   // PUT /api/auth/profile — update own profile
-  router.put('/api/auth/profile', async (req: Request, res: Response) => {
+  router.put("/api/auth/profile", async (req: Request, res: Response) => {
     try {
       const authHeader = req.headers.authorization;
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, message: 'No token provided' });
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res
+          .status(401)
+          .json({ success: false, message: "No token provided" });
       }
 
       const token = authHeader.substring(7);
       const payload = await AuthService.verifyToken(token);
 
-      const UserModel = ModelRegistry.getAllModels().get('users');
+      const UserModel = ModelRegistry.getAllModels().get("users");
       if (!UserModel) {
-        return res.status(500).json({ success: false, message: 'User model not found' });
+        return res
+          .status(500)
+          .json({ success: false, message: "User model not found" });
       }
 
       // Whitelist editable fields (matches user.modal view definition)
-      const allowed = ['firstName', 'lastName', 'displayName', 'email', 'phone', 'jobTitle', 'languageId', 'timezoneId'];
+      const allowed = [
+        "firstName",
+        "lastName",
+        "displayName",
+        "email",
+        "phone",
+        "jobTitle",
+        "languageId",
+        "timezoneId",
+      ];
       const updates: Record<string, any> = {};
       for (const key of allowed) {
         if (req.body[key] !== undefined) {
@@ -459,7 +623,9 @@ export async function initializeWebModule(app: Application): Promise<void> {
       }
 
       if (Object.keys(updates).length === 0) {
-        return res.status(400).json({ success: false, message: 'No valid fields to update' });
+        return res
+          .status(400)
+          .json({ success: false, message: "No valid fields to update" });
       }
 
       await UserModel.update(payload.userId, updates);
@@ -467,139 +633,259 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({ success: true, data: profile });
     } catch (error: any) {
-      logger.error('Update profile failed:', error);
-      res.status(400).json({ success: false, error: { message: error.message || 'Update failed' } });
+      logger.error("Update profile failed:", error);
+      res.status(400).json({
+        success: false,
+        error: { message: error.message || "Update failed" },
+      });
     }
   });
 
   // Helper: get model class from registry by table name
   function getModelFromRegistry(tableName: string): any {
-    const models = ModelRegistry.getAllModels()
-    return models.get(tableName)
+    const models = ModelRegistry.getAllModels();
+    return models.get(tableName);
   }
 
-  // API routes
-  router.get('/api/menus', async (req: Request, res: Response) => {
+  // Get active languages for the current user's company (or all active if none configured)
+  router.get("/api/company-languages", async (req: Request, res: Response) => {
     try {
-      const MenuModel = getModelFromRegistry('menus')
+      const authHeader = req.headers.authorization;
+      if (!authHeader?.startsWith("Bearer ")) {
+        return res
+          .status(401)
+          .json({ success: false, error: "No token provided" });
+      }
+      const token = authHeader.substring(7);
+      const payload = await AuthService.verifyToken(token);
+
+      const LanguageModel = getModelFromRegistry("languages");
+      if (!LanguageModel) {
+        return res
+          .status(500)
+          .json({ success: false, error: "Language model not registered" });
+      }
+
+      // If user has a company, check for company-specific languages
+      if (payload.companyId) {
+        const CompanyModel = getModelFromRegistry("companies");
+        if (CompanyModel) {
+          const company = await CompanyModel.findById(payload.companyId);
+          const langIds = company?.languageIds || company?.languageids;
+          if (Array.isArray(langIds) && langIds.length > 0) {
+            // Fetch only company's active languages
+            const allLangs: any[] = await LanguageModel.findAll({
+              where: { status: "active" },
+              orderBy: { name: "asc" },
+              limit: 200,
+            });
+            const langSet = new Set(langIds);
+            const filtered = allLangs.filter((l: any) => langSet.has(l.id));
+            return res.json({ success: true, data: filtered });
+          }
+        }
+      }
+
+      // Fallback: all active languages
+      const langs = await LanguageModel.findAll({
+        where: { status: "active" },
+        orderBy: { name: "asc" },
+        limit: 200,
+      });
+      res.json({ success: true, data: langs });
+    } catch (error: any) {
+      res.status(500).json({
+        success: false,
+        error: error.message || "Failed to fetch languages",
+      });
+    }
+  });
+
+  // API routes
+  router.get("/api/menus", async (req: Request, res: Response) => {
+    try {
+      const MenuModel = getModelFromRegistry("menus");
       if (!MenuModel) {
-        return res.status(500).json({ success: false, error: 'Menu model not registered' })
+        return res
+          .status(500)
+          .json({ success: false, error: "Menu model not registered" });
       }
       const menus = await MenuModel.findAll({
         where: { is_active: true },
-        orderBy: { sequence: 'asc' },
-        limit: 500
-      })
+        orderBy: { sequence: "asc" },
+        limit: 500,
+      });
 
       res.json({
         success: true,
-        data: menus
+        data: menus,
       });
     } catch (error) {
-      logger.error('Failed to fetch menus:', error);
+      logger.error("Failed to fetch menus:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch menus'
+        error: "Failed to fetch menus",
       });
+    }
+  });
+
+  // In-memory view cache — all active views loaded once, refreshed every 2 minutes.
+  // Views are pre-enriched at cache time so request handlers just filter + return.
+  let _viewCache: { views: any[]; enriched: Map<string, any>; ts: number } | null = null;
+  const VIEW_CACHE_TTL = 120_000;
+  let _viewCachePromise: Promise<any[]> | null = null;
+
+  async function getAllViewsCached(): Promise<any[]> {
+    const now = Date.now();
+    if (_viewCache && now - _viewCache.ts < VIEW_CACHE_TTL)
+      return _viewCache.views;
+
+    // Deduplicate concurrent cache-miss requests (thundering herd protection)
+    if (_viewCachePromise) return _viewCachePromise;
+
+    _viewCachePromise = (async () => {
+      try {
+        const ViewModel = getModelFromRegistry("views");
+        if (!ViewModel) return [];
+
+        const allViews: any[] = await ViewModel.findAll({
+          where: { is_active: true },
+          orderBy: { sequence: "asc" },
+          limit: 500,
+        });
+
+        // Separate primary views from extension views
+        const primary = allViews.filter((v) => v.mode !== "extension");
+        const extensions = allViews.filter((v) => v.mode === "extension");
+
+        // Merge extensions into their parent views
+        if (extensions.length > 0) {
+          for (const parent of primary) {
+            const exts = extensions
+              .filter((e) => e.inherit_id === parent.id)
+              .sort((a, b) => (a.sequence || 10) - (b.sequence || 10));
+            if (exts.length > 0) {
+              parent.definition = ViewMerger.merge(parent.definition, exts);
+            }
+          }
+        }
+
+        // Pre-enrich all view definitions at cache time (not per request)
+        const enrichedMap = new Map<string, any>();
+        for (const v of primary) {
+          const def = enrichViewDefinition(v.definition);
+          if (!def.type) def.type = v.type;
+          if (!def.id) def.id = v.id;
+          if (!def.name) def.name = v.name;
+          enrichedMap.set(v.id, def);
+        }
+
+        _viewCache = { views: primary, enriched: enrichedMap, ts: Date.now() };
+        return primary;
+      } finally {
+        _viewCachePromise = null;
+      }
+    })();
+
+    return _viewCachePromise;
+  }
+
+  /** Get a pre-enriched view definition by view ID (O(1) from cache). */
+  function getEnrichedView(viewId: string): any | undefined {
+    return _viewCache?.enriched.get(viewId);
+  }
+
+  function findViewsForModel(views: any[], model: string): any[] {
+    const lower = model.toLowerCase();
+    let matched = views.filter((v: any) => v.model === model);
+    if (matched.length === 0) {
+      matched = views.filter((v: any) => v.model?.toLowerCase() === lower);
+    }
+    if (matched.length === 0) {
+      matched = views.filter((v: any) =>
+        v.id?.toLowerCase().startsWith(lower + "."),
+      );
+    }
+    return matched;
+  }
+
+  // Get all views, optionally filtered by ?model= query param
+  router.get("/api/views", async (req: Request, res: Response) => {
+    try {
+      const allViews = await getAllViewsCached();
+      const model = (req.query.model || "") as string;
+      const filtered = model ? findViewsForModel(allViews, model) : allViews;
+      const definitions = filtered.map((v: any) => {
+        // Use pre-enriched from cache, fallback to enriching on the fly
+        const cached = getEnrichedView(v.id);
+        if (cached) return { ...cached, _type: v.type, _id: v.id };
+        return { ...enrichViewDefinition(v.definition), _type: v.type, _id: v.id };
+      });
+      res.json({ success: true, data: definitions });
+    } catch (error: any) {
+      logger.error("Failed to fetch views:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch views" });
     }
   });
 
   // Get all views for a model (DB-only)
-  router.get('/api/views/:model', async (req: Request, res: Response) => {
+  router.get("/api/views/:model", async (req: Request, res: Response) => {
     try {
       const { model } = req.params;
-      const ViewModel = getModelFromRegistry('views')
-      if (!ViewModel) {
-        return res.status(500).json({ success: false, error: 'View model not registered' })
-      }
-
-      // Try exact model name first (e.g. "CrmLead"), then case-insensitive fallback
-      let views: any[] = await ViewModel.findAll({
-        where: { model, is_active: true },
-        orderBy: { sequence: 'asc' }
-      })
-
-      if (views.length === 0) {
-        // Fallback: search all active views and match case-insensitively
-        const allViews: any[] = await ViewModel.findAll({
-          where: { is_active: true },
-          orderBy: { sequence: 'asc' }
-        })
-        const lower = model.toLowerCase()
-        views = allViews.filter((v: any) => v.model?.toLowerCase() === lower)
-      }
-
-      const definitions = views.map((v: any) => enrichViewDefinition(v.definition))
-
-      res.json({
-        success: true,
-        data: definitions
+      const allViews = await getAllViewsCached();
+      const matched = findViewsForModel(allViews, model);
+      const definitions = matched.map((v: any) => {
+        // Use pre-enriched from cache, fallback to enriching on the fly
+        const cached = getEnrichedView(v.id);
+        if (cached) return cached;
+        const def = enrichViewDefinition(v.definition);
+        if (!def.type) def.type = v.type;
+        if (!def.id) def.id = v.id;
+        if (!def.name) def.name = v.name;
+        return def;
       });
+      res.json({ success: true, data: definitions });
     } catch (error: any) {
-      logger.error('Failed to fetch views:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to fetch views',
-        detail: error?.message || String(error)
-      });
+      logger.error("Failed to fetch views:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch views" });
     }
   });
 
   // Get specific view for a model (DB-only)
-  router.get('/api/views/:model/:type', async (req: Request, res: Response) => {
+  router.get("/api/views/:model/:type", async (req: Request, res: Response) => {
     try {
       const { model, type } = req.params;
-      const ViewModel = getModelFromRegistry('views')
-      if (!ViewModel) {
-        return res.status(500).json({ success: false, error: 'View model not registered' })
+      const allViews = await getAllViewsCached();
+      const lower = model.toLowerCase();
+      const viewId = `${lower}.${type}`;
+
+      const view =
+        allViews.find((v: any) => v.id === viewId) ||
+        allViews.find((v: any) => v.model === model && v.type === type) ||
+        allViews.find(
+          (v: any) => v.model?.toLowerCase() === lower && v.type === type,
+        ) ||
+        allViews.find(
+          (v: any) =>
+            v.id?.toLowerCase().startsWith(lower + ".") && v.type === type,
+        );
+
+      if (!view) {
+        return res
+          .status(404)
+          .json({ success: false, error: `View ${viewId} not found` });
       }
 
-      // Try exact view ID first: "company.list"
-      const lower = model.toLowerCase()
-      const viewId = `${lower}.${type}`
-
-      let results: any[] = await ViewModel.findAll({
-        where: { id: viewId },
-        limit: 1
-      })
-
-      if (results.length === 0) {
-        // Try exact model name match (preserves casing like "WebTheme")
-        results = await ViewModel.findAll({
-          where: { model, type, is_active: true },
-          limit: 1
-        })
-      }
-
-      if (results.length === 0) {
-        // Try case-insensitive model match via all views for this type
-        const allViews: any[] = await ViewModel.findAll({
-          where: { type, is_active: true }
-        })
-        const match = allViews.find((v: any) =>
-          v.model?.toLowerCase() === lower
-        )
-        if (match) results = [match]
-      }
-
-      if (results.length === 0) {
-        return res.status(404).json({
-          success: false,
-          error: `View ${viewId} not found`
-        });
-      }
-
-      res.json({
-        success: true,
-        data: enrichViewDefinition(results[0].definition)
-      });
+      // Use pre-enriched from cache, fallback to enriching on the fly
+      const cached = getEnrichedView(view.id);
+      const def = cached || enrichViewDefinition(view.definition);
+      if (!def.type) def.type = view.type;
+      if (!def.id) def.id = view.id;
+      if (!def.name) def.name = view.name;
+      res.json({ success: true, data: def });
     } catch (error: any) {
-      logger.error('Failed to fetch view:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to fetch view',
-        detail: error?.message || String(error)
-      });
+      logger.error("Failed to fetch view:", error);
+      res.status(500).json({ success: false, error: "Failed to fetch view" });
     }
   });
 
@@ -611,99 +897,137 @@ export async function initializeWebModule(app: Application): Promise<void> {
   function buildDomainClauses(
     domain: any[],
     params: any[],
-    startParam: number
+    startParam: number,
   ): { clauses: string[]; params: any[]; nextParam: number } {
-    const clauses: string[] = []
-    let paramCount = startParam
+    const clauses: string[] = [];
+    let paramCount = startParam;
 
-    const VALID_OPERATORS = ['=', '!=', '>', '<', '>=', '<=', 'like', 'ilike', 'in', 'not in', 'is null', 'is not null']
-    const SAFE_FIELD = /^[a-zA-Z_][a-zA-Z0-9_.]*$/
+    const VALID_OPERATORS = [
+      "=",
+      "!=",
+      ">",
+      "<",
+      ">=",
+      "<=",
+      "like",
+      "ilike",
+      "in",
+      "not in",
+      "is null",
+      "is not null",
+    ];
+    const SAFE_FIELD = /^[a-zA-Z_][a-zA-Z0-9_.]*$/;
 
     for (const condition of domain) {
-      if (!Array.isArray(condition) || condition.length < 2) continue
+      if (!Array.isArray(condition) || condition.length < 2) continue;
 
-      const [field, operator, value] = condition
-      const op = String(operator).toLowerCase()
+      const [field, operator, value] = condition;
+      const op = String(operator).toLowerCase();
 
-      if (!SAFE_FIELD.test(field)) continue
-      if (!VALID_OPERATORS.includes(op)) continue
+      if (!SAFE_FIELD.test(field)) continue;
+      if (!VALID_OPERATORS.includes(op)) continue;
 
-      if (op === 'is null') {
-        clauses.push(`${field} IS NULL`)
-      } else if (op === 'is not null') {
-        clauses.push(`${field} IS NOT NULL`)
-      } else if (op === 'in' || op === 'not in') {
-        const arr = Array.isArray(value) ? value : [value]
-        const placeholders = arr.map(() => { paramCount++; return `$${paramCount}` })
-        clauses.push(`${field} ${op === 'in' ? 'IN' : 'NOT IN'} (${placeholders.join(', ')})`)
-        params.push(...arr)
-      } else if (op === 'like' || op === 'ilike') {
-        paramCount++
-        clauses.push(`${field} ${op.toUpperCase()} $${paramCount}`)
-        params.push(value)
-      } else if (op === '!=') {
-        paramCount++
-        clauses.push(`${field} != $${paramCount}`)
-        params.push(value)
+      if (op === "is null") {
+        clauses.push(`${field} IS NULL`);
+      } else if (op === "is not null") {
+        clauses.push(`${field} IS NOT NULL`);
+      } else if (op === "in" || op === "not in") {
+        const arr = Array.isArray(value) ? value : [value];
+        const placeholders = arr.map(() => {
+          paramCount++;
+          return `$${paramCount}`;
+        });
+        clauses.push(
+          `${field} ${op === "in" ? "IN" : "NOT IN"} (${placeholders.join(", ")})`,
+        );
+        params.push(...arr);
+      } else if (op === "like" || op === "ilike") {
+        paramCount++;
+        clauses.push(`${field} ${op.toUpperCase()} $${paramCount}`);
+        params.push(value);
+      } else if (op === "!=") {
+        if (value === null || value === undefined) {
+          clauses.push(`${field} IS NOT NULL`);
+        } else {
+          paramCount++;
+          clauses.push(`(${field} IS NULL OR ${field} != $${paramCount})`);
+          params.push(value);
+        }
+      } else if (op === "=" && (value === null || value === undefined)) {
+        clauses.push(`${field} IS NULL`);
       } else {
-        paramCount++
-        clauses.push(`${field} ${op} $${paramCount}`)
-        params.push(value)
+        paramCount++;
+        clauses.push(`${field} ${op} $${paramCount}`);
+        params.push(value);
       }
     }
 
-    return { clauses, params, nextParam: paramCount }
+    return { clauses, params, nextParam: paramCount };
   }
 
   // Get actions bound to a model (optionally filtered by view type)
-  router.get('/api/actions/:model', async (req: Request, res: Response) => {
+  router.get("/api/actions/:model", async (req: Request, res: Response) => {
     try {
-      const { model } = req.params
-      const { viewType } = req.query
-      const ActionModel = getModelFromRegistry('actions')
+      const { model } = req.params;
+      const { viewType } = req.query;
+      const ActionModel = getModelFromRegistry("actions");
       if (!ActionModel) {
-        return res.json({ success: true, data: [] })
+        return res.json({ success: true, data: [] });
       }
 
       // Normalize model name to PascalCase for matching
-      const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1)
+      const normalizedModel = model.charAt(0).toUpperCase() + model.slice(1);
 
       const actions = await ActionModel.findAll({
         where: { bindingModel: normalizedModel, isActive: true },
-        orderBy: { sequence: 'asc' }
-      })
+        orderBy: { sequence: "asc" },
+      });
 
       // Filter by view type if specified
-      let filtered = actions as any[]
+      let filtered = actions as any[];
       if (viewType) {
         filtered = filtered.filter((a: any) => {
-          if (!a.bindingViewTypes || a.bindingViewTypes.length === 0) return true
-          return a.bindingViewTypes.includes(String(viewType))
-        })
+          if (!a.bindingViewTypes || a.bindingViewTypes.length === 0)
+            return true;
+          return a.bindingViewTypes.includes(String(viewType));
+        });
       }
 
-      res.json({ success: true, data: filtered })
+      res.json({ success: true, data: filtered });
     } catch (error) {
-      logger.error('Failed to fetch actions:', error)
-      res.status(500).json({ success: false, error: 'Failed to fetch actions' })
+      logger.error("Failed to fetch actions:", error);
+      res
+        .status(500)
+        .json({ success: false, error: "Failed to fetch actions" });
     }
-  })
+  });
 
   // Model data API - supports search, domain filters, pagination, sorting
-  router.get('/api/data/:model', async (req: Request, res: Response) => {
+  router.get("/api/data/:model", async (req: Request, res: Response) => {
     try {
       const { model } = req.params;
-      const { page = 1, limit = 20, sort, filter, search, domain, search_fields } = req.query;
+      const {
+        page = 1,
+        limit = 20,
+        sort,
+        filter,
+        search,
+        domain,
+        search_fields,
+      } = req.query;
 
       // Get model from registry
       const models = ModelRegistry.getAllModels();
       const ModelClass = resolveModel(models, model);
 
       if (!ModelClass) {
-        logger.error(`Model ${model} not found in registry. Available models:`, Array.from(models.keys()));
+        logger.error(
+          `Model ${model} not found in registry. Available models:`,
+          Array.from(models.keys()),
+        );
         return res.status(404).json({
           success: false,
-          error: `Model ${model} not found`
+          error: `Model ${model} not found`,
         });
       }
 
@@ -721,16 +1045,23 @@ export async function initializeWebModule(app: Application): Promise<void> {
             limit: limitNum,
             offset: (pageNum - 1) * limitNum,
             orderBy: sort ? JSON.parse(sort as string) : undefined,
-            where
+            where,
           }),
-          ModelClass.count(where)
+          ModelClass.count(where),
         ]);
 
         const totalPages = Math.ceil(total / limitNum);
         return res.json({
           success: true,
           data,
-          meta: { total, page: pageNum, limit: limitNum, pages: totalPages, hasNext: pageNum < totalPages, hasPrevious: pageNum > 1 }
+          meta: {
+            total,
+            page: pageNum,
+            limit: limitNum,
+            pages: totalPages,
+            hasNext: pageNum < totalPages,
+            hasPrevious: pageNum > 1,
+          },
         });
       }
 
@@ -753,10 +1084,23 @@ export async function initializeWebModule(app: Application): Promise<void> {
         let searchableFields: string[] = [];
 
         if (search_fields) {
-          searchableFields = String(search_fields).split(',').map(f => f.trim());
+          searchableFields = String(search_fields)
+            .split(",")
+            .map((f) => f.trim());
         } else if (ModelClass.schema) {
-          const TEXT_TYPES = ['string', 'text', 'char', 'varchar', 'email', 'phone', 'url', 'slug']
-          for (const [fieldName, fieldDef] of Object.entries(ModelClass.schema) as [string, any][]) {
+          const TEXT_TYPES = [
+            "string",
+            "text",
+            "char",
+            "varchar",
+            "email",
+            "phone",
+            "url",
+            "slug",
+          ];
+          for (const [fieldName, fieldDef] of Object.entries(
+            ModelClass.schema,
+          ) as [string, any][]) {
             if (TEXT_TYPES.includes(fieldDef.type)) {
               searchableFields.push(fieldName);
             }
@@ -769,7 +1113,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
             extraParams.push(searchStr);
             return `${field} ILIKE $${paramCounter}`;
           });
-          whereParts.push(`(${searchClauses.join(' OR ')})`);
+          whereParts.push(`(${searchClauses.join(" OR ")})`);
         }
       }
 
@@ -778,12 +1122,16 @@ export async function initializeWebModule(app: Application): Promise<void> {
         try {
           const domainArr = JSON.parse(String(domain));
           if (Array.isArray(domainArr)) {
-            const { clauses, nextParam } = buildDomainClauses(domainArr, extraParams, paramCounter);
+            const { clauses, nextParam } = buildDomainClauses(
+              domainArr,
+              extraParams,
+              paramCounter,
+            );
             paramCounter = nextParam;
             whereParts.push(...clauses);
           }
         } catch (e) {
-          logger.warn('Invalid domain filter format:', domain);
+          logger.warn("Invalid domain filter format:", domain);
         }
       }
 
@@ -801,7 +1149,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
             }
           }
         } catch (e) {
-          logger.warn('Invalid filter format:', filter);
+          logger.warn("Invalid filter format:", filter);
         }
       }
 
@@ -812,14 +1160,14 @@ export async function initializeWebModule(app: Application): Promise<void> {
       // Add soft delete baseline (same as BaseModel does)
       const baseClauses: string[] = [];
       if (ModelClass.options?.softDelete !== false) {
-        baseClauses.push('deleted_at IS NULL');
+        baseClauses.push("deleted_at IS NULL");
       }
 
       const allClauses = [...baseClauses, ...whereParts];
       const allParams = [...extraParams];
 
       if (allClauses.length > 0) {
-        const whereStr = ` WHERE ${allClauses.join(' AND ')}`;
+        const whereStr = ` WHERE ${allClauses.join(" AND ")}`;
         sql += whereStr;
         countSql += whereStr;
       }
@@ -828,10 +1176,12 @@ export async function initializeWebModule(app: Application): Promise<void> {
       if (sort) {
         try {
           const sortObj = JSON.parse(sort as string);
-          const orderClauses = Object.entries(sortObj)
-            .map(([field, dir]) => `${field} ${String(dir).toUpperCase() === 'DESC' ? 'DESC' : 'ASC'}`);
+          const orderClauses = Object.entries(sortObj).map(
+            ([field, dir]) =>
+              `${field} ${String(dir).toUpperCase() === "DESC" ? "DESC" : "ASC"}`,
+          );
           if (orderClauses.length > 0) {
-            sql += ` ORDER BY ${orderClauses.join(', ')}`;
+            sql += ` ORDER BY ${orderClauses.join(", ")}`;
           }
         } catch (e) {
           // Ignore invalid sort
@@ -853,26 +1203,36 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       // Count query uses only the WHERE params (not LIMIT/OFFSET)
       const countParams = allParams.slice(0, allParams.length - 2);
-      const countResult = await db.getOne<{ count: string }>(countSql, countParams);
-      const total = parseInt(countResult?.count || '0', 10);
+      const countResult = await db.getOne<{ count: string }>(
+        countSql,
+        countParams,
+      );
+      const total = parseInt(countResult?.count || "0", 10);
 
       const totalPages = Math.ceil(total / limitNum);
 
       res.json({
         success: true,
         data,
-        meta: { total, page: pageNum, limit: limitNum, pages: totalPages, hasNext: pageNum < totalPages, hasPrevious: pageNum > 1 }
+        meta: {
+          total,
+          page: pageNum,
+          limit: limitNum,
+          pages: totalPages,
+          hasNext: pageNum < totalPages,
+          hasPrevious: pageNum > 1,
+        },
       });
     } catch (error) {
-      logger.error('Failed to fetch data:', error);
+      logger.error("Failed to fetch data:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch data'
+        error: "Failed to fetch data",
       });
     }
   });
 
-  router.get('/api/data/:model/:id', async (req: Request, res: Response) => {
+  router.get("/api/data/:model/:id", async (req: Request, res: Response) => {
     try {
       const { model, id } = req.params;
 
@@ -882,7 +1242,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       if (!ModelClass) {
         return res.status(404).json({
           success: false,
-          error: `Model ${model} not found`
+          error: `Model ${model} not found`,
         });
       }
 
@@ -891,24 +1251,166 @@ export async function initializeWebModule(app: Application): Promise<void> {
       if (!record) {
         return res.status(404).json({
           success: false,
-          error: 'Record not found'
+          error: "Record not found",
         });
+      }
+
+      // Expand FK fields: replace raw UUIDs with { id, name } for many2one display
+      const schema = ModelClass.schema || {};
+      const allModels = ModelRegistry.getAllModels();
+      for (const [field, def] of Object.entries(schema) as [string, any][]) {
+        if (!def.reference?.table || field === "id") continue;
+        const val = (record as any)[field];
+        if (!val || typeof val !== "string" || val.length <= 8) continue;
+        const RelatedModel = allModels.get(def.reference.table);
+        if (!RelatedModel) continue;
+        const relSchema = (RelatedModel as any).schema || {};
+        const displayField = relSchema.name
+          ? "name"
+          : relSchema.code
+            ? "code"
+            : null;
+        if (!displayField) continue;
+        try {
+          const related = await RelatedModel.findById(val);
+          if (related) {
+            (record as any)[field] = {
+              id: val,
+              name: (related as any)[displayField],
+            };
+          }
+        } catch {}
       }
 
       res.json({
         success: true,
-        data: record
+        data: record,
       });
     } catch (error) {
-      logger.error('Failed to fetch record:', error);
+      logger.error("Failed to fetch record:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch record'
+        error: "Failed to fetch record",
       });
     }
   });
 
-  router.post('/api/data/:model', async (req: Request, res: Response) => {
+  // POST /api/data/:model/search — Server-side advanced search
+  router.post(
+    "/api/data/:model/search",
+    async (req: Request, res: Response) => {
+      try {
+        const { model } = req.params;
+        const models = ModelRegistry.getAllModels();
+        const ModelClass = resolveModel(models, model);
+
+        if (!ModelClass) {
+          return res
+            .status(404)
+            .json({ success: false, error: `Model ${model} not found` });
+        }
+
+        const result = await handleSearch(ModelClass, req, {
+          prefix: "/api/data",
+          enableAuth: false,
+          enableValidation: false,
+          enablePagination: true,
+          enableSorting: true,
+          enableFiltering: true,
+          defaultLimit: 20,
+        });
+
+        res.json(result);
+      } catch (error) {
+        logger.error("Search failed:", error);
+        res.status(500).json({
+          success: false,
+          error: error instanceof Error ? error.message : "Search failed",
+        });
+      }
+    },
+  );
+
+  /**
+   * Parse PostgreSQL / validation errors into user-friendly messages.
+   * Returns { status, message, field? } for the API response.
+   */
+  function parseDbError(error: any): {
+    status: number;
+    message: string;
+    field?: string;
+  } {
+    const msg = error?.message || "";
+    const code = error?.code; // PG error code
+
+    // NOT NULL violation: "null value in column "purchasedate" ... violates not-null constraint"
+    if (code === "23502" || msg.includes("violates not-null constraint")) {
+      const colMatch = msg.match(/column\s+"(\w+)"/);
+      const field = colMatch?.[1] || undefined;
+      return {
+        status: 400,
+        message: field
+          ? `Field "${field}" is required`
+          : "A required field is missing",
+        field,
+      };
+    }
+
+    // UNIQUE violation: "duplicate key value violates unique constraint"
+    if (code === "23505" || msg.includes("violates unique constraint")) {
+      const detailMatch = (error?.detail || "").match(
+        /Key \((.+?)\)=\((.+?)\)/,
+      );
+      const field = detailMatch?.[1] || undefined;
+      const value = detailMatch?.[2] || undefined;
+      return {
+        status: 409,
+        message: field
+          ? `A record with this ${field} already exists${value ? ` (${value})` : ""}`
+          : "A record with these values already exists",
+        field,
+      };
+    }
+
+    // FK violation: "insert or update on table ... violates foreign key constraint"
+    if (code === "23503" || msg.includes("violates foreign key constraint")) {
+      const detailMatch = (error?.detail || "").match(
+        /Key \((.+?)\)=\((.+?)\)/,
+      );
+      const field = detailMatch?.[1] || undefined;
+      return {
+        status: 400,
+        message: field
+          ? `Invalid reference for field "${field}" — the related record does not exist`
+          : "Invalid reference — the related record does not exist",
+        field,
+      };
+    }
+
+    // CHECK constraint violation
+    if (code === "23514" || msg.includes("violates check constraint")) {
+      return {
+        status: 400,
+        message: "Value does not satisfy validation rules",
+      };
+    }
+
+    // Data type / value errors
+    if (code === "22P02" || msg.includes("invalid input syntax")) {
+      const typeMatch = msg.match(/invalid input syntax for (?:type )?(\w+)/);
+      return {
+        status: 400,
+        message: typeMatch
+          ? `Invalid value — expected ${typeMatch[1]}`
+          : "Invalid value format",
+      };
+    }
+
+    // Fallback
+    return { status: 500, message: msg || "An unexpected error occurred" };
+  }
+
+  router.post("/api/data/:model", async (req: Request, res: Response) => {
     try {
       const { model } = req.params;
       const data = req.body;
@@ -918,10 +1420,13 @@ export async function initializeWebModule(app: Application): Promise<void> {
       const ModelClass = resolveModel(models, model);
 
       if (!ModelClass) {
-        logger.error(`Model ${model} not found in registry. Available models:`, Array.from(models.keys()));
+        logger.error(
+          `Model ${model} not found in registry. Available models:`,
+          Array.from(models.keys()),
+        );
         return res.status(404).json({
           success: false,
-          error: `Model ${model} not found`
+          error: `Model ${model} not found`,
         });
       }
 
@@ -939,18 +1444,20 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        data: result
+        data: result,
       });
-    } catch (error) {
-      logger.error('Failed to create data:', error);
-      res.status(500).json({
+    } catch (error: any) {
+      logger.error("Failed to create data:", error);
+      const parsed = parseDbError(error);
+      res.status(parsed.status).json({
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to create data'
+        error: parsed.message,
+        field: parsed.field,
       });
     }
   });
 
-  router.put('/api/data/:model/:id', async (req: Request, res: Response) => {
+  router.put("/api/data/:model/:id", async (req: Request, res: Response) => {
     try {
       const { model, id } = req.params;
       const data = req.body;
@@ -962,7 +1469,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       if (!ModelClass) {
         return res.status(404).json({
           success: false,
-          error: `Model ${model} not found`
+          error: `Model ${model} not found`,
         });
       }
 
@@ -970,19 +1477,21 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        data: result
+        data: result,
       });
-    } catch (error) {
-      logger.error('Failed to update data:', error);
-      res.status(500).json({
+    } catch (error: any) {
+      logger.error("Failed to update data:", error);
+      const parsed = parseDbError(error);
+      res.status(parsed.status).json({
         success: false,
-        error: 'Failed to update data'
+        error: parsed.message,
+        field: parsed.field,
       });
     }
   });
 
   // PATCH /api/data/:model/:id — partial update (same as PUT, for drag-and-drop etc.)
-  router.patch('/api/data/:model/:id', async (req: Request, res: Response) => {
+  router.patch("/api/data/:model/:id", async (req: Request, res: Response) => {
     try {
       const { model, id } = req.params;
       const data = req.body;
@@ -993,7 +1502,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       if (!ModelClass) {
         return res.status(404).json({
           success: false,
-          error: `Model ${model} not found`
+          error: `Model ${model} not found`,
         });
       }
 
@@ -1001,18 +1510,20 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        data: result
+        data: result,
       });
-    } catch (error) {
-      logger.error('Failed to update data:', error);
-      res.status(500).json({
+    } catch (error: any) {
+      logger.error("Failed to update data:", error);
+      const parsed = parseDbError(error);
+      res.status(parsed.status).json({
         success: false,
-        error: 'Failed to update data'
+        error: parsed.message,
+        field: parsed.field,
       });
     }
   });
 
-  router.delete('/api/data/:model/:id', async (req: Request, res: Response) => {
+  router.delete("/api/data/:model/:id", async (req: Request, res: Response) => {
     try {
       const { model, id } = req.params;
 
@@ -1023,7 +1534,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
       if (!ModelClass) {
         return res.status(404).json({
           success: false,
-          error: `Model ${model} not found`
+          error: `Model ${model} not found`,
         });
       }
 
@@ -1031,44 +1542,54 @@ export async function initializeWebModule(app: Application): Promise<void> {
 
       res.json({
         success: true,
-        message: 'Record deleted successfully'
+        message: "Record deleted successfully",
       });
     } catch (error) {
-      logger.error('Failed to delete data:', error);
+      logger.error("Failed to delete data:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to delete data'
+        error: "Failed to delete data",
       });
     }
   });
 
   // Toggle app status (activate / deactivate)
-  router.patch('/api/apps/:code/toggle', async (req: Request, res: Response) => {
-    try {
-      const { code } = req.params
-      const AppModel = getModelFromRegistry('apps')
-      if (!AppModel) {
-        return res.status(500).json({ success: false, error: 'App model not registered' })
+  router.patch(
+    "/api/apps/:code/toggle",
+    async (req: Request, res: Response) => {
+      try {
+        const { code } = req.params;
+        const AppModel = getModelFromRegistry("apps");
+        if (!AppModel) {
+          return res
+            .status(500)
+            .json({ success: false, error: "App model not registered" });
+        }
+        const results = await AppModel.findAll({ where: { code }, limit: 1 });
+        if (results.length === 0) {
+          return res
+            .status(404)
+            .json({ success: false, error: "App not found" });
+        }
+        const app = results[0] as any;
+        const newStatus = app.status === "active" ? "inactive" : "active";
+        await AppModel.update(app.id, { status: newStatus });
+        res.json({
+          success: true,
+          message: `App ${newStatus === "active" ? "activated" : "deactivated"} successfully`,
+        });
+      } catch (error) {
+        logger.error("Failed to toggle app:", error);
+        res.status(500).json({ success: false, error: "Failed to toggle app" });
       }
-      const results = await AppModel.findAll({ where: { code }, limit: 1 })
-      if (results.length === 0) {
-        return res.status(404).json({ success: false, error: 'App not found' })
-      }
-      const app = results[0] as any
-      const newStatus = app.status === 'active' ? 'inactive' : 'active'
-      await AppModel.update(app.id, { status: newStatus })
-      res.json({ success: true, message: `App ${newStatus === 'active' ? 'activated' : 'deactivated'} successfully` })
-    } catch (error) {
-      logger.error('Failed to toggle app:', error)
-      res.status(500).json({ success: false, error: 'Failed to toggle app' })
-    }
-  })
+    },
+  );
 
   // Addon management endpoints
-  router.get('/api/addons', async (req: Request, res: Response) => {
+  router.get("/api/addons", async (req: Request, res: Response) => {
     try {
       const addonLoader = AddonLoader.getInstance();
-      const addons = addonLoader.getAllAddons().map(addon => ({
+      const addons = addonLoader.getAllAddons().map((addon) => ({
         name: addon.manifest.name,
         version: addon.manifest.version,
         description: addon.manifest.description,
@@ -1076,102 +1597,111 @@ export async function initializeWebModule(app: Application): Promise<void> {
         enabled: addon.enabled,
         models: Array.from(addon.models.keys()),
         views: Array.from(addon.views.keys()),
-        routes: Array.from(addon.routes.keys())
+        routes: Array.from(addon.routes.keys()),
       }));
 
       res.json({
         success: true,
-        data: addons
+        data: addons,
       });
     } catch (error) {
-      logger.error('Failed to fetch addons:', error);
+      logger.error("Failed to fetch addons:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to fetch addons'
+        error: "Failed to fetch addons",
       });
     }
   });
 
-  router.post('/api/addons/:name/enable', async (req: Request, res: Response) => {
-    try {
-      const { name } = req.params;
-      const addonLoader = AddonLoader.getInstance();
-      await addonLoader.enableAddon(name);
+  router.post(
+    "/api/addons/:name/enable",
+    async (req: Request, res: Response) => {
+      try {
+        const { name } = req.params;
+        const addonLoader = AddonLoader.getInstance();
+        await addonLoader.enableAddon(name);
 
-      res.json({
-        success: true,
-        message: `Addon ${name} enabled successfully`
-      });
-    } catch (error) {
-      logger.error('Failed to enable addon:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to enable addon'
-      });
-    }
-  });
+        res.json({
+          success: true,
+          message: `Addon ${name} enabled successfully`,
+        });
+      } catch (error) {
+        logger.error("Failed to enable addon:", error);
+        res.status(500).json({
+          success: false,
+          error: "Failed to enable addon",
+        });
+      }
+    },
+  );
 
-  router.post('/api/addons/:name/disable', async (req: Request, res: Response) => {
-    try {
-      const { name } = req.params;
-      const addonLoader = AddonLoader.getInstance();
-      await addonLoader.disableAddon(name);
+  router.post(
+    "/api/addons/:name/disable",
+    async (req: Request, res: Response) => {
+      try {
+        const { name } = req.params;
+        const addonLoader = AddonLoader.getInstance();
+        await addonLoader.disableAddon(name);
 
-      res.json({
-        success: true,
-        message: `Addon ${name} disabled successfully`
-      });
-    } catch (error) {
-      logger.error('Failed to disable addon:', error);
-      res.status(500).json({
-        success: false,
-        error: 'Failed to disable addon'
-      });
-    }
-  });
+        res.json({
+          success: true,
+          message: `Addon ${name} disabled successfully`,
+        });
+      } catch (error) {
+        logger.error("Failed to disable addon:", error);
+        res.status(500).json({
+          success: false,
+          error: "Failed to disable addon",
+        });
+      }
+    },
+  );
 
-  router.post('/api/addons/reload', async (req: Request, res: Response) => {
+  router.post("/api/addons/reload", async (req: Request, res: Response) => {
     try {
       const addonLoader = AddonLoader.getInstance();
       await addonLoader.loadAddons();
 
       res.json({
         success: true,
-        message: 'Addons reloaded successfully'
+        message: "Addons reloaded successfully",
       });
     } catch (error) {
-      logger.error('Failed to reload addons:', error);
+      logger.error("Failed to reload addons:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to reload addons'
+        error: "Failed to reload addons",
       });
     }
   });
 
   // Module discovery endpoint
-  router.get('/api/modules', async (req: Request, res: Response) => {
+  router.get("/api/modules", async (req: Request, res: Response) => {
     try {
-      const fs = await import('fs');
-      const path = await import('path');
+      const fs = await import("fs");
+      const path = await import("path");
 
       const modules: any[] = [];
       // The server runs from /modules/web — go up to the project root
-      const projectRoot = process.cwd().endsWith('/modules/web') ?
-        path.resolve(process.cwd(), '../..') :
-        process.cwd();
-      const modulesPath = path.join(projectRoot, 'modules');
-      const addonsPath = path.join(projectRoot, 'addons');
+      const projectRoot = process.cwd().endsWith("/modules/web")
+        ? path.resolve(process.cwd(), "../..")
+        : process.cwd();
+      const modulesPath = path.join(projectRoot, "modules");
+      const addonsPath = path.join(projectRoot, "addons");
 
       logger.info(`Module discovery paths:`, {
         projectRoot,
         modulesPath,
         addonsPath,
         modulesExists: fs.existsSync(modulesPath),
-        addonsExists: fs.existsSync(addonsPath)
+        addonsExists: fs.existsSync(addonsPath),
       });
 
       // Helper function to discover modules from a directory
-      const discoverModules = async (basePath: string, sourceType: 'core' | 'addon') => {
+      const discoverModules = async (
+        basePath: string,
+        sourceType: "core" | "addon",
+      ) => {
         if (!fs.existsSync(basePath)) return;
 
         const items = fs.readdirSync(basePath);
@@ -1183,56 +1713,77 @@ export async function initializeWebModule(app: Application): Promise<void> {
           if (stat.isDirectory()) {
             try {
               // Look for package.json to get module metadata
-              const packageJsonPath = path.join(itemPath, 'package.json');
-              const manifestPath = path.join(itemPath, 'manifest.json');
+              const packageJsonPath = path.join(itemPath, "package.json");
+              const manifestPath = path.join(itemPath, "manifest.json");
 
               let moduleInfo: any = {
                 id: item,
                 name: item.charAt(0).toUpperCase() + item.slice(1),
-                version: '1.0.0',
+                version: "1.0.0",
                 description: `${item.charAt(0).toUpperCase() + item.slice(1)} module`,
-                status: 'installed',
+                status: "installed",
                 enabled: true,
-                category: sourceType === 'core' ? 'System' : 'Business',
-                author: 'Tedred ERP',
+                category: sourceType === "core" ? "System" : "Business",
+                author: "Buildlish",
                 dependencies: [],
                 models: [],
                 fields: {},
                 views: [],
-                size: '0 MB',
-                lastUpdated: new Date().toISOString().split('T')[0]
+                size: "0 MB",
+                lastUpdated: new Date().toISOString().split("T")[0],
               };
 
               // Read package.json if it exists
               if (fs.existsSync(packageJsonPath)) {
-                const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-                moduleInfo.name = packageJson.name?.replace('@tedred/module-', '') || moduleInfo.name;
+                const packageJson = JSON.parse(
+                  fs.readFileSync(packageJsonPath, "utf8"),
+                );
+                moduleInfo.name =
+                  packageJson.name?.replace("@buildlish/module-", "") ||
+                  moduleInfo.name;
                 moduleInfo.version = packageJson.version || moduleInfo.version;
-                moduleInfo.description = packageJson.description || moduleInfo.description;
+                moduleInfo.description =
+                  packageJson.description || moduleInfo.description;
                 moduleInfo.author = packageJson.author || moduleInfo.author;
-                moduleInfo.dependencies = packageJson.dependencies ? Object.keys(packageJson.dependencies) : [];
+                moduleInfo.dependencies = packageJson.dependencies
+                  ? Object.keys(packageJson.dependencies)
+                  : [];
               }
 
               // Read manifest.json if it exists
               if (fs.existsSync(manifestPath)) {
-                const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+                const manifest = JSON.parse(
+                  fs.readFileSync(manifestPath, "utf8"),
+                );
                 moduleInfo = { ...moduleInfo, ...manifest };
               }
 
               // Look for models directory to discover models
-              const modelsPath = path.join(itemPath, 'src/models');
+              const modelsPath = path.join(itemPath, "src/models");
               if (fs.existsSync(modelsPath)) {
-                const modelFiles = fs.readdirSync(modelsPath).filter(file => file.endsWith('.ts') || file.endsWith('.js'));
-                moduleInfo.models = modelFiles.map(file => file.replace(/\.(ts|js)$/, ''));
+                const modelFiles = fs
+                  .readdirSync(modelsPath)
+                  .filter(
+                    (file) => file.endsWith(".ts") || file.endsWith(".js"),
+                  );
+                moduleInfo.models = modelFiles.map((file) =>
+                  file.replace(/\.(ts|js)$/, ""),
+                );
               }
 
               // Look for views directory to discover views
-              const viewsPath = path.join(itemPath, 'views');
+              const viewsPath = path.join(itemPath, "views");
               if (fs.existsSync(viewsPath)) {
-                const viewFiles = fs.readdirSync(viewsPath, { recursive: true }).filter((file: any) =>
-                  (file.endsWith('.ts') || file.endsWith('.js')) && !file.includes('node_modules')
+                const viewFiles = fs
+                  .readdirSync(viewsPath, { recursive: true })
+                  .filter(
+                    (file: any) =>
+                      (file.endsWith(".ts") || file.endsWith(".js")) &&
+                      !file.includes("node_modules"),
+                  );
+                moduleInfo.views = viewFiles.map((file: any) =>
+                  file.replace(/\.(ts|js)$/, ""),
                 );
-                moduleInfo.views = viewFiles.map((file: any) => file.replace(/\.(ts|js)$/, ''));
               }
 
               // Calculate directory size (approximation)
@@ -1240,7 +1791,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
                 const sizeInBytes = await getDirectorySize(itemPath);
                 moduleInfo.size = `${(sizeInBytes / (1024 * 1024)).toFixed(1)} MB`;
               } catch {
-                moduleInfo.size = '0 MB';
+                moduleInfo.size = "0 MB";
               }
 
               modules.push(moduleInfo);
@@ -1259,7 +1810,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
           const items = fs.readdirSync(dirPath);
 
           for (const item of items) {
-            if (item === 'node_modules' || item === '.git') continue; // Skip heavy directories
+            if (item === "node_modules" || item === ".git") continue; // Skip heavy directories
 
             const itemPath = path.join(dirPath, item);
             const stat = fs.lstatSync(itemPath);
@@ -1278,417 +1829,629 @@ export async function initializeWebModule(app: Application): Promise<void> {
       };
 
       // Discover modules from both directories
-      await discoverModules(modulesPath, 'core');
-      await discoverModules(addonsPath, 'addon');
+      await discoverModules(modulesPath, "core");
+      await discoverModules(addonsPath, "addon");
 
       res.json({
         success: true,
-        modules
+        modules,
       });
     } catch (error) {
-      logger.error('Failed to discover modules:', error);
+      logger.error("Failed to discover modules:", error);
       res.status(500).json({
         success: false,
-        error: 'Failed to discover modules'
+        error: "Failed to discover modules",
       });
     }
   });
 
   // ── Notification API routes ──
-  router.get('/api/notifications/me', async (req: Request, res: Response) => {
+  router.get("/api/notifications/me", async (req: Request, res: Response) => {
     try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      const authHeader = req.headers.authorization;
+      if (!authHeader?.startsWith("Bearer ")) {
+        return res.status(401).json({ success: false, error: "Unauthorized" });
       }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
-      const limit = Math.min(Number(req.query.limit) || 30, 100)
-      const offset = Number(req.query.offset) || 0
+      const decoded = await AuthService.verifyToken(authHeader.substring(7));
+      const limit = Math.min(Number(req.query.limit) || 30, 100);
+      const offset = Number(req.query.offset) || 0;
 
-      const NotifModel = getModelFromRegistry('notifications')
+      const NotifModel = getModelFromRegistry("notifications");
       if (!NotifModel) {
-        return res.json({ success: true, data: [] })
+        return res.json({ success: true, data: [] });
       }
 
       const data = await NotifModel.findAll({
         where: { user_id: decoded.userId },
-        orderBy: { created_at: 'desc' },
+        orderBy: { created_at: "desc" },
         limit,
         offset,
-      })
+      });
 
-      res.json({ success: true, data })
+      res.json({ success: true, data });
     } catch (error) {
-      logger.error('Failed to fetch notifications:', error)
-      res.status(500).json({ success: false, error: 'Failed to fetch notifications' })
+      logger.error("Failed to fetch notifications:", error);
+      res
+        .status(500)
+        .json({ success: false, error: "Failed to fetch notifications" });
     }
-  })
+  });
 
-  router.get('/api/notifications/me/count', async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
+  router.get(
+    "/api/notifications/me/count",
+    async (req: Request, res: Response) => {
+      try {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith("Bearer ")) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        const decoded = await AuthService.verifyToken(authHeader.substring(7));
+
+        const NotifModel = getModelFromRegistry("notifications");
+        if (!NotifModel) {
+          return res.json({ success: true, count: 0 });
+        }
+
+        const count = await NotifModel.count({
+          user_id: decoded.userId,
+          is_read: false,
+        });
+        res.json({ success: true, count });
+      } catch (error: any) {
+        if (
+          error.message?.includes("Session not found") ||
+          error.message?.includes("expired") ||
+          error.message?.includes("Invalid token")
+        ) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        logger.error("Failed to fetch unread count:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to fetch unread count" });
       }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
+    },
+  );
 
-      const NotifModel = getModelFromRegistry('notifications')
-      if (!NotifModel) {
-        return res.json({ success: true, count: 0 })
+  router.post(
+    "/api/notifications/:id/read",
+    async (req: Request, res: Response) => {
+      try {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith("Bearer ")) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        const decoded = await AuthService.verifyToken(authHeader.substring(7));
+        const { id } = req.params;
+
+        const NotifModel = getModelFromRegistry("notifications");
+        if (!NotifModel) {
+          return res
+            .status(404)
+            .json({ success: false, error: "Notification model not found" });
+        }
+
+        const record = await NotifModel.findById(id);
+        if (!record || (record as any).user_id !== decoded.userId) {
+          return res
+            .status(404)
+            .json({ success: false, error: "Notification not found" });
+        }
+
+        await NotifModel.update(id, {
+          is_read: true,
+          read_at: new Date().toISOString(),
+        });
+        res.json({ success: true });
+      } catch (error) {
+        logger.error("Failed to mark notification read:", error);
+        res.status(500).json({ success: false, error: "Failed to mark read" });
       }
+    },
+  );
 
-      const count = await NotifModel.count({ user_id: decoded.userId, is_read: false })
-      res.json({ success: true, count })
-    } catch (error: any) {
-      if (error.message?.includes('Session not found') || error.message?.includes('expired') || error.message?.includes('Invalid token')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
+  router.post(
+    "/api/notifications/read-all",
+    async (req: Request, res: Response) => {
+      try {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith("Bearer ")) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        const decoded = await AuthService.verifyToken(authHeader.substring(7));
+
+        const sql = `UPDATE notifications SET is_read = true, read_at = NOW() WHERE user_id = $1 AND is_read = false`;
+        await db.execute(sql, [decoded.userId]);
+        res.json({ success: true });
+      } catch (error) {
+        logger.error("Failed to mark all read:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to mark all read" });
       }
-      logger.error('Failed to fetch unread count:', error)
-      res.status(500).json({ success: false, error: 'Failed to fetch unread count' })
-    }
-  })
-
-  router.post('/api/notifications/:id/read', async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
-      }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
-      const { id } = req.params
-
-      const NotifModel = getModelFromRegistry('notifications')
-      if (!NotifModel) {
-        return res.status(404).json({ success: false, error: 'Notification model not found' })
-      }
-
-      const record = await NotifModel.findById(id)
-      if (!record || (record as any).user_id !== decoded.userId) {
-        return res.status(404).json({ success: false, error: 'Notification not found' })
-      }
-
-      await NotifModel.update(id, { is_read: true, read_at: new Date().toISOString() })
-      res.json({ success: true })
-    } catch (error) {
-      logger.error('Failed to mark notification read:', error)
-      res.status(500).json({ success: false, error: 'Failed to mark read' })
-    }
-  })
-
-  router.post('/api/notifications/read-all', async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
-      }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
-
-      const sql = `UPDATE notifications SET is_read = true, read_at = NOW() WHERE user_id = $1 AND is_read = false`
-      await db.execute(sql, [decoded.userId])
-      res.json({ success: true })
-    } catch (error) {
-      logger.error('Failed to mark all read:', error)
-      res.status(500).json({ success: false, error: 'Failed to mark all read' })
-    }
-  })
+    },
+  );
 
   // ── Follower API routes ──
-  router.get('/api/followers/:model/:recordId', async (req: Request, res: Response) => {
-    try {
-      const { model: modelParam, recordId } = req.params
-      const models = ModelRegistry.getAllModels()
-      const ModelClass = resolveModel(models, modelParam)
-      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+  router.get(
+    "/api/followers/:model/:recordId",
+    async (req: Request, res: Response) => {
+      try {
+        const { model: modelParam, recordId } = req.params;
+        const models = ModelRegistry.getAllModels();
+        const ModelClass = resolveModel(models, modelParam);
+        const tableName = ModelClass
+          ? ModelClass.getTableName()
+          : modelParam.toLowerCase();
 
-      const FollowerModel = getModelFromRegistry('mail_followers')
-      if (!FollowerModel) {
-        return res.json({ success: true, data: [] })
-      }
+        const FollowerModel = getModelFromRegistry("mail_followers");
+        if (!FollowerModel) {
+          return res.json({ success: true, data: [] });
+        }
 
-      const sql = `
+        const sql = `
         SELECT mf.*, u.username, u.displayname
         FROM mail_followers mf
         LEFT JOIN users u ON u.id = mf.user_id
         WHERE mf.model = $1 AND mf.record_id = $2
-      `
-      const followers = await db.getMany(sql, [tableName, recordId])
-      res.json({ success: true, data: followers })
-    } catch (error) {
-      logger.error('Failed to fetch followers:', error)
-      res.status(500).json({ success: false, error: 'Failed to fetch followers' })
-    }
-  })
-
-  router.post('/api/followers/:model/:recordId', async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      `;
+        const followers = await db.getMany(sql, [tableName, recordId]);
+        res.json({ success: true, data: followers });
+      } catch (error) {
+        logger.error("Failed to fetch followers:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to fetch followers" });
       }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
-      const { model: modelParam, recordId } = req.params
-      const models = ModelRegistry.getAllModels()
-      const ModelClass = resolveModel(models, modelParam)
-      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
+    },
+  );
 
-      const FollowerModel = getModelFromRegistry('mail_followers')
-      if (!FollowerModel) {
-        return res.status(500).json({ success: false, error: 'Follower model not registered' })
+  router.post(
+    "/api/followers/:model/:recordId",
+    async (req: Request, res: Response) => {
+      try {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith("Bearer ")) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        const decoded = await AuthService.verifyToken(authHeader.substring(7));
+        const { model: modelParam, recordId } = req.params;
+        const models = ModelRegistry.getAllModels();
+        const ModelClass = resolveModel(models, modelParam);
+        const tableName = ModelClass
+          ? ModelClass.getTableName()
+          : modelParam.toLowerCase();
+
+        const FollowerModel = getModelFromRegistry("mail_followers");
+        if (!FollowerModel) {
+          return res
+            .status(500)
+            .json({ success: false, error: "Follower model not registered" });
+        }
+
+        // Check if already following
+        const existing = await FollowerModel.findAll({
+          where: {
+            model: tableName,
+            record_id: recordId,
+            user_id: decoded.userId,
+          },
+          limit: 1,
+        });
+        if ((existing as any[]).length > 0) {
+          return res.json({ success: true, message: "Already following" });
+        }
+
+        await FollowerModel.create({
+          model: tableName,
+          record_id: recordId,
+          user_id: decoded.userId,
+        });
+        res.json({ success: true, message: "Now following" });
+      } catch (error) {
+        logger.error("Failed to follow:", error);
+        res.status(500).json({ success: false, error: "Failed to follow" });
       }
+    },
+  );
 
-      // Check if already following
-      const existing = await FollowerModel.findAll({
-        where: { model: tableName, record_id: recordId, user_id: decoded.userId },
-        limit: 1,
-      })
-      if ((existing as any[]).length > 0) {
-        return res.json({ success: true, message: 'Already following' })
+  router.delete(
+    "/api/followers/:model/:recordId",
+    async (req: Request, res: Response) => {
+      try {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith("Bearer ")) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        const decoded = await AuthService.verifyToken(authHeader.substring(7));
+        const { model: modelParam, recordId } = req.params;
+        const models = ModelRegistry.getAllModels();
+        const ModelClass = resolveModel(models, modelParam);
+        const tableName = ModelClass
+          ? ModelClass.getTableName()
+          : modelParam.toLowerCase();
+
+        const sql = `DELETE FROM mail_followers WHERE model = $1 AND record_id = $2 AND user_id = $3`;
+        await db.execute(sql, [tableName, recordId, decoded.userId]);
+        res.json({ success: true, message: "Unfollowed" });
+      } catch (error) {
+        logger.error("Failed to unfollow:", error);
+        res.status(500).json({ success: false, error: "Failed to unfollow" });
       }
-
-      await FollowerModel.create({
-        model: tableName,
-        record_id: recordId,
-        user_id: decoded.userId,
-      })
-      res.json({ success: true, message: 'Now following' })
-    } catch (error) {
-      logger.error('Failed to follow:', error)
-      res.status(500).json({ success: false, error: 'Failed to follow' })
-    }
-  })
-
-  router.delete('/api/followers/:model/:recordId', async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
-      }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
-      const { model: modelParam, recordId } = req.params
-      const models = ModelRegistry.getAllModels()
-      const ModelClass = resolveModel(models, modelParam)
-      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
-
-      const sql = `DELETE FROM mail_followers WHERE model = $1 AND record_id = $2 AND user_id = $3`
-      await db.execute(sql, [tableName, recordId, decoded.userId])
-      res.json({ success: true, message: 'Unfollowed' })
-    } catch (error) {
-      logger.error('Failed to unfollow:', error)
-      res.status(500).json({ success: false, error: 'Failed to unfollow' })
-    }
-  })
+    },
+  );
 
   // ── Channel message API routes ──
-  router.get('/api/channels/:channelId/messages', async (req: Request, res: Response) => {
-    try {
-      const { channelId } = req.params
-      const limit = Math.min(Number(req.query.limit) || 50, 200)
-      const offset = Number(req.query.offset) || 0
+  router.get(
+    "/api/channels/:channelId/messages",
+    async (req: Request, res: Response) => {
+      try {
+        const { channelId } = req.params;
+        const limit = Math.min(Number(req.query.limit) || 50, 200);
+        const offset = Number(req.query.offset) || 0;
 
-      const sql = `
+        const sql = `
         SELECT mm.*, u.username as author_name, u.displayname as author_display_name
         FROM mail_messages mm
         LEFT JOIN users u ON u.id = mm.author_id
         WHERE mm.channel_id = $1 AND mm.deleted_at IS NULL
         ORDER BY mm.created_at ASC
         LIMIT $2 OFFSET $3
-      `
-      const messages = await db.getMany(sql, [channelId, limit, offset])
-      res.json({ success: true, data: messages })
-    } catch (error) {
-      logger.error('Failed to fetch channel messages:', error)
-      res.status(500).json({ success: false, error: 'Failed to fetch messages' })
-    }
-  })
-
-  router.post('/api/channels/:channelId/messages', async (req: Request, res: Response) => {
-    try {
-      const authHeader = req.headers.authorization
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ success: false, error: 'Unauthorized' })
+      `;
+        const messages = await db.getMany(sql, [channelId, limit, offset]);
+        res.json({ success: true, data: messages });
+      } catch (error) {
+        logger.error("Failed to fetch channel messages:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to fetch messages" });
       }
-      const decoded = await AuthService.verifyToken(authHeader.substring(7))
-      const { channelId } = req.params
-      const { body, subject } = req.body
+    },
+  );
 
-      if (!body?.trim()) {
-        return res.status(400).json({ success: false, error: 'Message body is required' })
+  router.post(
+    "/api/channels/:channelId/messages",
+    async (req: Request, res: Response) => {
+      try {
+        const authHeader = req.headers.authorization;
+        if (!authHeader?.startsWith("Bearer ")) {
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        }
+        const decoded = await AuthService.verifyToken(authHeader.substring(7));
+        const { channelId } = req.params;
+        const { body, subject } = req.body;
+
+        if (!body?.trim()) {
+          return res
+            .status(400)
+            .json({ success: false, error: "Message body is required" });
+        }
+
+        const MsgModel = getModelFromRegistry("mail_messages");
+        if (!MsgModel) {
+          return res.status(500).json({
+            success: false,
+            error: "MailMessage model not registered",
+          });
+        }
+
+        const message = await MsgModel.create({
+          subject: subject || null,
+          body: body.trim(),
+          message_type: "internal",
+          author_id: decoded.userId,
+          channel_id: channelId,
+          status: "sent",
+        });
+
+        res.json({ success: true, data: message });
+      } catch (error) {
+        logger.error("Failed to post channel message:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to post message" });
       }
-
-      const MsgModel = getModelFromRegistry('mail_messages')
-      if (!MsgModel) {
-        return res.status(500).json({ success: false, error: 'MailMessage model not registered' })
-      }
-
-      const message = await MsgModel.create({
-        subject: subject || null,
-        body: body.trim(),
-        message_type: 'internal',
-        author_id: decoded.userId,
-        channel_id: channelId,
-        status: 'sent',
-      })
-
-      res.json({ success: true, data: message })
-    } catch (error) {
-      logger.error('Failed to post channel message:', error)
-      res.status(500).json({ success: false, error: 'Failed to post message' })
-    }
-  })
+    },
+  );
 
   // ── Chatter API: Fetch timeline for a record ──
-  router.get('/api/chatter/:model/:recordId', async (req: Request, res: Response) => {
-    try {
-      const { model: modelParam, recordId } = req.params
-      const limit = Math.min(Number(req.query.limit) || 50, 200)
-
-      const models = ModelRegistry.getAllModels()
-      const ModelClass = resolveModel(models, modelParam)
-      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
-
-      // 1. Fetch audit logs for this record
-      let auditLogs: any[] = []
+  router.get(
+    "/api/chatter/:model/:recordId",
+    async (req: Request, res: Response) => {
       try {
-        const auditSql = `
+        const { model: modelParam, recordId } = req.params;
+        const limit = Math.min(Number(req.query.limit) || 50, 200);
+
+        const models = ModelRegistry.getAllModels();
+        const ModelClass = resolveModel(models, modelParam);
+        const tableName = ModelClass
+          ? ModelClass.getTableName()
+          : modelParam.toLowerCase();
+
+        // 1. Fetch audit logs for this record
+        let auditLogs: any[] = [];
+        try {
+          const auditSql = `
           SELECT al.*, u.username as author_name, u.displayname as author_display_name
           FROM audit_logs al
           LEFT JOIN users u ON u.id = al.user_id
           WHERE al.entity_type = $1 AND al.entity_id = $2
           ORDER BY al.created_at DESC
           LIMIT $3
-        `
-        auditLogs = await db.getMany(auditSql, [tableName, recordId, limit])
-      } catch {
-        // audit_logs table may not exist if ENABLE_AUDIT_LOG is false
-      }
+        `;
+          auditLogs = await db.getMany(auditSql, [tableName, recordId, limit]);
+        } catch {
+          // audit_logs table may not exist if ENABLE_AUDIT_LOG is false
+        }
 
-      // 2. Fetch log messages for this record
-      let messages: any[] = []
-      try {
-        const msgSql = `
+        // 2. Fetch log messages for this record
+        let messages: any[] = [];
+        try {
+          const msgSql = `
           SELECT lm.*, u.username as author_name, u.displayname as author_display_name
           FROM log_messages lm
           LEFT JOIN users u ON u.id = lm.author_id
           WHERE lm.model = $1 AND lm.record_id = $2 AND lm.deleted_at IS NULL
           ORDER BY lm.created_at DESC
           LIMIT $3
-        `
-        messages = await db.getMany(msgSql, [tableName, recordId, limit])
-      } catch {
-        // log_messages table may not exist yet
+        `;
+          messages = await db.getMany(msgSql, [tableName, recordId, limit]);
+        } catch {
+          // log_messages table may not exist yet
+        }
+
+        // Helper to safely parse JSON strings
+        function tryParseJSON(val: any): any {
+          if (typeof val === "string") {
+            try {
+              return JSON.parse(val);
+            } catch {
+              return val;
+            }
+          }
+          return val;
+        }
+
+        // 3. Resolve many2one UUID values to display names
+        // Build a map of fieldName → reference table for FK fields in the model schema
+        const schema = ModelClass?.schema || {};
+        const refFields: Record<string, string> = {}; // fieldName → tableName
+        for (const [fieldName, def] of Object.entries(schema) as [
+          string,
+          any,
+        ][]) {
+          if (def?.reference?.table) {
+            refFields[fieldName] = def.reference.table;
+          }
+        }
+
+        // Collect all UUIDs per reference table that appear in audit old/new values
+        const uuidsByTable: Record<string, Set<string>> = {};
+        const UUID_RE =
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        for (const log of auditLogs) {
+          const oldObj =
+            typeof log.old_value === "string"
+              ? tryParseJSON(log.old_value)
+              : log.old_value;
+          const newObj =
+            typeof log.new_value === "string"
+              ? tryParseJSON(log.new_value)
+              : log.new_value;
+          for (const [field, table] of Object.entries(refFields)) {
+            const lcField = field.toLowerCase();
+            for (const obj of [oldObj, newObj]) {
+              if (!obj || typeof obj !== "object") continue;
+              const val = obj[field] || obj[lcField];
+              if (val && typeof val === "string" && UUID_RE.test(val)) {
+                if (!uuidsByTable[table]) uuidsByTable[table] = new Set();
+                uuidsByTable[table].add(val);
+              }
+            }
+          }
+        }
+
+        // Batch-fetch display names for all referenced UUIDs
+        const displayNameMap: Record<string, string> = {}; // uuid → display name
+        for (const [table, ids] of Object.entries(uuidsByTable)) {
+          if (ids.size === 0) continue;
+          try {
+            const RelModel = models.get(table);
+            if (RelModel) {
+              const records = await RelModel.findAll({
+                where: { id: [...ids] },
+                limit: ids.size,
+              });
+              for (const rec of records as any[]) {
+                displayNameMap[rec.id] =
+                  rec.displayName ||
+                  rec.name ||
+                  rec.title ||
+                  rec.code ||
+                  rec.id;
+              }
+            }
+          } catch {
+            /* skip */
+          }
+        }
+
+        // Replace UUIDs with display names in old_value / new_value objects
+        function resolveValues(obj: any): any {
+          if (!obj || typeof obj !== "object") return obj;
+          const resolved: any = { ...obj };
+          for (const [field] of Object.entries(refFields)) {
+            const lcField = field.toLowerCase();
+            const key =
+              field in resolved ? field : lcField in resolved ? lcField : null;
+            if (key && resolved[key] && displayNameMap[resolved[key]]) {
+              resolved[key] = displayNameMap[resolved[key]];
+            }
+          }
+          return resolved;
+        }
+
+        // 4. Merge and sort by date (newest first)
+        const timeline = [
+          ...auditLogs.map((log: any) => {
+            const oldVal =
+              typeof log.old_value === "string"
+                ? tryParseJSON(log.old_value)
+                : log.old_value;
+            const newVal =
+              typeof log.new_value === "string"
+                ? tryParseJSON(log.new_value)
+                : log.new_value;
+            return {
+              id: log.id,
+              type: "audit" as const,
+              action: log.action,
+              old_value: resolveValues(oldVal),
+              new_value: resolveValues(newVal),
+              author_name:
+                log.author_display_name || log.author_name || "System",
+              user_id: log.user_id,
+              created_at: log.created_at,
+            };
+          }),
+          ...messages.map((msg: any) => ({
+            id: msg.id,
+            type: "message" as const,
+            message_type: msg.type,
+            body: msg.body,
+            author_name:
+              msg.author_display_name || msg.author_name || "Unknown",
+            user_id: msg.author_id,
+            parent_id: msg.parent_id,
+            created_at: msg.created_at,
+          })),
+        ].sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+        );
+
+        res.json({ success: true, data: timeline });
+      } catch (error) {
+        logger.error("Failed to fetch chatter data:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to fetch chatter data" });
       }
-
-      // 3. Merge and sort by date (newest first)
-      const timeline = [
-        ...auditLogs.map((log: any) => ({
-          id: log.id,
-          type: 'audit' as const,
-          action: log.action,
-          old_value: log.old_value,
-          new_value: log.new_value,
-          author_name: log.author_display_name || log.author_name || 'System',
-          user_id: log.user_id,
-          created_at: log.created_at,
-        })),
-        ...messages.map((msg: any) => ({
-          id: msg.id,
-          type: 'message' as const,
-          message_type: msg.type,
-          body: msg.body,
-          author_name: msg.author_display_name || msg.author_name || 'Unknown',
-          user_id: msg.author_id,
-          parent_id: msg.parent_id,
-          created_at: msg.created_at,
-        })),
-      ].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-
-      res.json({ success: true, data: timeline })
-    } catch (error) {
-      logger.error('Failed to fetch chatter data:', error)
-      res.status(500).json({ success: false, error: 'Failed to fetch chatter data' })
-    }
-  })
+    },
+  );
 
   // ── Chatter API: Post a message/note ──
-  router.post('/api/chatter/:model/:recordId', async (req: Request, res: Response) => {
-    try {
-      const { model: modelParam, recordId } = req.params
-      const { body, type = 'note', parent_id } = req.body
+  router.post(
+    "/api/chatter/:model/:recordId",
+    async (req: Request, res: Response) => {
+      try {
+        const { model: modelParam, recordId } = req.params;
+        const { body, type = "note", parent_id } = req.body;
 
-      if (!body || !body.trim()) {
-        return res.status(400).json({ success: false, error: 'Message body is required' })
-      }
-
-      const models = ModelRegistry.getAllModels()
-      const ModelClass = resolveModel(models, modelParam)
-      const tableName = ModelClass ? ModelClass.getTableName() : modelParam.toLowerCase()
-
-      // Get user ID from auth token
-      let authorId: string | null = null
-      const authHeader = req.headers.authorization
-      if (authHeader?.startsWith('Bearer ')) {
-        try {
-          const decoded = await AuthService.verifyToken(authHeader.substring(7))
-          authorId = decoded.userId
-        } catch {
-          // Continue without author
+        if (!body || !body.trim()) {
+          return res
+            .status(400)
+            .json({ success: false, error: "Message body is required" });
         }
-      }
 
-      const LogMessageModel = models.get('log_messages')
-      if (!LogMessageModel) {
-        return res.status(500).json({ success: false, error: 'LogMessage model not registered' })
-      }
+        const models = ModelRegistry.getAllModels();
+        const ModelClass = resolveModel(models, modelParam);
+        const tableName = ModelClass
+          ? ModelClass.getTableName()
+          : modelParam.toLowerCase();
 
-      const message = await LogMessageModel.create({
-        model: tableName,
-        record_id: recordId,
-        type,
-        body: body.trim(),
-        author_id: authorId,
-        parent_id: parent_id || null,
-      })
-
-      // Notify followers via MailService (fire and forget)
-      if (authorId) {
-        try {
-          const { MailService } = await import('@tedred/module-mail')
-          await MailService.postMessage({
-            model: tableName,
-            record_id: recordId,
-            body: body.trim(),
-            author_id: authorId,
-          })
-        } catch {
-          // Mail module may not be available
+        // Get user ID from auth token
+        let authorId: string | null = null;
+        const authHeader = req.headers.authorization;
+        if (authHeader?.startsWith("Bearer ")) {
+          try {
+            const decoded = await AuthService.verifyToken(
+              authHeader.substring(7),
+            );
+            authorId = decoded.userId;
+          } catch {
+            // Continue without author
+          }
         }
-      }
 
-      res.json({ success: true, data: message })
-    } catch (error) {
-      logger.error('Failed to post chatter message:', error)
-      res.status(500).json({ success: false, error: 'Failed to post message' })
-    }
-  })
+        const LogMessageModel = models.get("log_messages");
+        if (!LogMessageModel) {
+          return res
+            .status(500)
+            .json({ success: false, error: "LogMessage model not registered" });
+        }
+
+        const message = await LogMessageModel.create({
+          model: tableName,
+          record_id: recordId,
+          type,
+          body: body.trim(),
+          author_id: authorId,
+          parent_id: parent_id || null,
+        });
+
+        // Notify followers via MailService (fire and forget)
+        if (authorId) {
+          try {
+            const { MailService } = await import("@buildlish/module-mail");
+            await MailService.postMessage({
+              model: tableName,
+              record_id: recordId,
+              body: body.trim(),
+              author_id: authorId,
+            });
+          } catch {
+            // Mail module may not be available
+          }
+        }
+
+        res.json({ success: true, data: message });
+      } catch (error) {
+        logger.error("Failed to post chatter message:", error);
+        res
+          .status(500)
+          .json({ success: false, error: "Failed to post message" });
+      }
+    },
+  );
 
   // ── Dev Mode: Model introspection API ──
-  router.get('/api/dev/model/:model', async (req: Request, res: Response) => {
+  router.get("/api/dev/model/:model", async (req: Request, res: Response) => {
     try {
-      const { model } = req.params
-      const models = ModelRegistry.getAllModels()
-      const ModelClass = resolveModel(models, model)
+      const { model } = req.params;
+      const models = ModelRegistry.getAllModels();
+      const ModelClass = resolveModel(models, model);
 
       if (!ModelClass) {
-        return res.status(404).json({ success: false, error: `Model ${model} not found` })
+        return res
+          .status(404)
+          .json({ success: false, error: `Model ${model} not found` });
       }
 
-      const tableName = ModelClass.getTableName()
-      const schema = ModelClass.schema || {}
-      const options = ModelClass.options || {}
+      const tableName = ModelClass.getTableName();
+      const schema = ModelClass.schema || {};
+      const options = ModelClass.options || {};
 
       // Build field info
-      const fields: Record<string, any> = {}
-      for (const [fieldName, def] of Object.entries(schema) as [string, any][]) {
+      const fields: Record<string, any> = {};
+      for (const [fieldName, def] of Object.entries(schema) as [
+        string,
+        any,
+      ][]) {
         fields[fieldName] = {
           type: def.type,
           required: !!def.required,
@@ -1702,74 +2465,182 @@ export async function initializeWebModule(app: Application): Promise<void> {
           enum: def.enum || null,
           selection: def.selection || null,
           default: def.default !== undefined ? String(def.default) : null,
-        }
+        };
       }
 
       // Build API endpoints grouped by type
-      const prefix = '/api/v1'
-      const endpoint = `${prefix}/${tableName}`
+      const prefix = "/api/v1";
+      const endpoint = `${prefix}/${tableName}`;
 
       const restEndpoints = [
-        { method: 'GET', path: endpoint, description: 'List records (paginated)' },
-        { method: 'POST', path: endpoint, description: 'Create record' },
-        { method: 'GET', path: `${endpoint}/:id`, description: 'Get record by ID' },
-        { method: 'PUT', path: `${endpoint}/:id`, description: 'Full update' },
-        { method: 'PATCH', path: `${endpoint}/:id`, description: 'Partial update' },
-        { method: 'DELETE', path: `${endpoint}/:id`, description: 'Delete record' },
-        { method: 'GET', path: `${endpoint}/count`, description: 'Count records' },
-        { method: 'POST', path: `${endpoint}/bulk`, description: 'Bulk operations' },
-        { method: 'GET', path: `${endpoint}/actions`, description: 'List server actions' },
-        { method: 'POST', path: `${endpoint}/action/:method`, description: 'Execute server action' },
-        { method: 'POST', path: `${endpoint}/onchange`, description: 'Trigger onchange' },
-        { method: 'POST', path: `${endpoint}/report/execute`, description: 'Execute report' },
-        { method: 'POST', path: `${endpoint}/report/export`, description: 'Export report (PDF/Excel/CSV)' },
-        { method: 'POST', path: `${endpoint}/export`, description: 'Simple list export' },
-      ]
+        {
+          method: "GET",
+          path: endpoint,
+          description: "List records (paginated)",
+        },
+        { method: "POST", path: endpoint, description: "Create record" },
+        {
+          method: "GET",
+          path: `${endpoint}/:id`,
+          description: "Get record by ID",
+        },
+        { method: "PUT", path: `${endpoint}/:id`, description: "Full update" },
+        {
+          method: "PATCH",
+          path: `${endpoint}/:id`,
+          description: "Partial update",
+        },
+        {
+          method: "DELETE",
+          path: `${endpoint}/:id`,
+          description: "Delete record",
+        },
+        {
+          method: "GET",
+          path: `${endpoint}/count`,
+          description: "Count records",
+        },
+        {
+          method: "POST",
+          path: `${endpoint}/bulk`,
+          description: "Bulk operations",
+        },
+        {
+          method: "GET",
+          path: `${endpoint}/actions`,
+          description: "List server actions",
+        },
+        {
+          method: "POST",
+          path: `${endpoint}/action/:method`,
+          description: "Execute server action",
+        },
+        {
+          method: "POST",
+          path: `${endpoint}/onchange`,
+          description: "Trigger onchange",
+        },
+        {
+          method: "POST",
+          path: `${endpoint}/report/execute`,
+          description: "Execute report",
+        },
+        {
+          method: "POST",
+          path: `${endpoint}/report/export`,
+          description: "Export report (PDF/Excel/CSV)",
+        },
+        {
+          method: "POST",
+          path: `${endpoint}/export`,
+          description: "Simple list export",
+        },
+      ];
 
       const webEndpoints = [
-        { method: 'GET', path: `/api/data/${tableName}`, description: 'List with search, domain, pagination' },
-        { method: 'GET', path: `/api/data/${tableName}/:id`, description: 'Get by ID' },
-        { method: 'POST', path: `/api/data/${tableName}`, description: 'Create record' },
-        { method: 'PUT', path: `/api/data/${tableName}/:id`, description: 'Update record' },
-        { method: 'PATCH', path: `/api/data/${tableName}/:id`, description: 'Partial update' },
-        { method: 'DELETE', path: `/api/data/${tableName}/:id`, description: 'Delete record' },
-      ]
+        {
+          method: "GET",
+          path: `/api/data/${tableName}`,
+          description: "List with search, domain, pagination",
+        },
+        {
+          method: "GET",
+          path: `/api/data/${tableName}/:id`,
+          description: "Get by ID",
+        },
+        {
+          method: "POST",
+          path: `/api/data/${tableName}`,
+          description: "Create record",
+        },
+        {
+          method: "PUT",
+          path: `/api/data/${tableName}/:id`,
+          description: "Update record",
+        },
+        {
+          method: "PATCH",
+          path: `/api/data/${tableName}/:id`,
+          description: "Partial update",
+        },
+        {
+          method: "DELETE",
+          path: `/api/data/${tableName}/:id`,
+          description: "Delete record",
+        },
+      ];
 
       // Build GraphQL schema preview from fields
-      const graphqlFieldLines: string[] = []
-      for (const [fieldName, def] of Object.entries(schema) as [string, any][]) {
-        let gqlType = 'String'
+      const graphqlFieldLines: string[] = [];
+      for (const [fieldName, def] of Object.entries(schema) as [
+        string,
+        any,
+      ][]) {
+        let gqlType = "String";
         switch (def.type) {
-          case 'integer': case 'bigint': case 'smallint': case 'serial': case 'bigserial': case 'number': gqlType = 'Int'; break
-          case 'decimal': case 'numeric': case 'real': case 'float': case 'double': case 'money': gqlType = 'Float'; break
-          case 'boolean': gqlType = 'Boolean'; break
-          case 'uuid': case 'relation': gqlType = 'ID'; break
-          case 'json': case 'jsonb': gqlType = 'JSON'; break
-          case 'date': gqlType = 'Date'; break
-          case 'datetime': case 'timestamp': case 'timestamptz': gqlType = 'DateTime'; break
+          case "integer":
+          case "bigint":
+          case "smallint":
+          case "serial":
+          case "bigserial":
+          case "number":
+            gqlType = "Int";
+            break;
+          case "decimal":
+          case "numeric":
+          case "real":
+          case "float":
+          case "double":
+          case "money":
+            gqlType = "Float";
+            break;
+          case "boolean":
+            gqlType = "Boolean";
+            break;
+          case "uuid":
+          case "relation":
+            gqlType = "ID";
+            break;
+          case "json":
+          case "jsonb":
+            gqlType = "JSON";
+            break;
+          case "date":
+            gqlType = "Date";
+            break;
+          case "datetime":
+          case "timestamp":
+          case "timestamptz":
+            gqlType = "DateTime";
+            break;
         }
-        if (def.required) gqlType += '!'
-        graphqlFieldLines.push(`  ${fieldName}: ${gqlType}`)
+        if (def.required) gqlType += "!";
+        graphqlFieldLines.push(`  ${fieldName}: ${gqlType}`);
       }
-      const graphqlSchema = `type ${ModelClass.name} {\n  id: ID!\n${graphqlFieldLines.join('\n')}\n}\n\ntype Query {\n  ${tableName}(id: ID!): ${ModelClass.name}\n  all${ModelClass.name}s(limit: Int, offset: Int, where: JSON): [${ModelClass.name}!]!\n  ${tableName}Count(where: JSON): Int!\n}\n\ntype Mutation {\n  create${ModelClass.name}(input: ${ModelClass.name}Input!): ${ModelClass.name}!\n  update${ModelClass.name}(id: ID!, input: ${ModelClass.name}Input!): ${ModelClass.name}\n  delete${ModelClass.name}(id: ID!): Boolean!\n}`
+      const graphqlSchema = `type ${ModelClass.name} {\n  id: ID!\n${graphqlFieldLines.join("\n")}\n}\n\ntype Query {\n  ${tableName}(id: ID!): ${ModelClass.name}\n  all${ModelClass.name}s(limit: Int, offset: Int, where: JSON): [${ModelClass.name}!]!\n  ${tableName}Count(where: JSON): Int!\n}\n\ntype Mutation {\n  create${ModelClass.name}(input: ${ModelClass.name}Input!): ${ModelClass.name}!\n  update${ModelClass.name}(id: ID!, input: ${ModelClass.name}Input!): ${ModelClass.name}\n  delete${ModelClass.name}(id: ID!): Boolean!\n}`;
 
       // Combine all into endpoints object keyed by API type
-      const endpoints = restEndpoints
+      const endpoints = restEndpoints;
 
       // Workflow info
-      const workflow = ModelClass.workflow ? {
-        field: ModelClass.workflow.field,
-        states: ModelClass.workflow.states,
-        transitions: ModelClass.workflow.transitions?.map((t: any) => ({
-          from: t.from, to: t.to, label: t.label, groups: t.groups,
-        })),
-      } : null
+      const workflow = ModelClass.workflow
+        ? {
+            field: ModelClass.workflow.field,
+            states: ModelClass.workflow.states,
+            transitions: ModelClass.workflow.transitions?.map((t: any) => ({
+              from: t.from,
+              to: t.to,
+              label: t.label,
+              groups: t.groups,
+            })),
+          }
+        : null;
 
       // Actions info
-      const actions = ModelClass.actions || {}
+      const actions = ModelClass.actions || {};
 
       // Onchange info
-      const onchange = ModelClass.onchange || {}
+      const onchange = ModelClass.onchange || {};
 
       // Model options
       const modelOptions = {
@@ -1780,7 +2651,7 @@ export async function initializeWebModule(app: Application): Promise<void> {
         audit: options.audit !== false,
         acl: options.acl !== false,
         cache: options.cache !== false,
-      }
+      };
 
       res.json({
         success: true,
@@ -1795,44 +2666,188 @@ export async function initializeWebModule(app: Application): Promise<void> {
           workflow,
           actions,
           onchange,
-        }
-      })
+        },
+      });
     } catch (error) {
-      logger.error('Dev model introspection failed:', error)
-      res.status(500).json({ success: false, error: 'Failed to introspect model' })
+      logger.error("Dev model introspection failed:", error);
+      res
+        .status(500)
+        .json({ success: false, error: "Failed to introspect model" });
     }
-  })
+  });
 
   // ── Dev Mode: GraphQL execution endpoint ──
-  router.post('/api/dev/graphql', async (req: Request, res: Response) => {
+  router.post("/api/dev/graphql", async (req: Request, res: Response) => {
     try {
-      const { query, variables, operationName } = req.body
-      if (!query || typeof query !== 'string') {
-        return res.status(400).json({ success: false, error: 'Missing query string' })
+      const { query, variables, operationName } = req.body;
+      if (!query || typeof query !== "string") {
+        return res
+          .status(400)
+          .json({ success: false, error: "Missing query string" });
       }
-      const result = await executeGraphQL({ query, variables, operationName })
-      res.json({ success: true, ...result })
+      const result = await executeGraphQL({ query, variables, operationName });
+      res.json({ success: true, ...result });
     } catch (error: any) {
-      logger.error('GraphQL execution failed:', error)
-      res.status(500).json({ success: false, errors: [{ message: error.message || 'Execution failed' }] })
+      logger.error("GraphQL execution failed:", error);
+      res.status(500).json({
+        success: false,
+        errors: [{ message: error.message || "Execution failed" }],
+      });
     }
-  })
+  });
 
   // ── Dev Mode: GraphQL SDL schema ──
-  router.get('/api/dev/graphql/schema', (_req: Request, res: Response) => {
+  router.get("/api/dev/graphql/schema", (_req: Request, res: Response) => {
     try {
-      const sdl = getSchemaSDL()
-      res.json({ success: true, schema: sdl })
+      const sdl = getSchemaSDL();
+      res.json({ success: true, schema: sdl });
     } catch (error: any) {
-      logger.error('GraphQL schema generation failed:', error)
-      res.status(500).json({ success: false, error: error.message })
+      logger.error("GraphQL schema generation failed:", error);
+      res.status(500).json({ success: false, error: error.message });
     }
-  })
+  });
+
+  // ── File Upload API ──────────────────────────────────────────────────────
+  const multerUpload = require("multer")({
+    storage: require("multer").memoryStorage(),
+    limits: { fileSize: 20 * 1024 * 1024 },
+  });
+  const { storage } = require("@buildlish/core");
+
+  // POST /api/upload — single file upload
+  router.post(
+    "/api/upload",
+    multerUpload.single("file"),
+    async (req: Request, res: Response) => {
+      try {
+        const token = req.headers.authorization?.replace("Bearer ", "");
+        if (!token)
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        const user = await AuthService.verifyToken(token);
+        if (!user)
+          return res
+            .status(401)
+            .json({ success: false, error: "Invalid token" });
+
+        const file = (req as any).file;
+        if (!file)
+          return res
+            .status(400)
+            .json({ success: false, error: "No file provided" });
+
+        const folder = (req.body?.folder as string) || "uploads";
+        const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const storagePath = storage.generatePath(folder, safeName);
+        const result = await storage.upload(file.buffer, storagePath, {
+          mimetype: file.mimetype,
+        });
+
+        res.json({
+          success: true,
+          data: {
+            url: storage.getUrl(storagePath),
+            name: file.originalname,
+            size: result.size,
+            mimetype: file.mimetype,
+          },
+        });
+      } catch (error: any) {
+        logger.error("File upload failed:", error);
+        res.status(500).json({ success: false, error: error.message });
+      }
+    },
+  );
+
+  // POST /api/upload/multi — multiple file upload
+  router.post(
+    "/api/upload/multi",
+    multerUpload.array("files", 10),
+    async (req: Request, res: Response) => {
+      try {
+        const token = req.headers.authorization?.replace("Bearer ", "");
+        if (!token)
+          return res
+            .status(401)
+            .json({ success: false, error: "Unauthorized" });
+        const user = await AuthService.verifyToken(token);
+        if (!user)
+          return res
+            .status(401)
+            .json({ success: false, error: "Invalid token" });
+
+        const files = (req as any).files as any[];
+        if (!files?.length)
+          return res
+            .status(400)
+            .json({ success: false, error: "No files provided" });
+
+        const folder = (req.body?.folder as string) || "uploads";
+        const results = await Promise.all(
+          files.map(async (file: any) => {
+            const safeName = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");
+            const storagePath = storage.generatePath(folder, safeName);
+            const result = await storage.upload(file.buffer, storagePath, {
+              mimetype: file.mimetype,
+            });
+            return {
+              url: storage.getUrl(storagePath),
+              name: file.originalname,
+              size: result.size,
+              mimetype: file.mimetype,
+            };
+          }),
+        );
+
+        res.json({ success: true, data: results });
+      } catch (error: any) {
+        logger.error("Multi file upload failed:", error);
+        res.status(500).json({ success: false, error: error.message });
+      }
+    },
+  );
+
+  // DELETE /api/upload — delete a file
+  router.delete("/api/upload", async (req: Request, res: Response) => {
+    try {
+      const token = req.headers.authorization?.replace("Bearer ", "");
+      if (!token)
+        return res.status(401).json({ success: false, error: "Unauthorized" });
+      const user = await AuthService.verifyToken(token);
+      if (!user)
+        return res.status(401).json({ success: false, error: "Invalid token" });
+
+      const filePath = req.body?.path as string;
+      if (!filePath)
+        return res
+          .status(400)
+          .json({ success: false, error: "No path provided" });
+
+      // Strip /storage/ prefix to get relative path
+      const relativePath = filePath.replace(/^\/storage\//, "");
+      await storage.delete(relativePath);
+
+      res.json({ success: true });
+    } catch (error: any) {
+      logger.error("File delete failed:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
 
   // Mount router
   app.use(router);
+  logger.info(`Web module router mounted — ${router.stack?.length || '?'} route handlers`);
 
-  logger.info('Web module initialized successfully');
+  // Pre-warm the view cache so first requests don't get 404
+  try {
+    const views = await getAllViewsCached();
+    logger.info(`View cache pre-warmed: ${views.length} views loaded`);
+  } catch (e: any) {
+    logger.warn(`View cache pre-warm failed (will retry on first request): ${e.message}`);
+  }
+
+  logger.info("Web module initialized successfully");
 }
 
 // Export view components for frontend

@@ -1,4 +1,24 @@
 export const departmentViews = [
+  // ── Tree view — hierarchical org chart ───────────────────────────
+  {
+    id: 'department.tree', name: 'Department Hierarchy', model: 'Department', type: 'tree', module: 'base', is_default: false,
+    definition: {
+      id: 'department.tree', name: 'Department Hierarchy', type: 'tree', model: 'Department',
+      parentField: 'parentDepartmentId',
+      titleField: 'name',
+      dragReparent: true,
+      fields: {
+        name: { type: 'string', string: 'Department' },
+        code: { type: 'string', string: 'Code' },
+        companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
+        managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
+        headcount: { type: 'integer', string: 'Headcount' },
+        budget: { type: 'decimal', string: 'Budget' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
+      },
+      search: true, create: true, edit: true, delete: true,
+    }
+  },
   {
     id: 'department.list', name: 'Departments', model: 'Department', type: 'list', module: 'base', is_default: true,
     definition: {

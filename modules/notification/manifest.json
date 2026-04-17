@@ -3,10 +3,11 @@
   "code": "notification",
   "version": "1.0.0",
   "description": "In-app notifications and real-time alerts",
-  "author": "Tedred ERP",
+  "author": "Buildlish",
   "category": "Communication",
   "system": false,
   "moduleClass": "NotificationModule",
   "entryPoint": "./index.ts",
-  "dependencies": []
+  "dependencies": [],
+  "models": ["notifications"]
 }

@@ -13,7 +13,7 @@ export interface ViewDefinition {
 }
 
 export class ViewValidator {
-  private static debug = process.env.NODE_ENV === 'development' || process.env.TEDRED_DEBUG === 'true'
+  private static debug = process.env.NODE_ENV === 'development' || process.env.BUILDLISH_DEBUG === 'true'
 
   static validateViews(modelName: string, views: ViewDefinition, modelClass: typeof BaseModel): void {
     if (!this.debug) return

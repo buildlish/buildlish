@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'report_templates',
@@ -15,15 +15,21 @@ export class ReportTemplate extends BaseModel {
     type: {
       type: 'enum',
       enumName: 'report_template_type_enum',
-      enum: ['table', 'document'],
+      enum: ['table', 'document', 'visual', 'spreadsheet'],
       default: 'table',
     },
     description: { type: 'text' },
-    definition: { type: 'json', required: true },
+    definition: { type: 'json', default: '{}' },
     category: { type: 'string', length: 100, default: 'General' },
     isSystem: { type: 'boolean', default: false },
     module: { type: 'string', length: 100 },
     sortOrder: { type: 'integer', default: 10 },
+
+    // Multi-model data sources (for visual/spreadsheet templates)
+    models: { type: 'jsonb' },
+    version: { type: 'integer', default: 1 },
+    thumbnail: { type: 'text' },
+    tags: { type: 'jsonb' },
 
     folderId: { type: 'uuid', reference: { table: 'report_folders', field: 'id', onDelete: 'SET NULL' } },
     paperSizeId: { type: 'uuid', reference: { table: 'paper_sizes', field: 'id', onDelete: 'SET NULL' } },

@@ -9,6 +9,7 @@ import {
   Database, Globe, Workflow, Zap, Shield, Play, Loader2,
   PanelBottom, PanelRight, Move, Code2, FileText,
 } from 'lucide-react'
+import { ComponentInspector } from './ComponentInspector'
 
 // ── Types ──
 
@@ -647,6 +648,10 @@ function PanelContent({
               Behavior
             </TabsTrigger>
           )}
+          <TabsTrigger value="components" className="text-xs h-7">
+            <Workflow className="h-3 w-3 me-1 hidden sm:inline-block" />
+            Components
+          </TabsTrigger>
         </TabsList>
       </div>
 
@@ -796,6 +801,13 @@ function PanelContent({
             <div className="text-xs text-muted-foreground">No workflow, actions, or onchange handlers defined.</div>
           )}
         </ScrollPane>
+      </TabsContent>
+
+      {/* Components Inspector */}
+      <TabsContent value="components" className="mt-1">
+        <div style={{ height: scrollH, overflow: 'auto' }}>
+          <ComponentInspector />
+        </div>
       </TabsContent>
     </Tabs>
   )

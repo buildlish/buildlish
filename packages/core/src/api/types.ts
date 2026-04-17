@@ -7,6 +7,8 @@ export interface ApiOptions {
   enablePagination: boolean
   enableSorting: boolean
   enableFiltering: boolean
+  /** Default page size when client doesn't specify ?limit=. Falls back to 20. */
+  defaultLimit?: number
 }
 
 export const DEFAULT_API_OPTIONS: ApiOptions = {
@@ -50,4 +52,43 @@ export interface CursorResponse<T = unknown> extends ApiResponse<T[]> {
 export interface HandlerContext {
   modelClass: typeof BaseModel
   options: ApiOptions
+}
+
+// ── Batch API types ────────────────────────────────
+
+export interface BatchSubRequest {
+  id: string
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  path: string
+  body?: any
+  headers?: Record<string, string>
+  dependsOn?: string[]
+}
+
+export interface BatchSubResponse {
+  id: string
+  status: number
+  body: any
+}
+
+// ── JSON-RPC 2.0 types ────────────────────────────
+
+export interface JsonRpcRequest {
+  jsonrpc: '2.0'
+  method: string
+  params?: any
+  id?: string | number | null
+}
+
+export interface JsonRpcError {
+  code: number
+  message: string
+  data?: any
+}
+
+export interface JsonRpcResponse {
+  jsonrpc: '2.0'
+  result?: any
+  error?: JsonRpcError
+  id: string | number | null
 }

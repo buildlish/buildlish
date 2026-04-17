@@ -1,0 +1,14 @@
+{
+  "name": "Notify",
+  "code": "notify",
+  "version": "1.0.0",
+  "description": "Unified multi-channel notification gateway — email, SMS, push, in-app with templates and preferences",
+  "category": "Communication",
+  "system": false,
+  "moduleClass": "NotifyModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["notification"],
+  "menus_app": "base",
+  "models": ["notify_templates", "notify_logs", "notify_preferences"],
+  "data": ["data/templates.ts"]
+}

@@ -22,7 +22,13 @@ class DatabaseConnection {
       connectionString: databaseUrl,
       max: config.get('DATABASE_POOL_SIZE') || 20,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 2000,
+      connectionTimeoutMillis: config.isSupabase() ? 10000 : 2000,
+    }
+
+    // Supabase (and most hosted PG providers) require SSL
+    if (config.isSupabase()) {
+      poolConfig.ssl = { rejectUnauthorized: false }
+      logger.info('Database provider: Supabase (SSL enabled)')
     }
 
     this.pool = new Pool(poolConfig)

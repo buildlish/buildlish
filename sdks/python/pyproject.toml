@@ -3,9 +3,9 @@ requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "tedred"
+name = "buildlish"
 version = "0.1.0"
-description = "Python SDK for building Tedred ERP microservice modules"
+description = "Python SDK for building Buildlish microservice modules"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.104.0",
@@ -13,6 +13,7 @@ dependencies = [
     "asyncpg>=0.29.0",
     "httpx>=0.25.0",
     "pydantic>=2.5.0",
+    "redis>=5.0.0",
 ]
 
 [project.optional-dependencies]

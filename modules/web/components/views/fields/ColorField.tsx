@@ -1,6 +1,6 @@
 import React from 'react'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 
 interface ColorFieldProps {
   name: string
@@ -9,6 +9,7 @@ interface ColorFieldProps {
   value?: string
   onChange?: (value: string) => void
   readonly?: boolean
+  help?: string
 }
 
 export const ColorField: React.FC<ColorFieldProps> = ({
@@ -17,14 +18,28 @@ export const ColorField: React.FC<ColorFieldProps> = ({
   required = false,
   value,
   onChange,
-  readonly = false
+  readonly = false,
+  help,
 }) => {
+  if (readonly) {
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] flex items-center gap-2">
+          {value
+            ? <>
+                <div className="h-5 w-5 rounded border" style={{ backgroundColor: value }} />
+                <span className="font-mono text-muted-foreground">{value}</span>
+              </>
+            : <span className="text-muted-foreground">—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <div className="flex items-center gap-3">
         <div
           className="h-9 w-9 rounded-md border shrink-0"

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import {
   Select,
   SelectContent,
@@ -34,14 +34,12 @@ export const MoneyField: React.FC<MoneyFieldProps> = ({
   onCurrencyChange,
   placeholder,
   readonly = false,
-  currencies = DEFAULT_CURRENCIES
+  currencies = DEFAULT_CURRENCIES,
+  help,
 }) => {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <div className="flex gap-2">
         {onCurrencyChange && (
           <Select

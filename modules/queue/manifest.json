@@ -1,0 +1,14 @@
+{
+  "name": "Queue",
+  "code": "queue",
+  "version": "1.0.0",
+  "description": "Async job processing — email, PDF generation, imports, exports, webhooks",
+  "category": "Technical",
+  "system": false,
+  "moduleClass": "QueueModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "menus_app": "base",
+  "models": ["queue_jobs", "queue_workers"],
+  "demo": ["data/demo.ts"]
+}

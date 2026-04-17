@@ -1,4 +1,4 @@
-import { ModelRegistry, logger, websocketService } from '@tedred/core'
+import { ModelRegistry, logger, websocketService } from '@buildlish/core'
 
 export interface CreateNotificationPayload {
   user_id: string

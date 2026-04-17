@@ -1,11 +1,35 @@
 import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
-const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
+const cardVariants = cva(
+  "rounded-lg border bg-card text-card-foreground transition-all duration-normal",
+  {
+    variants: {
+      variant: {
+        default: "shadow-xs",
+        elevated: "shadow-sm hover:shadow-md hover:-translate-y-0.5",
+        glass: "bg-card/80 backdrop-blur-xl border-white/10 shadow-sm",
+        ghost: "border-transparent shadow-none",
+        interactive: "shadow-xs hover:shadow-md hover:-translate-y-0.5 hover:border-primary/20 cursor-pointer active:scale-[0.99]",
+        glow: "shadow-xs hover:shadow-lg hover:-translate-y-0.5 hover:border-primary/30",
+      },
+    },
+    defaultVariants: {
+      variant: "default",
+    },
+  }
+)
+
+export interface CardProps
+  extends React.HTMLAttributes<HTMLDivElement>,
+    VariantProps<typeof cardVariants> {}
+
+const Card = React.forwardRef<HTMLDivElement, CardProps>(
+  ({ className, variant, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("rounded-xl border bg-card text-card-foreground shadow-sm", className)}
+      className={cn(cardVariants({ variant, className }))}
       {...props}
     />
   )
@@ -47,4 +71,4 @@ const CardFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 )
 CardFooter.displayName = "CardFooter"
 
-export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }
+export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent, cardVariants }

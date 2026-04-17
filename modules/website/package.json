@@ -1,7 +1,7 @@
 {
-  "name": "@tedred/module-website",
+  "name": "@buildlish/module-website",
   "version": "1.0.0",
-  "description": "Website builder module + Next.js public renderer for Tedred ERP",
+  "description": "Website builder module + Next.js public renderer for Buildlish",
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
@@ -10,7 +10,7 @@
     "start": "next start --port 4000"
   },
   "dependencies": {
-    "@tedred/core": "workspace:*",
+    "@buildlish/core": "workspace:*",
     "next": "^16.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

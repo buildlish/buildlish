@@ -1,0 +1,18 @@
+{
+  "name": "@buildlish/module-workflow",
+  "version": "1.0.0",
+  "description": "Visual workflow automation engine with MCP-native AI integration",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "scripts": {
+    "start": "tsx standalone.ts",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3"
+  }
+}

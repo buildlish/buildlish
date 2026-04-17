@@ -59,7 +59,7 @@ export const ViewRenderer: React.FC<{
 
 // Initialize the module
 export const WebModule = {
-  name: '@tedred/module-web',
+  name: '@buildlish/module-web',
   version: '1.0.0',
 
   initialize() {

@@ -1,4 +1,4 @@
-import { ModelRegistry, ViewValidator } from '@tedred/core'
+import { ModelRegistry, ViewValidator } from '@buildlish/core'
 
 export { MailMessage } from './MailMessage.model'
 export { MailChannel } from './MailChannel.model'

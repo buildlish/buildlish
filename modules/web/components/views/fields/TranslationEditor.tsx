@@ -17,6 +17,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 interface Language {
   id: string
   code: string
+  isoCode: string
   name: string
   nativeName?: string
   direction?: string
@@ -47,16 +48,16 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
   const [values, setValues] = useState<Record<string, string>>({})
   const [loading, setLoading] = useState(false)
 
-  // Fetch active languages
+  // Fetch active languages (company-filtered if available, else all active)
   useEffect(() => {
     if (!open) return
     setLoading(true)
-    fetch('/api/data/languages?limit=100&filter=' + encodeURIComponent(JSON.stringify({ isActive: true })), {
+    fetch('/api/company-languages', {
       headers: { 'Authorization': `Bearer ${token}` },
     })
       .then(res => res.json())
       .then(result => {
-        if (result.success && result.data) {
+        if (result.data) {
           setLanguages(result.data)
         }
       })
@@ -105,7 +106,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
               <p className="text-sm text-muted-foreground">No active languages found.</p>
             ) : (
               languages.map((lang) => {
-                const code = normalizeCode(lang.code)
+                const code = normalizeCode(lang.isoCode || lang.code)
                 const isRTL = lang.direction === 'rtl'
                 const InputComponent = multiline ? Textarea : Input
 
@@ -113,7 +114,7 @@ export const TranslationEditor: React.FC<TranslationEditorProps> = ({
                   <div key={lang.id} className="space-y-1">
                     <Label className="flex items-center gap-2">
                       <span>{lang.nativeName || lang.name}</span>
-                      <span className="text-muted-foreground text-xs">({lang.code})</span>
+                      <span className="text-muted-foreground text-xs">({code})</span>
                       {isRTL && <Badge variant="outline" className="text-[10px] px-1 py-0">RTL</Badge>}
                     </Label>
                     <InputComponent

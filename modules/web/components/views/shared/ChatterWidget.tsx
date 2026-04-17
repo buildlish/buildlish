@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Separator } from '@/components/ui/separator'
-import { MessageSquare, Send, FileEdit, Plus, Trash2, UserPlus, UserMinus, Users } from 'lucide-react'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Badge } from '@/components/ui/badge'
+import { MessageSquare, Send, FileEdit, Plus, Trash2, UserPlus, UserMinus, Users, Mail, Reply, Clock } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { modelToEndpoint } from '@/lib/utils'
@@ -44,7 +45,7 @@ const SKIP_FIELDS = new Set([
   'updatedBy', 'deletedAt', 'token', 'refreshToken', 'twoFactorSecret',
 ])
 
-function relativeTime(dateStr: string): string {
+function relativeTime(dateStr: string, t: (key: string, params?: Record<string, string>) => string): string {
   const now = Date.now()
   const date = new Date(dateStr).getTime()
   const diff = now - date
@@ -53,10 +54,10 @@ function relativeTime(dateStr: string): string {
   const hours = Math.floor(minutes / 60)
   const days = Math.floor(hours / 24)
 
-  if (seconds < 60) return 'just now'
-  if (minutes < 60) return `${minutes}m ago`
-  if (hours < 24) return `${hours}h ago`
-  if (days < 7) return `${days}d ago`
+  if (seconds < 60) return t('base.chatter.just_now')
+  if (minutes < 60) return t('base.chatter.minutes_ago', { count: String(minutes) })
+  if (hours < 24) return t('base.chatter.hours_ago', { count: String(hours) })
+  if (days < 7) return t('base.chatter.days_ago', { count: String(days) })
   return new Date(dateStr).toLocaleDateString()
 }
 
@@ -64,7 +65,7 @@ function getInitials(name: string): string {
   return name.split(' ').map(w => w[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?'
 }
 
-function formatFieldChanges(oldVal: any, newVal: any): Array<{ field: string; from: string; to: string }> {
+function formatFieldChanges(oldVal: any, newVal: any, t: (key: string) => string): Array<{ field: string; from: string; to: string }> {
   const changes: Array<{ field: string; from: string; to: string }> = []
   if (!oldVal && !newVal) return changes
 
@@ -82,8 +83,8 @@ function formatFieldChanges(oldVal: any, newVal: any): Array<{ field: string; fr
     if (JSON.stringify(oldV) !== JSON.stringify(newV)) {
       changes.push({
         field: key,
-        from: formatValue(oldV),
-        to: formatValue(newV),
+        from: formatValue(oldV, t),
+        to: formatValue(newV, t),
       })
     }
   }
@@ -98,9 +99,9 @@ function tryParse(val: any): any {
   return val
 }
 
-function formatValue(val: any): string {
-  if (val === null || val === undefined) return '(empty)'
-  if (typeof val === 'boolean') return val ? 'Yes' : 'No'
+function formatValue(val: any, t: (key: string) => string): string {
+  if (val === null || val === undefined) return t('base.chatter.empty_value')
+  if (typeof val === 'boolean') return val ? t('base.field.yes') : t('base.field.no')
   if (typeof val === 'object') return JSON.stringify(val).substring(0, 80)
   const str = String(val)
   return str.length > 80 ? str.substring(0, 80) + '...' : str
@@ -116,7 +117,63 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
   const [isFollowing, setIsFollowing] = useState(false)
   const [togglingFollow, setTogglingFollow] = useState(false)
 
+  const [emails, setEmails] = useState<any[]>([])
+  const [emailsLoading, setEmailsLoading] = useState(false)
+  const [activeTab, setActiveTab] = useState<'all' | 'notes' | 'emails'>('all')
+  const [replyTo, setReplyTo] = useState<string | null>(null)
+  const [replyText, setReplyText] = useState('')
+  const [sendingReply, setSendingReply] = useState(false)
+
   const endpoint = modelToEndpoint(model)
+
+  const fetchEmails = useCallback(async () => {
+    setEmailsLoading(true)
+    try {
+      const domain = JSON.stringify([['model', '=', endpoint], ['recordId', '=', recordId]])
+      const res = await fetch(`/api/data/mail_messages?domain=${encodeURIComponent(domain)}&limit=50`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (res.ok) {
+        const data = await res.json()
+        setEmails(data.data || [])
+      }
+    } catch {
+      // Mail module may not be installed — silent fail
+    } finally {
+      setEmailsLoading(false)
+    }
+  }, [endpoint, recordId, token])
+
+  const handleSendReply = async (emailId: string) => {
+    if (!replyText.trim()) return
+    setSendingReply(true)
+    try {
+      const res = await fetch(`/api/data/mail_messages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: endpoint,
+          recordId,
+          parentId: emailId,
+          body: replyText.trim(),
+          type: 'reply',
+        }),
+      })
+      if (res.ok) {
+        setReplyText('')
+        setReplyTo(null)
+        toast.success(t('base.chatter.reply_sent') || 'Reply sent')
+        fetchEmails()
+      }
+    } catch {
+      toast.error(t('base.chatter.reply_failed') || 'Failed to send reply')
+    } finally {
+      setSendingReply(false)
+    }
+  }
 
   const fetchTimeline = useCallback(async () => {
     setLoading(true)
@@ -173,8 +230,9 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
     if (recordId) {
       fetchTimeline()
       fetchFollowers()
+      fetchEmails()
     }
-  }, [recordId, fetchTimeline, fetchFollowers])
+  }, [recordId, fetchTimeline, fetchFollowers, fetchEmails])
 
   // Check if current user is following
   useEffect(() => {
@@ -224,7 +282,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
   }
 
   const renderAuditEntry = (entry: TimelineEntry) => {
-    const changes = formatFieldChanges(entry.old_value, entry.new_value)
+    const changes = formatFieldChanges(entry.old_value, entry.new_value, t)
     let actionLabel = ''
     let ActionIcon = FileEdit
 
@@ -257,7 +315,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
             <ActionIcon className="h-3 w-3 text-muted-foreground" />
             <span className="text-muted-foreground">{actionLabel}</span>
             <span className="text-xs text-muted-foreground ms-auto shrink-0">
-              {relativeTime(entry.created_at)}
+              {relativeTime(entry.created_at, t)}
             </span>
           </div>
           {changes.length > 0 && (
@@ -291,12 +349,32 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
             <span className="font-medium">{entry.author_name}</span>
             <MessageSquare className="h-3 w-3 text-muted-foreground" />
             <span className="text-xs text-muted-foreground ms-auto shrink-0">
-              {relativeTime(entry.created_at)}
+              {relativeTime(entry.created_at, t)}
             </span>
           </div>
           <p className="mt-1 text-sm whitespace-pre-wrap">{entry.body}</p>
         </div>
       </div>
+    )
+  }
+
+  const renderTimelineContent = (entries: TimelineEntry[], isLoading: boolean) => {
+    if (isLoading) {
+      return <div className="py-8 text-center text-sm text-muted-foreground">{t('base.msg.loading')}</div>
+    }
+    if (entries.length === 0) {
+      return <div className="py-8 text-center text-sm text-muted-foreground">{t('base.chatter.no_activity')}</div>
+    }
+    return (
+      <ScrollArea className="max-h-[400px]">
+        <div className="divide-y">
+          {entries.map((entry) =>
+            entry.type === 'audit'
+              ? renderAuditEntry(entry)
+              : renderMessageEntry(entry)
+          )}
+        </div>
+      </ScrollArea>
     )
   }
 
@@ -377,24 +455,116 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
           </Button>
         </div>
 
-        <Separator />
-
-        {/* Timeline */}
-        {loading ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">{t('base.msg.loading')}</div>
-        ) : timeline.length === 0 ? (
-          <div className="py-8 text-center text-sm text-muted-foreground">{t('base.chatter.no_activity')}</div>
-        ) : (
-          <ScrollArea className="max-h-[400px]">
-            <div className="divide-y">
-              {timeline.map((entry) =>
-                entry.type === 'audit'
-                  ? renderAuditEntry(entry)
-                  : renderMessageEntry(entry)
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+          <TabsList className="mb-3">
+            <TabsTrigger value="all" className="text-xs gap-1.5">
+              <MessageSquare className="h-3 w-3" />
+              {t('base.chatter.all') || 'All'}
+            </TabsTrigger>
+            <TabsTrigger value="notes" className="text-xs gap-1.5">
+              <FileEdit className="h-3 w-3" />
+              {t('base.chatter.notes') || 'Notes'}
+            </TabsTrigger>
+            <TabsTrigger value="emails" className="text-xs gap-1.5">
+              <Mail className="h-3 w-3" />
+              {t('base.chatter.emails') || 'Emails'}
+              {emails.length > 0 && (
+                <Badge variant="secondary" className="text-[10px] px-1 py-0 ms-0.5">{emails.length}</Badge>
               )}
-            </div>
-          </ScrollArea>
-        )}
+            </TabsTrigger>
+          </TabsList>
+
+          {/* All / Notes tab — existing timeline */}
+          <TabsContent value="all" className="mt-0">
+            {renderTimelineContent(timeline, loading)}
+          </TabsContent>
+          <TabsContent value="notes" className="mt-0">
+            {renderTimelineContent(
+              timeline.filter(e => e.type === 'message'),
+              loading,
+            )}
+          </TabsContent>
+
+          {/* Emails tab */}
+          <TabsContent value="emails" className="mt-0">
+            {emailsLoading ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">{t('base.msg.loading')}</div>
+            ) : emails.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                <Mail className="h-8 w-8 mx-auto mb-2 text-muted-foreground/50" />
+                {t('base.chatter.no_emails') || 'No email threads'}
+              </div>
+            ) : (
+              <ScrollArea className="max-h-[400px]">
+                <div className="divide-y">
+                  {emails.map((email) => (
+                    <div key={email.id} className="py-3">
+                      <div className="flex items-start gap-3">
+                        <Avatar className="h-8 w-8 shrink-0">
+                          <AvatarFallback className="text-xs bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400">
+                            <Mail className="h-3.5 w-3.5" />
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium truncate">
+                              {email.from || email.authorName || 'Unknown'}
+                            </span>
+                            <span className="text-xs text-muted-foreground ms-auto shrink-0 flex items-center gap-1">
+                              <Clock className="h-3 w-3" />
+                              {relativeTime(email.createdAt || email.created_at, t)}
+                            </span>
+                          </div>
+                          {email.subject && (
+                            <p className="text-xs font-medium text-muted-foreground mt-0.5">{email.subject}</p>
+                          )}
+                          <p className="text-sm mt-1 whitespace-pre-wrap line-clamp-3">
+                            {email.body?.replace(/<[^>]*>/g, '') || ''}
+                          </p>
+                          <div className="flex items-center gap-2 mt-2">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 text-xs gap-1 text-muted-foreground"
+                              onClick={() => setReplyTo(replyTo === email.id ? null : email.id)}
+                            >
+                              <Reply className="h-3 w-3" />
+                              {t('base.chatter.reply') || 'Reply'}
+                            </Button>
+                          </div>
+                          {/* Inline reply */}
+                          {replyTo === email.id && (
+                            <div className="mt-2 flex gap-2">
+                              <Textarea
+                                value={replyText}
+                                onChange={(e) => setReplyText(e.target.value)}
+                                placeholder={t('base.chatter.type_reply') || 'Type your reply...'}
+                                className="min-h-[50px] resize-none text-xs"
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+                                    handleSendReply(email.id)
+                                  }
+                                }}
+                              />
+                              <Button
+                                size="sm"
+                                onClick={() => handleSendReply(email.id)}
+                                disabled={!replyText.trim() || sendingReply}
+                                className="self-end"
+                              >
+                                <Send className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
+          </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
   )

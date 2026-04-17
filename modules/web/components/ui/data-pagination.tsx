@@ -122,7 +122,7 @@ export const DataPagination: React.FC<DataPaginationProps> = ({
           onClick={() => onPageChange(1)}
           disabled={page === 1}
         >
-          <ChevronsLeft className="h-4 w-4" />
+          <ChevronsLeft className="h-4 w-4 rtl:rotate-180" />
         </Button>
         <Button
           variant="outline"
@@ -131,7 +131,7 @@ export const DataPagination: React.FC<DataPaginationProps> = ({
           onClick={() => onPageChange(page - 1)}
           disabled={page === 1}
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-4 w-4 rtl:rotate-180" />
         </Button>
 
         {renderPageNumbers()}
@@ -143,7 +143,7 @@ export const DataPagination: React.FC<DataPaginationProps> = ({
           onClick={() => onPageChange(page + 1)}
           disabled={page === totalPages}
         >
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-4 w-4 rtl:rotate-180" />
         </Button>
         <Button
           variant="outline"
@@ -152,7 +152,7 @@ export const DataPagination: React.FC<DataPaginationProps> = ({
           onClick={() => onPageChange(totalPages)}
           disabled={page === totalPages}
         >
-          <ChevronsRight className="h-4 w-4" />
+          <ChevronsRight className="h-4 w-4 rtl:rotate-180" />
         </Button>
       </div>
     </div>

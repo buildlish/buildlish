@@ -1,21 +1,12 @@
-import { BaseModule } from '@tedred/module-base'
-import { ModelRegistry } from '@tedred/core'
-import { ModuleModel } from './models/Module.model'
+import { ModuleModel } from '@buildlish/module-base'
 import { registerRoutes } from './routes'
-import type { Express } from '@tedred/core'
+import type { Express } from '@buildlish/core'
 
-export class AppsModule extends BaseModule {
+export class AppsModule {
   static async initialize(): Promise<void> {
-    await super.initialize()
-
-    ModelRegistry.register('modules', ModuleModel)
-
-    await this.createTables()
+    // ModuleModel is now registered by the base module
+    // Just seed initial module data
     await this.seedData()
-  }
-
-  static async createTables(): Promise<void> {
-    await ModuleModel.createTable(ModuleModel)
   }
 
   static async seedData(): Promise<void> {
@@ -35,7 +26,7 @@ export class AppsModule extends BaseModule {
         isSystem: true,
         path: '/modules/base',
         dependencies: [],
-        author: 'Tedred ERP',
+        author: 'Buildlish',
         category: 'Foundation'
       },
       {
@@ -49,7 +40,7 @@ export class AppsModule extends BaseModule {
         isSystem: true,
         path: '/modules/web',
         dependencies: ['base'],
-        author: 'Tedred ERP',
+        author: 'Buildlish',
         category: 'Interface'
       },
       {
@@ -63,7 +54,7 @@ export class AppsModule extends BaseModule {
         isSystem: true,
         path: '/modules/apps',
         dependencies: ['base', 'web'],
-        author: 'Tedred ERP',
+        author: 'Buildlish',
         category: 'Management'
       }
     ]
@@ -74,7 +65,9 @@ export class AppsModule extends BaseModule {
         if (!existingModule) {
           await ModuleModel.create(moduleData)
         }
-      } catch (error) {
+      } catch (error: any) {
+        // Duplicate key — module already seeded (e.g. tenant_id mismatch on old rows)
+        if (error.code === '23505') continue
         console.error(`Failed to seed module ${moduleData.code}:`, error)
       }
     }
@@ -85,4 +78,5 @@ export function initializeAppsModule(app: Express): void {
   registerRoutes(app)
 }
 
-export { ModuleModel }
+// Re-export from base for backwards compatibility
+export { ModuleModel } from '@buildlish/module-base'

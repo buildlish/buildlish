@@ -4,6 +4,7 @@ export const userViews = [
     definition: {
       id: 'user.list', name: 'Users', type: 'list', model: 'User',
       fields: {
+        avatar: { type: 'text', widget: 'image', string: 'Avatar', shape: 'circle' },
         username: { type: 'string', string: 'Username' },
         email: { type: 'email', string: 'Email' },
         displayName: { type: 'string', string: 'Display Name' },
@@ -14,7 +15,7 @@ export const userViews = [
         jobTitle: { type: 'string', string: 'Job Title' },
         lastLoginAt: { type: 'datetime', string: 'Last Login' },
       },
-      search: true, create: true, edit: true, delete: true,
+      search: true, create: true, edit: true, delete: true, export: true,
       filters: [
         { id: 'active', name: 'Active', domain: [['status','=','active']], default: true },
         { id: 'inactive', name: 'Inactive', domain: [['status','=','inactive']] },
@@ -29,10 +30,14 @@ export const userViews = [
     id: 'user.form', name: 'User', model: 'User', type: 'form', module: 'base', is_default: true,
     definition: {
       id: 'user.form', name: 'User', type: 'form', model: 'User', edit: true,
+      header: {
+        actions: ['change_password'],
+      },
       fields: {
+        avatar: { type: 'text', widget: 'image', string: 'Avatar', shape: 'circle', size: 'lg' },
         username: { type: 'string', string: 'Username', required: true },
         email: { type: 'email', string: 'Email', required: true },
-        password: { type: 'password', string: 'Password', required: true },
+        password: { type: 'password', string: 'Password', readonly: true },
         firstName: { type: 'string', string: 'First Name', required: true },
         lastName: { type: 'string', string: 'Last Name', required: true },
         middleName: { type: 'string', string: 'Middle Name' },
@@ -58,7 +63,7 @@ export const userViews = [
       },
       layout: {
         header: [
-          { columns: 2, fields: ['username', 'email', 'password', 'type', 'status'] }
+          { columns: 2, fields: ['avatar', 'username', 'email', 'type', 'status'] }
         ],
         tabs: [
           { name: 'Personal', groups: [
@@ -74,7 +79,8 @@ export const userViews = [
             { columns: 2, fields: ['languageId', 'timezoneId'] },
           ]},
           { name: 'Security', groups: [
-            { columns: 2, fields: ['twoFactorEnabled'] },
+            { string: 'Password', columns: 2, fields: ['password'] },
+            { string: 'Two-Factor', columns: 2, fields: ['twoFactorEnabled'] },
           ]},
         ],
         footer: [

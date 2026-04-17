@@ -39,6 +39,6 @@ export const useDevModeStore = create<DevModeState>()(
       setWidth: (w) => set({ width: Math.max(320, Math.min(w, 800)) }),
       setFloatPos: (x, y) => set({ floatX: x, floatY: y }),
     }),
-    { name: 'tedred-devmode' }
+    { name: 'buildlish-devmode' }
   )
 )

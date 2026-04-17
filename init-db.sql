@@ -1,4 +1,4 @@
--- Tedred ERP Database Initialization Script
+-- Buildlish Database Initialization Script
 -- This script sets up the initial database structure
 
 -- Enable required extensions
@@ -8,11 +8,11 @@ CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 CREATE EXTENSION IF NOT EXISTS "btree_gist";
 
 -- Create schemas
-CREATE SCHEMA IF NOT EXISTS tedred;
+CREATE SCHEMA IF NOT EXISTS buildlish;
 CREATE SCHEMA IF NOT EXISTS audit;
 
 -- Set default search path
-SET search_path TO tedred, public;
+SET search_path TO buildlish, public;
 
 -- Create audit log table
 CREATE TABLE IF NOT EXISTS audit.audit_logs (
@@ -57,9 +57,9 @@ END;
 $$ language 'plpgsql';
 
 -- Grant permissions
-GRANT ALL PRIVILEGES ON SCHEMA tedred TO tedred;
-GRANT ALL PRIVILEGES ON SCHEMA audit TO tedred;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA tedred TO tedred;
-GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA audit TO tedred;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA tedred TO tedred;
-GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA audit TO tedred;
+GRANT ALL PRIVILEGES ON SCHEMA buildlish TO buildlish;
+GRANT ALL PRIVILEGES ON SCHEMA audit TO buildlish;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA buildlish TO buildlish;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA audit TO buildlish;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA buildlish TO buildlish;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA audit TO buildlish;

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
 import type { RecordAction } from '@/hooks/useRecordActions'
 import { isActionVisible } from '@/hooks/useRecordActions'
+import { useTranslation } from '@/lib/i18n'
 
 interface RecordActionsProps {
   record: any
@@ -21,6 +22,7 @@ export const RecordActions: React.FC<RecordActionsProps> = ({
   size = 'sm',
   className,
 }) => {
+  const { t } = useTranslation()
   const visibleActions = actions.filter(action => isActionVisible(record, action))
 
   if (visibleActions.length === 0) return null
@@ -39,7 +41,7 @@ export const RecordActions: React.FC<RecordActionsProps> = ({
             onClick={() => onExecute(record, action)}
           >
             {loading && <Loader2 className="h-3 w-3 animate-spin" />}
-            {action.name}
+            {t(action.name)}
           </Button>
         )
       })}

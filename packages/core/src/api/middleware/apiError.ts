@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express'
 import { logger } from '../../logger'
 
-const isDebug = process.env.NODE_ENV === 'development' || process.env.TEDRED_DEBUG === 'true'
+const isDebug = process.env.NODE_ENV === 'development' || process.env.BUILDLISH_DEBUG === 'true'
 
 /**
  * Centralized error handler for API routes.

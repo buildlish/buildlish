@@ -1,4 +1,4 @@
-import { BaseModel, Model, ModelRegistry } from '@tedred/core'
+import { BaseModel, Model, ModelRegistry } from '@buildlish/core'
 
 @Model({
   tableName: 'web_projects',

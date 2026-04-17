@@ -1,5 +1,13 @@
-export { db } from './connection'
-export { TenantContext } from './tenant'
-export { AuditLog } from './audit'
-export { SoftDelete } from './soft-delete'
-export type { QueryOptions } from '../model/BaseModel'
+export { db } from "./connection";
+export { TenantContext } from "./tenant";
+export { AuditLog } from "./audit";
+export { SoftDelete } from "./soft-delete";
+export { DatabaseRouter } from "./DatabaseRouter";
+export { DataFederation } from "./DataFederation";
+export { tenantDb } from "./tenantDb";
+export { TenantPoolManager } from "./TenantPoolManager";
+export { TenantRegistry } from "./TenantRegistry";
+export { TenantProvisioner } from "./TenantProvisioner";
+export { TenantMigration } from "./TenantMigration";
+export type { RelationSpec } from "./DataFederation";
+export type { QueryOptions } from "../model/BaseModel";

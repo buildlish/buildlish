@@ -1,15 +1,21 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useNavigationStore } from '@/stores/navigation'
 import { ViewPage } from './ViewPage'
-import { ListView } from './list/ListView'
 import { FormView } from './form/FormView'
-import { KanbanView } from './kanban/KanbanView'
-import { ReportView } from './report/ReportView'
+import { SearchFilterBar } from './shared/SearchFilterBar'
+import type { FilterGroup } from '@/types/view.types'
+import type { SearchParams } from '@/lib/searchApi'
+import { getQuickFilterDomain } from '@/lib/searchApi'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar, ClipboardList } from 'lucide-react'
+import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar, ClipboardList, GitBranch, GanttChart, Activity, Table2, Image, BarChart3, MapPin, Search, Pencil } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
+import { getPage } from '@/lib/pageRegistry'
+import { useModelViews } from '@/hooks/useModelQuery'
+import { ComponentRegistry } from '@/core/ComponentRegistry'
+import { Slot } from '@/core/useComponent'
+import { useStudioStore } from '@/stores/studio'
 
 interface ViewRendererProps {
   model: string
@@ -39,10 +45,19 @@ const VIEW_TYPE_ICONS: Record<string, React.ReactNode> = {
   calendar: <Calendar className="h-4 w-4" />,
   dashboard: <LayoutGrid className="h-4 w-4" />,
   report: <ClipboardList className="h-4 w-4" />,
+  tree: <GitBranch className="h-4 w-4" />,
+  gantt: <GanttChart className="h-4 w-4" />,
+  activity: <Activity className="h-4 w-4" />,
+  pivot: <Table2 className="h-4 w-4" />,
+  gallery: <Image className="h-4 w-4" />,
+  graph: <BarChart3 className="h-4 w-4" />,
+  map: <MapPin className="h-4 w-4" />,
+  search: <Search className="h-4 w-4" />,
 }
 
-export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId, token }) => {
+export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId: _viewId, token }) => {
   const { t } = useTranslation()
+  const studioSetContext = useStudioStore(s => s.setContext)
 
   const VIEW_TYPE_LABELS: Record<string, string> = {
     list: t('base.view.list'),
@@ -50,139 +65,106 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     calendar: t('base.view.calendar'),
     dashboard: t('base.view.dashboard'),
     report: t('base.view.report') || 'Report',
+    tree: t('base.view.tree') || 'Tree',
+    gantt: t('base.view.gantt') || 'Gantt',
+    activity: t('base.view.activity') || 'Activity',
+    pivot: t('base.view.pivot') || 'Pivot',
+    gallery: t('base.view.gallery') || 'Gallery',
+    graph: t('base.view.graph') || 'Graph',
+    map: t('base.view.map') || 'Map',
+    search: t('base.view.search') || 'Search',
   }
 
-  const [viewDef, setViewDef] = useState<ViewDefinition | null>(null)
-  const [formViewDef, setFormViewDef] = useState<ViewDefinition | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  // Fetch all views for this model via react-query (cached, deduplicated)
+  const { data: allViews = [], isLoading: loading, error: queryError } = useModelViews({
+    model,
+    token,
+    enabled: !!model,
+  })
+
+  const error = queryError ? (queryError instanceof Error ? queryError.message : t('base.view.failed_load')) : null
 
   // View type switching
-  const [availableViewTypes, setAvailableViewTypes] = useState<string[]>([])
   const [activeViewType, setActiveViewType] = useState(viewType)
-  const [viewDefCache, setViewDefCache] = useState<Record<string, ViewDefinition>>({})
+
+  // Derive available view types from cached views
+  const availableViewTypes = useMemo(() => {
+    const types = new Set<string>()
+    for (const v of allViews) {
+      const vt = v.type || (v as any)._type
+      if (vt && vt !== 'form' && vt !== 'modal') types.add(vt)
+    }
+    return Array.from(types)
+  }, [allViews])
+
+  // Find the active view definition
+  const viewDef = useMemo(() => {
+    const targetType = activeViewType || viewType
+    const match = allViews.find((v: any) => (v.type || v._type) === targetType)
+    if (match) return match as ViewDefinition
+    // Fallback to first non-form view
+    const fallback = allViews.find((v: any) => {
+      const t = v.type || v._type
+      return t !== 'form' && t !== 'modal'
+    })
+    return (fallback as ViewDefinition) || null
+  }, [allViews, activeViewType, viewType])
+
+  // Find form view from cached views
+  const formViewDef = useMemo(() => {
+    return (allViews.find((v: any) => (v.type || v._type) === 'form') as ViewDefinition) || null
+  }, [allViews])
+
+  // Sync studio context when model/view changes
+  useEffect(() => {
+    if (model && viewDef) {
+      studioSetContext(model, viewDef.id || null, viewDef.type || activeViewType || null)
+    }
+  }, [model, viewDef, activeViewType, studioSetContext])
 
   const navViewType = useNavigationStore((s) => s.viewType)
   const navRecordId = useNavigationStore((s) => s.recordId)
   const navigateToForm = useNavigationStore((s) => s.navigateToForm)
   const navigateToList = useNavigationStore((s) => s.navigateToList)
+  const smartDomain = useNavigationStore((s) => s.smartDomain)
+  const clearSmartDomain = useNavigationStore((s) => s.clearSmartDomain)
+
+  // --- Search / Filter state (shared across list & kanban) ---
+  const [searchInput, setSearchInput] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [selectedFilter, setSelectedFilter] = useState('all')
+  const [autoFilterValues, setAutoFilterValues] = useState<Record<string, string>>({})
+  const [advancedFilter, setAdvancedFilter] = useState<FilterGroup>({ operator: 'AND', conditions: [], groups: [] })
+
+  // Debounce search input → searchTerm (300ms)
+  useEffect(() => {
+    const timer = setTimeout(() => setSearchTerm(searchInput), 300)
+    return () => clearTimeout(timer)
+  }, [searchInput])
 
   // Reset when model changes
   useEffect(() => {
-    setFormViewDef(null)
-    setViewDefCache({})
-    setAvailableViewTypes([])
     setActiveViewType(viewType)
+    // Reset search state
+    setSearchInput('')
+    setSearchTerm('')
+    setSelectedFilter('all')
+    setAutoFilterValues({})
+    setAdvancedFilter({ operator: 'AND', conditions: [], groups: [] })
   }, [model, viewType])
 
-  // Fetch view definition + discover available view types
+  // Clear smart domain when user changes filters or search (they're taking over filtering)
   useEffect(() => {
-    const fetchViewData = async () => {
-      try {
-        setLoading(true)
-        setError(null)
-
-        const allViewsResp = await fetch(`/api/views?model=${encodeURIComponent(model)}&is_active=true&limit=50`, {
-          headers: { 'Authorization': `Bearer ${token}` },
-        })
-
-        if (allViewsResp.ok) {
-          const allResult = await allViewsResp.json()
-          const viewRecords = allResult.data || []
-          const types = new Set<string>()
-          for (const v of viewRecords) {
-            const vt = v.type || v.definition?.type
-            if (vt && vt !== 'form') types.add(vt)
-          }
-          setAvailableViewTypes(Array.from(types))
-
-          const cache: Record<string, ViewDefinition> = {}
-          for (const v of viewRecords) {
-            const def = v.definition || v
-            const vt = v.type || def.type
-            if (vt && !cache[vt]) cache[vt] = def
-          }
-          setViewDefCache(cache)
-        }
-
-        const targetType = activeViewType || viewType
-        const response = await fetch(`/api/views/${model}/${targetType}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        })
-
-        if (!response.ok) {
-          throw new Error(`Failed to fetch view definition: ${response.statusText}`)
-        }
-
-        const result = await response.json()
-        if (result.success && result.data) {
-          setViewDef(result.data)
-        } else {
-          throw new Error('Invalid view definition response')
-        }
-      } catch (err) {
-        console.error('Error fetching view definition:', err)
-        setError(err instanceof Error ? err.message : t('base.view.failed_load'))
-      } finally {
-        setLoading(false)
-      }
+    if (smartDomain && (searchInput || selectedFilter !== 'all' || Object.keys(autoFilterValues).length > 0)) {
+      clearSmartDomain()
     }
+  }, [searchInput, selectedFilter, autoFilterValues])
 
-    if (model && viewType) {
-      fetchViewData()
-    }
-  }, [model, viewType, viewId, token])
-
-  // Switch view type
-  const switchViewType = useCallback(async (newType: string) => {
+  // Switch view type — no extra fetch needed, views are cached by react-query
+  const switchViewType = useCallback((newType: string) => {
     if (newType === activeViewType) return
     setActiveViewType(newType)
-
-    if (viewDefCache[newType]) {
-      setViewDef(viewDefCache[newType])
-      return
-    }
-
-    try {
-      setLoading(true)
-      const response = await fetch(`/api/views/${model}/${newType}`, {
-        headers: { 'Authorization': `Bearer ${token}` },
-      })
-      if (response.ok) {
-        const result = await response.json()
-        if (result.success && result.data) {
-          setViewDef(result.data)
-          setViewDefCache(prev => ({ ...prev, [newType]: result.data }))
-        }
-      }
-    } catch (err) {
-      console.error('Error switching view type:', err)
-    } finally {
-      setLoading(false)
-    }
-  }, [activeViewType, viewDefCache, model, token])
-
-  // Fetch form view definition when navigating to form
-  useEffect(() => {
-    if (navViewType !== 'form' || formViewDef) return
-    const fetchFormView = async () => {
-      try {
-        const response = await fetch(`/api/views/${model}/form`, {
-          headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json' },
-        })
-        if (response.ok) {
-          const result = await response.json()
-          if (result.success && result.data) setFormViewDef(result.data)
-        }
-      } catch (err) {
-        console.error('Error fetching form view:', err)
-      }
-    }
-    fetchFormView()
-  }, [navViewType, model, token])
+  }, [activeViewType])
 
   const handleNavigate = useCallback((target: 'list' | 'form', recordId?: string) => {
     if (target === 'form') navigateToForm(recordId)
@@ -192,6 +174,11 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
   const handleBack = useCallback(() => {
     navigateToList()
   }, [navigateToList])
+
+  // Immediate search on Enter (skip debounce) — must be before early returns
+  const handleSearchSubmit = useCallback(() => {
+    setSearchTerm(searchInput)
+  }, [searchInput])
 
   // View type switcher
   const renderViewTypeSwitcher = () => {
@@ -214,6 +201,9 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
       </div>
     )
   }
+
+  // Component resolution context — must be before early returns (Rules of Hooks)
+  const resolveCtx = useMemo(() => ({ model, viewType: viewDef?.type }), [model, viewDef?.type])
 
   // --- Render states ---
 
@@ -261,11 +251,64 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     )
   }
 
-  // Form navigation from list or kanban
-  if (navViewType === 'form' && (viewDef.type === 'list' || viewDef.type === 'kanban')) {
-    const formDef = formViewDef || viewDef
+  // --- Build server-side search params from active filters ---
+  const quickDomain = getQuickFilterDomain(viewDef, selectedFilter)
+  // Merge smart domain into the quick domain if present
+  let domainForServer = quickDomain
+  if (smartDomain && smartDomain.length > 0) {
+    domainForServer = domainForServer ? [...domainForServer, ...smartDomain] : smartDomain
+  }
+
+  const searchParams: SearchParams = {
+    search: searchTerm || undefined,
+    filters: advancedFilter,
+    domain: domainForServer,
+    autoFilters: Object.keys(autoFilterValues).length > 0 ? autoFilterValues : undefined,
+  }
+
+  // Render search bar for list/kanban views
+  const renderSearchBar = () => {
+    if (!viewDef) return null
+    const vt = viewDef.type
+    if (vt !== 'list' && vt !== 'kanban' && vt !== 'calendar' && vt !== 'tree' && vt !== 'activity' && vt !== 'gantt' && vt !== 'gallery' && vt !== 'map') return null
+
     return (
-      <FormView
+      <SearchFilterBar
+        definition={viewDef}
+        searchTerm={searchInput}
+        onSearchChange={setSearchInput}
+        onSearch={handleSearchSubmit}
+        selectedFilter={selectedFilter}
+        onFilterChange={setSelectedFilter}
+        autoFilterValues={autoFilterValues}
+        onAutoFilterChange={setAutoFilterValues}
+        advancedFilter={advancedFilter}
+        onAdvancedFilterChange={setAdvancedFilter}
+        model={model}
+        token={token}
+      />
+    )
+  }
+
+  // Form navigation from list, kanban, or calendar
+  const navigableTypes = ['list', 'kanban', 'calendar', 'tree', 'activity', 'gantt', 'gallery', 'map']
+  if (navViewType === 'form' && navigableTypes.includes(viewDef.type)) {
+    const formDef = formViewDef || viewDef
+
+    // Custom page component override (e.g. report_template_editor)
+    const componentName = (formDef as any).component
+    if (componentName) {
+      const PageComponent = getPage(componentName)
+      if (PageComponent) {
+        return <PageComponent token={token} definition={formDef} recordId={navRecordId} onBack={handleBack} />
+      }
+    }
+
+    // Resolve FormView from registry (allows module overrides)
+    const ResolvedForm = ComponentRegistry.resolve('view.form', resolveCtx) || FormView
+
+    return (
+      <ResolvedForm
         definition={formDef}
         token={token}
         recordId={navRecordId}
@@ -276,60 +319,88 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
   }
 
   const switcher = renderViewTypeSwitcher()
+  const searchBar = renderSearchBar()
+  const studioEnabled = useStudioStore.getState().enabled
+  const editInStudio = (
+    <Button
+      variant={studioEnabled ? "default" : "ghost"}
+      size="sm"
+      className={`h-8 text-xs gap-1 ${studioEnabled ? 'bg-violet-600 hover:bg-violet-500 text-white' : ''}`}
+      onClick={() => {
+        const studio = useStudioStore.getState()
+        studio.setContext(model, viewDef.id || null, viewDef.type || null)
+        if (!studio.enabled) studio.setEnabled(true)
+        else studio.setEnabled(false)
+      }}
+    >
+      <Pencil className="h-3.5 w-3.5" />
+      {studioEnabled ? 'Exit Studio' : 'Studio'}
+    </Button>
+  )
 
-  // --- Render views inside ViewPage ---
+  const topBarActions = (
+    <div className="flex items-center gap-2">
+      {switcher}
+      {editInStudio}
+      {/* Slot: modules can inject extra toolbar actions */}
+      <Slot name="slot.view.toolbar" context={resolveCtx} slotProps={{ model, token, viewDef }} className="flex items-center gap-2" />
+    </div>
+  )
 
-  switch (viewDef.type) {
-    case 'list':
-      return (
-        <ViewPage title={viewDef.name} topBarActions={switcher}>
-          <ListView
-            definition={viewDef}
-            token={token}
-            onNavigate={handleNavigate}
-          />
-        </ViewPage>
-      )
+  // --- Resolve view component from ComponentRegistry (defaults + overrides) ---
 
-    case 'kanban':
-      return (
-        <ViewPage
-          title={viewDef.name}
-          fillHeight
-          topBarActions={switcher}
-        >
-          <KanbanView
-            definition={viewDef}
-            token={token}
-            onNavigate={handleNavigate}
-          />
-        </ViewPage>
-      )
+  // Views that support navigation (clicking a row opens form)
+  const NAVIGABLE_TYPES = new Set(['list', 'kanban', 'calendar', 'tree', 'activity', 'gantt', 'gallery', 'map'])
+  // Views that fill height
+  const FILL_HEIGHT_TYPES = new Set(['kanban', 'calendar', 'gantt', 'map'])
+  // Views that have a search bar
+  const SEARCHABLE_TYPES = new Set(['list', 'kanban', 'calendar', 'tree', 'activity', 'gantt', 'gallery', 'map'])
 
-    case 'form':
-      return <FormView definition={viewDef} token={token} onBack={handleBack} />
+  // Resolve from ComponentRegistry — includes built-in defaults registered at bootstrap
+  const registryKey = `view.${viewDef.type}`
+  const ResolvedView = ComponentRegistry.resolve(registryKey, resolveCtx)
 
-    case 'report':
-      return (
-        <ViewPage title={viewDef.name} topBarActions={switcher}>
-          <ReportView
-            definition={viewDef}
-            token={token}
-          />
-        </ViewPage>
-      )
-
-    default:
-      return (
-        <ViewPage title={viewDef.name}>
-          <Card>
-            <CardContent className="p-8">
-              <p className="text-muted-foreground">
-                {t('base.view.not_implemented', { type: viewDef.type })}
-              </p>
-            </CardContent>
-          </Card>
-        </ViewPage>
-      )
+  if (!ResolvedView) {
+    return (
+      <ViewPage title={t(viewDef.name)}>
+        <Card>
+          <CardContent className="p-8">
+            <p className="text-muted-foreground">
+              {t('base.view.not_implemented', { type: viewDef.type })}
+            </p>
+          </CardContent>
+        </Card>
+      </ViewPage>
+    )
   }
+
+  // Special case: direct form view (menu points to form type)
+  if (viewDef.type === 'form') {
+    const formComponentName = (viewDef as any).component
+    if (formComponentName) {
+      const PageComp = getPage(formComponentName)
+      if (PageComp) {
+        return <PageComp token={token} definition={viewDef} recordId={navRecordId} onBack={handleBack} />
+      }
+    }
+    return <ResolvedView definition={viewDef} token={token} onBack={handleBack} />
+  }
+
+  // Build shared props
+  const viewProps: Record<string, any> = { definition: viewDef, token }
+  if (NAVIGABLE_TYPES.has(viewDef.type)) {
+    viewProps.onNavigate = handleNavigate
+    viewProps.searchParams = searchParams
+  }
+
+  return (
+    <ViewPage
+      title={t(viewDef.name)}
+      fillHeight={FILL_HEIGHT_TYPES.has(viewDef.type)}
+      topBarActions={topBarActions}
+      subBar={SEARCHABLE_TYPES.has(viewDef.type) ? searchBar : undefined}
+    >
+      <ResolvedView {...viewProps} />
+    </ViewPage>
+  )
 }

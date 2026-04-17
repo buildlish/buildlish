@@ -14,6 +14,7 @@ import { useTranslation } from '@/lib/i18n'
 
 interface Module {
   id: string
+  code: string
   name: string
   version: string
   description: string
@@ -38,8 +39,8 @@ interface ModuleDetailsProps {
 export const ModuleDetails: React.FC<ModuleDetailsProps> = ({ module, onClose, onAction }) => {
   const { t } = useTranslation()
 
-  const isSystemModule = (moduleId: string) => {
-    return moduleId === 'base' || moduleId === 'web'
+  const isSystemModule = (code: string) => {
+    return code === 'base' || code === 'web'
   }
 
   return (
@@ -147,7 +148,7 @@ export const ModuleDetails: React.FC<ModuleDetailsProps> = ({ module, onClose, o
           {module.status === 'available' && (
             <Button
               onClick={() => {
-                onAction(module.id, 'install')
+                onAction(module.code, 'install')
                 onClose()
               }}
             >
@@ -156,11 +157,11 @@ export const ModuleDetails: React.FC<ModuleDetailsProps> = ({ module, onClose, o
           )}
           {module.status === 'installed' && (
             <>
-              {!isSystemModule(module.id) ? (
+              {!isSystemModule(module.code) ? (
                 <Button
                   variant={module.enabled ? 'destructive' : 'default'}
                   onClick={() => {
-                    onAction(module.id, module.enabled ? 'disable' : 'enable')
+                    onAction(module.code, module.enabled ? 'disable' : 'enable')
                     onClose()
                   }}
                 >
@@ -174,7 +175,7 @@ export const ModuleDetails: React.FC<ModuleDetailsProps> = ({ module, onClose, o
               <Button
                 variant="outline"
                 onClick={() => {
-                  onAction(module.id, 'upgrade')
+                  onAction(module.code, 'upgrade')
                   onClose()
                 }}
               >

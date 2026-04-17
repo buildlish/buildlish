@@ -1,4 +1,4 @@
-import { logger, Express } from '@tedred/core'
+import { logger, Express } from '@buildlish/core'
 
 export * from './models'
 export { NotificationService } from './services/NotificationService'
@@ -15,7 +15,7 @@ export class NotificationModule {
       const { registerNotificationModels } = await import('./models/index.js')
       await registerNotificationModels()
 
-      const { BaseModel } = await import('@tedred/core')
+      const { BaseModel } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
       this.initialized = true
@@ -32,7 +32,7 @@ export class NotificationModule {
 
     try {
       logger.info('🔔 Generating Notification module APIs...')
-      const { ApiRouter } = await import('@tedred/core')
+      const { ApiRouter } = await import('@buildlish/core')
       await ApiRouter.mount(app, {
         prefix: '/api/v1',
         enableAuth: true,

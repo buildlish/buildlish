@@ -1,6 +1,6 @@
 # Base Module
 
-The Base module contains all foundational models and services for Tedred ERP.
+The Base module contains all foundational models and services for Buildlish.
 
 ## Models
 
@@ -42,7 +42,7 @@ All changes are automatically tracked in audit logs.
 ## Usage
 
 ```typescript
-import { User, Company, Currency } from '@tedred/module-base'
+import { User, Company, Currency } from '@buildlish/module-base'
 
 // Create a new company
 const company = await Company.create({
@@ -95,7 +95,7 @@ const users = await User.findAll({
 The module auto-initializes when imported:
 
 ```typescript
-import { BaseModule } from '@tedred/module-base'
+import { BaseModule } from '@buildlish/module-base'
 
 // Manually initialize (if needed)
 await BaseModule.initialize()

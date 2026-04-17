@@ -1,0 +1,21 @@
+{
+  "name": "AI Builder",
+  "code": "builder",
+  "version": "2.0.0",
+  "description": "AI-powered module builder with Co-Pilot mode, MCP server generation, workflow templates, and schema reverse-engineering",
+  "author": "Buildlish",
+  "category": "Tools",
+  "system": false,
+  "moduleClass": "BuilderModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["builder_projects", "builder_conversations", "builder_messages", "builder_providers", "builder_templates", "builder_artifacts", "builder_deployments", "builder_plans"],
+  "app": {
+    "icon": "sparkles",
+    "color": "#8b5cf6",
+    "sequence": 50,
+    "category": "Tools",
+    "description": "Build modules with AI — Co-Pilot analysis, MCP integration, workflow templates, and reverse-engineering"
+  },
+  "data": ["data/providers.ts", "data/default_providers.ts", "data/approval_templates.ts"]
+}

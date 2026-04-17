@@ -1,91 +1,274 @@
-import { Request } from 'express'
-import type { BaseModel } from '../../model/BaseModel'
-import type { ApiOptions, PaginatedResponse, CursorResponse } from '../types'
+import { Request } from "express";
+import type { BaseModel } from "../../model/BaseModel";
+import type { ApiOptions, PaginatedResponse, CursorResponse } from "../types";
+import { DomainEngine } from "../../domain";
+import type { Domain } from "../../domain/types";
+import { ModelRegistry } from "../../model/registry";
+
+/**
+ * Parse a domain from the ?domain= query parameter.
+ * Supports full domain expressions: tuples, AND/OR/NOT, all operators.
+ */
+function parseDomainParam(domainStr: string): Domain | null {
+  try {
+    const parsed = JSON.parse(domainStr);
+    if (DomainEngine.isEmpty(parsed)) return null;
+    return parsed as Domain;
+  } catch {
+    return null;
+  }
+}
 
 export async function handleList(
   modelClass: typeof BaseModel,
   req: Request,
-  options: ApiOptions
+  options: ApiOptions,
 ): Promise<PaginatedResponse | CursorResponse> {
-  const queryOptions: Record<string, any> = {}
-  const useCursor = !!(req.query.cursor_after || req.query.cursor_before)
+  const queryOptions: Record<string, any> = {};
+  const useCursor = !!(req.query.cursor_after || req.query.cursor_before);
+  const defaultLimit = options.defaultLimit || 20;
 
   if (useCursor) {
-    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100)
+    const limit = parseInt(req.query.limit as string) || defaultLimit;
     queryOptions.cursor = {
       after: (req.query.cursor_after as string) || undefined,
       before: (req.query.cursor_before as string) || undefined,
-      field: (req.query.cursor_field as string) || 'id',
-    }
-    queryOptions.limit = limit + 1 // fetch one extra to detect hasMore
+      field: (req.query.cursor_field as string) || "id",
+    };
+    queryOptions.limit = limit + 1; // fetch one extra to detect hasMore
   } else if (options.enablePagination) {
-    const page = parseInt(req.query.page as string) || 1
-    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100)
-    queryOptions.limit = limit
-    queryOptions.offset = (page - 1) * limit
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || defaultLimit;
+    queryOptions.limit = limit;
+    queryOptions.offset = (page - 1) * limit;
   }
 
   // Sorting
   if (options.enableSorting && req.query.sort) {
-    const sortFields = (req.query.sort as string).split(',')
+    const sortFields = (req.query.sort as string).split(",");
     queryOptions.orderBy = sortFields.map((field: string) => {
-      const isDesc = field.startsWith('-')
-      const fieldName = isDesc ? field.slice(1) : field
-      return { field: fieldName, direction: isDesc ? 'DESC' : 'ASC' }
-    })
+      const isDesc = field.startsWith("-");
+      const fieldName = isDesc ? field.slice(1) : field;
+      return { field: fieldName, direction: isDesc ? "DESC" : "ASC" };
+    });
   }
 
   // Filtering
   if (options.enableFiltering) {
-    const reserved = ['page', 'limit', 'sort', 'fields', 'cursor_after', 'cursor_before', 'cursor_field']
-    const where: Record<string, any> = {}
-    for (const [key, value] of Object.entries(req.query)) {
-      if (!reserved.includes(key)) {
-        where[key] = value
+    const reserved = [
+      "page",
+      "limit",
+      "sort",
+      "fields",
+      "cursor_after",
+      "cursor_before",
+      "cursor_field",
+      "domain",
+      "search",
+      "count",
+    ];
+    const where: Record<string, any> = {};
+
+    // Parse domain filter: full expression support
+    // ?domain=[["status","=","active"]]
+    // ?domain={"OR":[["a","=",1],["b","=",2]]}
+    if (req.query.domain) {
+      const domain = parseDomainParam(req.query.domain as string);
+      if (domain) {
+        queryOptions.domain = domain;
       }
     }
+
+    // Server-side text search: auto-discover searchable fields from model schema
+    // Builds ILIKE domain across all text-type fields
+    if (req.query.search && typeof req.query.search === "string") {
+      const term = req.query.search.trim();
+      if (term) {
+        const schema = (modelClass as any).schema || {};
+        const textTypes = [
+          "string",
+          "text",
+          "char",
+          "varchar",
+          "email",
+          "url",
+          "phone",
+          "slug",
+        ];
+        const searchFields: string[] =
+          (modelClass as any).searchFields ||
+          Object.entries(schema)
+            .filter(
+              ([k, d]: [string, any]) =>
+                textTypes.includes(d.type) && k !== "password",
+            )
+            .map(([k]) => k);
+
+        if (searchFields.length > 0) {
+          const searchDomain: Domain = {
+            OR: searchFields.map(
+              (f: string) => [f, "ilike", `%${term}%`] as any,
+            ),
+          };
+          queryOptions.domain = queryOptions.domain
+            ? ({ AND: [queryOptions.domain, searchDomain] } as Domain)
+            : searchDomain;
+        }
+      }
+    }
+
+    // Simple key=value filters from remaining query params (backward compat)
+    for (const [key, value] of Object.entries(req.query)) {
+      if (!reserved.includes(key)) {
+        where[key] = value;
+      }
+    }
+
     if (Object.keys(where).length > 0) {
-      queryOptions.where = where
+      queryOptions.where = where;
     }
   }
 
   // Field selection
   if (req.query.fields) {
-    queryOptions.select = (req.query.fields as string).split(',')
+    queryOptions.select = (req.query.fields as string).split(",");
   }
 
-  const records = await modelClass.findAll(queryOptions)
+  // Run findAll and count in parallel to halve latency
+  const countNeeded = !useCursor && options.enablePagination;
+  const [records, totalFromCount] = await Promise.all([
+    modelClass.findAll(queryOptions),
+    countNeeded
+      ? modelClass.count(queryOptions.where || {}, queryOptions.domain)
+      : Promise.resolve(0),
+  ]);
+
+  // Expand FK fields: replace raw UUIDs with { id, name } for many2one references
+  const data = await expandForeignKeys(modelClass, records as any[]);
 
   if (useCursor) {
-    const limit = Math.min(parseInt(req.query.limit as string) || 20, 100)
-    const hasMore = records.length > limit
-    const data = hasMore ? records.slice(0, limit) : records
+    const limit = Math.min(
+      parseInt(req.query.limit as string) || defaultLimit,
+      100,
+    );
+    const hasMore = data.length > limit;
+    const sliced = hasMore ? data.slice(0, limit) : data;
 
     return {
       success: true,
-      data,
+      data: sliced,
       meta: {
         hasMore,
-        nextCursor: hasMore && data.length > 0 ? (data[data.length - 1] as any).id : null,
-        prevCursor: data.length > 0 ? (data[0] as any).id : null,
+        nextCursor:
+          hasMore && sliced.length > 0
+            ? (sliced[sliced.length - 1] as any).id
+            : null,
+        prevCursor: sliced.length > 0 ? (sliced[0] as any).id : null,
         limit,
       },
-    }
+    };
   }
 
-  const total = options.enablePagination
-    ? await modelClass.count(queryOptions.where || {})
-    : records.length
-  const limit = parseInt(req.query.limit as string) || 20
+  const total = countNeeded ? totalFromCount : data.length;
+  const limit = parseInt(req.query.limit as string) || defaultLimit;
 
   return {
     success: true,
-    data: records,
+    data,
     meta: {
       total,
       page: parseInt(req.query.page as string) || 1,
       limit,
       pages: options.enablePagination ? Math.ceil(total / limit) : 1,
     },
+  };
+}
+
+/**
+ * Expand FK fields: for schema fields with `reference`, batch-fetch
+ * the related record's `name` (or `code`) and replace the UUID with { id, name }.
+ */
+export async function expandForeignKeys(
+  modelClass: typeof BaseModel,
+  records: any[],
+): Promise<any[]> {
+  if (records.length === 0) return records;
+
+  const schema = (modelClass as any).schema || {};
+  const allModels = ModelRegistry.getAllModels();
+
+  // Find FK fields that have a reference to another table
+  const fkFields: Array<{ field: string; table: string }> = [];
+  for (const [field, def] of Object.entries(schema) as [string, any][]) {
+    if (def.reference?.table && field !== "id") {
+      fkFields.push({ field, table: def.reference.table });
+    }
   }
+
+  if (fkFields.length === 0) return records;
+
+  // For each FK field, collect unique IDs and batch-fetch display names — in parallel
+  const fkTasks = fkFields.map(async ({ field, table }) => {
+    const ids = new Set<string>();
+    for (const row of records) {
+      const val = row[field];
+      if (val && typeof val === "string" && val.length > 8) ids.add(val);
+    }
+    if (ids.size === 0) return;
+
+    const RelatedModel = allModels.get(table);
+    if (!RelatedModel) return;
+
+    // Determine display field(s): try common naming conventions
+    const relSchema = (RelatedModel as any).schema || {};
+    const displayCandidates = [
+      "name",
+      "displayName",
+      "title",
+      "code",
+      "label",
+      "email",
+      "username",
+    ];
+    const displayField = displayCandidates.find((f) => relSchema[f]);
+    // For models with firstName/lastName (e.g. users), fetch both
+    const hasFirstLast = relSchema.firstName && relSchema.lastName;
+    if (!displayField && !hasFirstLast) return;
+
+    const selectFields = hasFirstLast
+      ? ["id", "firstName", "lastName", ...(displayField ? [displayField] : [])]
+      : ["id", displayField!];
+
+    try {
+      const related = await RelatedModel.findAll({
+        where: { id: Array.from(ids) },
+        select: selectFields,
+        limit: ids.size,
+      });
+
+      const nameMap = new Map<string, string>();
+      for (const r of related as any[]) {
+        if (hasFirstLast) {
+          const built = [r.firstName, r.lastName].filter(Boolean).join(" ");
+          nameMap.set(r.id, (displayField && r[displayField]) || built || r.id);
+        } else {
+          nameMap.set(r.id, r[displayField!]);
+        }
+      }
+
+      // Replace UUID with { id, name } so frontend can display the name
+      for (const row of records) {
+        const val = row[field];
+        if (val && nameMap.has(val)) {
+          row[field] = { id: val, name: nameMap.get(val) };
+        }
+      }
+    } catch {
+      // Silently skip — don't break the list if a relation can't be resolved
+    }
+  });
+
+  await Promise.all(fkTasks);
+
+  return records;
 }

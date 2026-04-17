@@ -18,6 +18,7 @@ export {
   Validate
 } from './decorators'
 export { ModelRegistry } from './registry'
+export type { ModelExtension } from './ModelExtension'
 export { ViewValidator } from './ViewValidator'
 export type { ViewDefinition } from './ViewValidator'
 export { enrichViewDefinition, enumValueToLabel } from './viewEnricher'

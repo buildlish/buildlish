@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'actions',
@@ -36,6 +36,12 @@ export class Action extends BaseModel {
     url: { type: 'url' },
     method: { type: 'string', length: 100 },
     function: { type: 'string', length: 100 },
+
+    // Server action fields
+    confirm: { type: 'text' },
+    multi: { type: 'boolean', default: false },
+    states: { type: 'array', arrayType: 'string' },
+    stateField: { type: 'string', length: 100 },
 
     context: { type: 'jsonb' },
     domain: { type: 'jsonb' },

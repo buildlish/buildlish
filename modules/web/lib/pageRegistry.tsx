@@ -24,10 +24,11 @@ export interface PageProps {
 type PageComponent = React.ComponentType<PageProps>
 
 const _registry = new Map<string, PageComponent>()
+const _fullPageSet = new Set<string>()
 
 // ── Auto-discover pages from all modules ──
 // Glob pattern: modules/*/components/pages/*.tsx (relative to this file → ../../)
-const pageModules = import.meta.glob<{ default: PageComponent }>(
+const pageModules = import.meta.glob<{ default: PageComponent; fullPage?: boolean }>(
   '../../*/components/pages/*.tsx',
   { eager: true }
 )
@@ -37,6 +38,7 @@ for (const [path, mod] of Object.entries(pageModules)) {
   const match = path.match(/\/([^/]+)\.tsx$/)
   if (match && mod.default) {
     _registry.set(match[1], mod.default)
+    if (mod.fullPage) _fullPageSet.add(match[1])
   }
 }
 
@@ -53,4 +55,9 @@ export function getPage(name: string): PageComponent | undefined {
 /** Check if a page is registered */
 export function hasPage(name: string): boolean {
   return _registry.has(name)
+}
+
+/** Check if a page wants full-page rendering (no AppShell sidebar/header) */
+export function isFullPage(name: string): boolean {
+  return _fullPageSet.has(name)
 }

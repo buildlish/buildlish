@@ -1,11 +1,33 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'companies',
   timestamps: true,
   softDelete: true,
   audit: true,
-  multiTenant: false
+  multiTenant: false,
+  ai: {
+    description: 'A company entity — can be an internal organization, customer, vendor, or partner. Central to all business relationships across CRM, Sales, HR, and Accounting.',
+    module: 'base',
+    nameField: 'name',
+    summaryFields: ['name', 'code', 'type', 'status', 'industry', 'email', 'phone', 'annualRevenue', 'employeeCount'],
+    prompts: {
+      analyze: 'Provide a 360-degree view of this company: organizational structure, customer/vendor relationships, revenue, and cross-module activity.',
+      health: 'Assess the health of this company relationship considering sales pipeline, order history, and communication frequency.',
+    },
+    fields: {
+      code: { description: 'Unique company code', role: 'identifier' },
+      name: { description: 'Company display name', role: 'name' },
+      type: { description: 'Legal entity type', role: 'category' },
+      status: { description: 'Whether the company is active', role: 'status' },
+      industry: { description: 'Business industry sector', role: 'category' },
+      annualRevenue: { description: 'Reported annual revenue', role: 'amount' },
+      employeeCount: { description: 'Number of employees', role: 'metric' },
+      email: { description: 'Primary contact email', role: 'identifier' },
+      phone: { description: 'Primary phone number' },
+      parentCompanyId: { description: 'Parent company for subsidiaries', role: 'reference' },
+    },
+  },
 })
 export class Company extends BaseModel {
   static schema = {
@@ -52,11 +74,9 @@ export class Company extends BaseModel {
     billingAddress: { type: 'jsonb' },
     shippingAddress: { type: 'jsonb' },
 
-    defaultCurrency: { type: 'string', length: 3, default: 'USD' },
-    currencies: { type: 'array', arrayType: 'string' },
-
-    defaultLanguage: { type: 'string', length: 5, default: 'en-US' },
-    languages: { type: 'array', arrayType: 'string' },
+    defaultCurrencyId: { type: 'uuid', reference: { table: 'currencies', field: 'id' } },
+    defaultLanguageId: { type: 'uuid', reference: { table: 'languages', field: 'id' } },
+    languageIds: { type: 'jsonb', domain: [['status', '=', 'active']] },
 
     timezone: { type: 'string', length: 50, default: 'UTC' },
     dateFormat: { type: 'string', length: 20, default: 'YYYY-MM-DD' },
@@ -95,6 +115,9 @@ export class Company extends BaseModel {
     subsidiaries: { type: 'hasMany', model: 'Company', foreignKey: 'parentCompanyId' },
     parentCompany: { type: 'belongsTo', model: 'Company', foreignKey: 'parentCompanyId' },
     departments: { type: 'hasMany', model: 'Department', foreignKey: 'companyId' },
-    branches: { type: 'hasMany', model: 'Branch', foreignKey: 'companyId' }
+    branches: { type: 'hasMany', model: 'Branch', foreignKey: 'companyId' },
+    defaultCurrency: { type: 'belongsTo', model: 'Currency', foreignKey: 'defaultCurrencyId' },
+    defaultLanguage: { type: 'belongsTo', model: 'Language', foreignKey: 'defaultLanguageId' },
+    themes: { type: 'hasMany', model: 'CompanyTheme', foreignKey: 'companyId' },
   }
 }

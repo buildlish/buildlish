@@ -1,0 +1,78 @@
+export const audienceViews = [
+  {
+    id: 'marketing_audience.list',
+    name: 'Audiences',
+    model: 'MarketingAudience',
+    type: 'list',
+    module: 'marketing',
+    is_default: true,
+    definition: {
+      id: 'marketing_audience.list',
+      name: 'Audiences',
+      type: 'list',
+      model: 'MarketingAudience',
+      search: true,
+      create: true,
+      edit: true,
+      delete: true,
+      orderBy: ['name'],
+      fields: {
+        name: { type: 'string', string: 'Name' },
+        code: { type: 'string', string: 'Code' },
+        type: { type: 'enum', string: 'Type', widget: 'badge' },
+        sourceModel: { type: 'string', string: 'Source Model' },
+        memberCount: { type: 'integer', string: 'Member Count' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
+        lastComputedAt: { type: 'datetime', string: 'Last Computed At' },
+      },
+      filters: [
+        { id: 'active', name: 'Active', domain: [['status', '=', 'active']], default: true },
+        { id: 'all', name: 'All', domain: [] },
+      ],
+    },
+  },
+  {
+    id: 'marketing_audience.form',
+    name: 'Audience',
+    model: 'MarketingAudience',
+    type: 'form',
+    module: 'marketing',
+    is_default: true,
+    definition: {
+      id: 'marketing_audience.form',
+      name: 'Audience',
+      type: 'form',
+      model: 'MarketingAudience',
+      edit: true,
+      fields: {
+        name: { type: 'string', string: 'Name', required: true },
+        code: { type: 'string', string: 'Code', required: true },
+        type: { type: 'enum', string: 'Type', widget: 'badge' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
+        sourceModel: { type: 'string', string: 'Source Model' },
+        domain: { type: 'json', string: 'Domain' },
+        memberIds: { type: 'json', string: 'Member IDs' },
+        memberCount: { type: 'integer', string: 'Member Count' },
+        tags: { type: 'json', string: 'Tags' },
+        metadata: { type: 'json', string: 'Metadata' },
+      },
+      layout: {
+        header: [{ columns: 2, fields: ['name', 'code', 'type', 'status', 'sourceModel'] }],
+        tabs: [
+          {
+            name: 'Filter',
+            groups: [{ columns: 1, fields: ['domain'] }],
+          },
+          {
+            name: 'Members',
+            groups: [{ columns: 2, fields: ['memberIds', 'memberCount'] }],
+          },
+          {
+            name: 'Advanced',
+            groups: [{ columns: 1, fields: ['tags', 'metadata'] }],
+          },
+        ],
+      },
+    },
+  },
+]

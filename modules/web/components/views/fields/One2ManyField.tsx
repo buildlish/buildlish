@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -12,6 +11,8 @@ import {
 } from '@/components/ui/table'
 import { modelToEndpoint } from '@/lib/utils'
 import { Plus, Trash2 } from 'lucide-react'
+import { useColumnResize } from '@/hooks/useColumnResize'
+import { ColumnToggle } from '@/components/views/shared/ColumnToggle'
 
 interface ColumnDef {
   type: string
@@ -19,6 +20,7 @@ interface ColumnDef {
   width?: number
   required?: boolean
   readonly?: boolean
+  hidden?: boolean
 }
 
 interface One2ManyFieldProps {
@@ -94,6 +96,25 @@ export const One2ManyField: React.FC<One2ManyFieldProps> = ({
   const [loaded, setLoaded] = useState(false)
 
   const colEntries = columns ? Object.entries(columns) : []
+
+  // Column resize
+  const columnDefs = useMemo(() =>
+    colEntries.map(([key, def]) => ({
+      key,
+      label: def.string || key,
+      defaultWidth: def.width || (['decimal', 'numeric', 'float', 'integer', 'number', 'money'].includes(def.type) ? 120 : 150),
+      minWidth: 60,
+      defaultVisible: def.hidden ? false : undefined,
+    })),
+    [colEntries.map(([k]) => k).join(',')],
+  )
+  const {
+    columns: colConfigs,
+    visibleColumns,
+    toggleColumn,
+    onResizeStart,
+    resetWidths,
+  } = useColumnResize(`o2m_${name}`, columnDefs)
 
   const createEmptyLine = useCallback(() => {
     const line: any = { _id: `new_${Date.now()}_${Math.random()}` }
@@ -246,44 +267,56 @@ export const One2ManyField: React.FC<One2ManyFieldProps> = ({
   }
 
   return (
-    <div className="space-y-2">
-      <Label>{label}</Label>
-      <div className="border rounded-md">
-        <Table>
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <Label>{label}</Label>
+        <ColumnToggle columns={colConfigs} onToggle={toggleColumn} onReset={resetWidths} />
+      </div>
+      <div className="border rounded-md overflow-x-auto">
+        <table className="w-full caption-bottom text-sm" style={{ tableLayout: 'fixed', minWidth: visibleColumns.reduce((s, c) => s + c.width, 0) + 40 + (readonly ? 0 : 40) }}>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-10 text-center">#</TableHead>
-              {colEntries.map(([colName, colDef]) => (
+              <TableHead className="text-center" style={{ width: 40 }}>#</TableHead>
+              {visibleColumns.map((col) => (
                 <TableHead
-                  key={colName}
-                  style={{ width: colDef.width ? `${colDef.width}px` : undefined }}
+                  key={col.key}
+                  className="relative select-none overflow-hidden text-ellipsis whitespace-nowrap"
+                  style={{ width: col.width, minWidth: col.minWidth, maxWidth: col.width }}
                 >
-                  {colDef.string}
+                  {columns?.[col.key]?.string || col.label}
+                  <div
+                    className="absolute top-0 end-0 h-full w-3 cursor-col-resize after:absolute after:top-0 after:end-0 after:h-full after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary/50 active:after:bg-primary"
+                    onMouseDown={(e) => onResizeStart(col.key, e)}
+                  />
                 </TableHead>
               ))}
-              {!readonly && <TableHead className="w-10" />}
+              {!readonly && <TableHead style={{ width: 40 }} />}
             </TableRow>
           </TableHeader>
           <TableBody>
             {lines.length === 0 && (
               <TableRow>
-                <TableCell colSpan={colEntries.length + 2} className="text-center text-muted-foreground py-6">
+                <TableCell colSpan={visibleColumns.length + 1 + (readonly ? 0 : 1)} className="text-center text-muted-foreground py-6">
                   No lines yet. {!readonly && 'Click "Add a line" to start.'}
                 </TableCell>
               </TableRow>
             )}
             {lines.map((line, index) => (
               <TableRow key={line.id || line._id || index}>
-                <TableCell className="text-center text-muted-foreground text-xs">
+                <TableCell className="text-center text-muted-foreground text-xs" style={{ width: 40 }}>
                   {index + 1}
                 </TableCell>
-                {colEntries.map(([colName, colDef]) => (
-                  <TableCell key={colName} className="py-1">
-                    {renderCellInput(line, index, colName, colDef)}
+                {visibleColumns.map((col) => (
+                  <TableCell
+                    key={col.key}
+                    className="py-1 overflow-hidden"
+                    style={{ width: col.width, maxWidth: col.width }}
+                  >
+                    {renderCellInput(line, index, col.key, columns![col.key])}
                   </TableCell>
                 ))}
                 {!readonly && (
-                  <TableCell className="py-1">
+                  <TableCell className="py-1" style={{ width: 40 }}>
                     <Button
                       type="button"
                       variant="ghost"
@@ -298,7 +331,7 @@ export const One2ManyField: React.FC<One2ManyFieldProps> = ({
               </TableRow>
             ))}
           </TableBody>
-        </Table>
+        </table>
         {!readonly && (
           <div className="p-2 border-t">
             <Button

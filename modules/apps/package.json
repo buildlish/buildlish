@@ -1,7 +1,7 @@
 {
-  "name": "@tedred/module-apps",
+  "name": "@buildlish/module-apps",
   "version": "1.0.0",
-  "description": "Apps management module for Tedred ERP",
+  "description": "Apps management module for Buildlish",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
@@ -9,8 +9,8 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@tedred/core": "workspace:*",
-    "@tedred/module-base": "workspace:*"
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

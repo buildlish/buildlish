@@ -68,22 +68,58 @@ function generateSelectionFromSchema(schemaDef: any): [string, string][] | null 
 }
 
 /**
+ * Cached model class lookup — avoids O(n) iteration on every view enrichment.
+ * Cache is rebuilt when the registry size changes (new models registered).
+ */
+let _modelLookupCache: Map<string, any> | null = null
+let _modelLookupSize = 0
+
+function buildModelLookupCache(): Map<string, any> {
+  const models = ModelRegistry.getAllModels()
+  const cache = new Map<string, any>()
+
+  for (const [tableName, modelClass] of models) {
+    // Index by class name (PascalCase)
+    if (modelClass.name) {
+      cache.set(modelClass.name, modelClass)
+      cache.set(modelClass.name.toLowerCase(), modelClass)
+    }
+    // Index by table name
+    cache.set(tableName, modelClass)
+    cache.set(tableName.toLowerCase(), modelClass)
+    // Index by getTableName() result
+    if (typeof modelClass.getTableName === 'function') {
+      try {
+        const tn = modelClass.getTableName()
+        if (tn) {
+          cache.set(tn, modelClass)
+          cache.set(tn.toLowerCase(), modelClass)
+        }
+      } catch {}
+    }
+  }
+
+  return cache
+}
+
+/**
  * Resolve a view definition model name (PascalCase like "Company" or "CrmLead")
- * to a registered model class.
+ * to a registered model class. Uses a cached lookup Map for O(1) resolution.
  */
 function resolveModelClass(modelName: string): any | undefined {
   const models = ModelRegistry.getAllModels()
 
-  // Try by class name (e.g. "Company", "CrmLead")
-  for (const [, modelClass] of models) {
-    if (modelClass.name === modelName || modelClass.name?.toLowerCase() === modelName.toLowerCase()) {
-      return modelClass
-    }
+  // Rebuild cache if registry size changed (new models added)
+  if (!_modelLookupCache || models.size !== _modelLookupSize) {
+    _modelLookupCache = buildModelLookupCache()
+    _modelLookupSize = models.size
   }
 
-  // Try table name approaches (e.g. "companies", "crm_leads")
-  const lower = modelName.toLowerCase()
-  return models.get(lower) || models.get(lower + 's') || undefined
+  // O(1) lookups instead of O(n) iterations
+  return _modelLookupCache.get(modelName)
+    || _modelLookupCache.get(modelName.toLowerCase())
+    || _modelLookupCache.get(modelName.toLowerCase() + 's')
+    || undefined
 }
 
 /**
@@ -105,11 +141,21 @@ export function enrichViewDefinition(definition: any): any {
   const schema = ModelClass.schema
 
   // Deep clone to avoid mutating DB-cached objects
-  const enriched = JSON.parse(JSON.stringify(definition))
+  const enriched = structuredClone(definition)
 
   for (const [fieldName, fieldDef] of Object.entries(enriched.fields) as [string, any][]) {
     // Find the corresponding schema field
     const schemaDef = schema[fieldName]
+
+    // Propagate type from model schema if view definition omits it
+    if (!fieldDef.type && schemaDef?.type) {
+      fieldDef.type = schemaDef.type === 'enum' ? 'selection' : schemaDef.type
+    }
+
+    // Propagate relation from model schema for many2one/relation fields
+    if (schemaDef?.reference?.table && !fieldDef.relation) {
+      fieldDef.relation = schemaDef.reference.table
+    }
 
     // Propagate translate flag from model schema to view definition
     if (schemaDef?.translate) {
@@ -122,6 +168,11 @@ export function enrichViewDefinition(definition: any): any {
       if (schemaDef.virtual) {
         fieldDef.virtual = true
       }
+    }
+
+    // Propagate domain filter from model schema (e.g., [['status', '=', 'active']])
+    if (schemaDef?.domain && !fieldDef.domain) {
+      fieldDef.domain = schemaDef.domain
     }
 
     // Skip if view field already has explicit selection
@@ -140,6 +191,70 @@ export function enrichViewDefinition(definition: any): any {
       // Ensure type is 'selection' for frontend compatibility
       if (fieldDef.type === 'enum') {
         fieldDef.type = 'selection'
+      }
+    }
+  }
+
+  // Propagate workflow definition to frontend (for StatusBar rendering)
+  if (ModelClass.workflow && enriched.type === 'form') {
+    const wf = ModelClass.workflow
+    enriched._workflow = {
+      field: wf.field,
+      states: wf.states,
+    }
+  }
+
+  // Auto-generate filters from model schema for list/kanban views
+  if ((enriched.type === 'list' || enriched.type === 'kanban') && schema) {
+    const autoFilters: any[] = []
+
+    for (const [fieldName, schemaDef] of Object.entries(schema) as [string, any][]) {
+      // Skip system/internal fields
+      if (['id', 'tenantId', 'createdAt', 'updatedAt', 'deletedAt', 'createdBy', 'updatedBy'].includes(fieldName)) continue
+
+      // Enum/selection fields → one filter per option
+      if (schemaDef.type === 'enum' && (schemaDef.enum || schemaDef.selection)) {
+        const options = schemaDef.selection
+          ? schemaDef.selection.map((s: [string, string]) => ({ value: s[0], label: s[1] }))
+          : schemaDef.enum.map((v: string) => ({ value: v, label: enumValueToLabel(v) }))
+
+        autoFilters.push({
+          id: `_auto_${fieldName}`,
+          name: enumValueToLabel(fieldName),
+          type: 'selection',
+          field: fieldName,
+          options,
+          domain: [], // placeholder — frontend builds domain from selected option
+        })
+      }
+
+      // Boolean fields → toggle filter
+      if (schemaDef.type === 'boolean') {
+        autoFilters.push({
+          id: `_auto_${fieldName}`,
+          name: enumValueToLabel(fieldName),
+          type: 'boolean',
+          field: fieldName,
+          domain: [[fieldName, '=', true]],
+        })
+      }
+    }
+
+    // View-defined filters take priority; auto-filters appended after
+    if (autoFilters.length > 0) {
+      enriched._autoFilters = autoFilters
+    }
+  }
+
+  // Merge model-level viewDefaults into the view definition.
+  // View-level values always win — model defaults fill gaps.
+  if (ModelClass.viewDefaults) {
+    const defaults = ModelClass.viewDefaults[enriched.type as keyof typeof ModelClass.viewDefaults]
+    if (defaults && typeof defaults === 'object') {
+      for (const [key, value] of Object.entries(defaults)) {
+        if (enriched[key] === undefined) {
+          enriched[key] = value
+        }
       }
     }
   }

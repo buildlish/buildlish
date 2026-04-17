@@ -1,0 +1,201 @@
+# ============================================================
+# Buildlish Production — Single-host all-in-one deployment
+# Usage:
+#   cp .env.example .env   # edit secrets!
+#   docker compose -f docker-compose.production.yml up -d
+# ============================================================
+
+services:
+  # ── PostgreSQL ─────────────────────────────────────────────
+  postgres:
+    image: postgres:15-alpine
+    container_name: buildlish-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-buildlish}
+      POSTGRES_USER: ${POSTGRES_USER:-buildlish}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PGDATA: /data/postgres
+    volumes:
+      - postgres_data:/data/postgres
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - buildlish
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-buildlish}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis ──────────────────────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: buildlish-redis
+    restart: unless-stopped
+    command: >
+      redis-server
+        --appendonly yes
+        --requirepass ${REDIS_PASSWORD:-}
+        --maxmemory 256mb
+        --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    networks:
+      - buildlish
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── MinIO (S3-compatible storage) ──────────────────────────
+  minio:
+    image: minio/minio:latest
+    container_name: buildlish-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY:-buildlish_admin}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    networks:
+      - buildlish
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ── MinIO bucket auto-create ───────────────────────────────
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+        mc alias set local http://minio:9000 $${S3_ACCESS_KEY:-buildlish_admin} $${S3_SECRET_KEY} &&
+        mc mb --ignore-existing local/$${S3_BUCKET:-buildlish-storage} &&
+        echo 'Bucket ready'
+      "
+    environment:
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-buildlish_admin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      S3_BUCKET: ${S3_BUCKET:-buildlish-storage}
+    networks:
+      - buildlish
+
+  # ── Buildlish Application ─────────────────────────────────
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: buildlish-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+
+      # Database
+      DATABASE_URL: postgresql://${POSTGRES_USER:-buildlish}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-buildlish}
+      DATABASE_POOL_SIZE: ${DATABASE_POOL_SIZE:-20}
+
+      # Redis
+      REDIS_URL: redis://:${REDIS_PASSWORD:-}@redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+
+      # Security — MUST be set in .env
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-1d}
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY in .env}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-12}
+
+      # Application
+      DEFAULT_TENANT_ID: ${DEFAULT_TENANT_ID:-00000000-0000-0000-0000-000000000000}
+      ADMIN_SETUP_KEY: ${ADMIN_SETUP_KEY:?Set ADMIN_SETUP_KEY in .env}
+
+      # Features
+      ENABLE_MULTI_TENANT: ${ENABLE_MULTI_TENANT:-true}
+      ENABLE_AUDIT_LOG: ${ENABLE_AUDIT_LOG:-true}
+      ENABLE_SOFT_DELETE: ${ENABLE_SOFT_DELETE:-true}
+      ENABLE_CACHE: ${ENABLE_CACHE:-true}
+      ENABLE_QUEUE: ${ENABLE_QUEUE:-true}
+
+      # Rate Limiting
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-60}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS:-100}
+
+      # Logging
+      LOG_LEVEL: ${LOG_LEVEL:-warn}
+      LOG_TO_FILE: ${LOG_TO_FILE:-false}
+      LOG_QUERIES: "false"
+
+      # Email
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-noreply@buildlish.com}
+
+      # Storage
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-s3api}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET:-buildlish-storage}
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-buildlish_admin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+
+      # Addons
+      ADDONS_PATH: /app/addons
+
+      # URLs
+      GATEWAY_URL: ${GATEWAY_URL:-http://localhost:3000}
+      WEB_APP_URL: ${WEB_APP_URL:-http://localhost:3000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+
+      # Microservices
+      INTERNAL_SECRET: ${INTERNAL_SECRET:?Set INTERNAL_SECRET in .env}
+
+      # Graceful shutdown
+      SHUTDOWN_TIMEOUT: 15000
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    volumes:
+      - app_storage:/app/storage
+      - app_addons:/app/addons
+    networks:
+      - buildlish
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+        reservations:
+          memory: 512M
+
+networks:
+  buildlish:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  app_storage:
+  app_addons:

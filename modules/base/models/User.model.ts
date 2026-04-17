@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model, hashPassword } from '@buildlish/core'
 
 @Model({
   tableName: 'users',
@@ -6,7 +6,31 @@ import { BaseModel, Model } from '@tedred/core'
   timestamps: true,
   softDelete: false,
   audit: false,
-  multiTenant: false
+  multiTenant: false,
+  ai: {
+    description: 'A system user — employee, customer, vendor, or admin. Central identity record linking to company, department, roles, and all user-assigned records across modules.',
+    module: 'base',
+    nameField: 'displayName',
+    summaryFields: ['username', 'email', 'firstName', 'lastName', 'status', 'type', 'jobTitle', 'companyId', 'departmentId'],
+    fields: {
+      username: { description: 'Unique login name', role: 'identifier' },
+      email: { description: 'Email address for login and notifications', role: 'identifier' },
+      firstName: { description: 'First name', role: 'name' },
+      lastName: { description: 'Last name', role: 'name' },
+      displayName: { description: 'Full display name', role: 'name' },
+      status: { description: 'Account status', role: 'status' },
+      type: { description: 'User category (employee, customer, etc.)', role: 'category' },
+      jobTitle: { description: 'Job title or position' },
+      companyId: { description: 'Company the user belongs to', role: 'reference' },
+      departmentId: { description: 'Department assignment', role: 'reference' },
+      managerId: { description: 'Direct manager', role: 'reference' },
+      password: { hidden: true },
+      passwordResetToken: { hidden: true },
+      twoFactorSecret: { hidden: true },
+      twoFactorRecoveryCodes: { hidden: true },
+      apiKeys: { hidden: true },
+    },
+  },
 })
 export class User extends BaseModel {
   static schema = {
@@ -114,6 +138,64 @@ export class User extends BaseModel {
     { columns: ['employeeCode'] },
     { columns: ['managerId'] }
   ]
+
+  /** Auto-hash password on create so UI-created users can log in */
+  static async beforeCreate(data: Record<string, any>): Promise<Record<string, any>> {
+    if (data.password && !data.password.startsWith('$2')) {
+      data.password = await hashPassword(data.password)
+    }
+    return data
+  }
+
+  /** Auto-hash password on update if it was changed (not already a bcrypt hash) */
+  static async beforeUpdate(id: string, data: Record<string, any>): Promise<Record<string, any>> {
+    if (data.password && !data.password.startsWith('$2')) {
+      data.password = await hashPassword(data.password)
+    }
+    return data
+  }
+
+  static actions = {
+    change_password: {
+      label: 'Change Password',
+      method: 'change_password',
+      multi: false,
+    },
+  }
+
+  /** Opens a wizard to set a new password */
+  static async change_password(_ids: string[]) {
+    return {
+      effect: 'wizard',
+      title: 'Change Password',
+      size: 'sm',
+      fields: {
+        newPassword: { type: 'password', string: 'New Password', required: true },
+        confirmPassword: { type: 'password', string: 'Confirm Password', required: true },
+      },
+      onSubmit: 'apply_password',
+    }
+  }
+
+  /** Applies the new password from the wizard */
+  static async apply_password(ids: string[], params: Record<string, any>) {
+    const { newPassword, confirmPassword } = params
+    if (!newPassword || newPassword.length < 6) {
+      throw new Error('Password must be at least 6 characters')
+    }
+    if (newPassword !== confirmPassword) {
+      throw new Error('Passwords do not match')
+    }
+    const hashed = await hashPassword(newPassword)
+    for (const id of ids) {
+      await User.update(id, { password: hashed, passwordChangedAt: new Date().toISOString() })
+    }
+    return {
+      effect: 'notification',
+      type: 'success',
+      message: 'Password changed successfully',
+    }
+  }
 
   static relations = {
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },

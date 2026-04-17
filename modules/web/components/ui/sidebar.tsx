@@ -18,11 +18,12 @@ import {
 const SIDEBAR_COOKIE_NAME = "sidebar:state"
 const SIDEBAR_COOKIE_WIDTH = "sidebar:width"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH_DEFAULT = 224 // 14rem
-const SIDEBAR_WIDTH_MIN = 180
-const SIDEBAR_WIDTH_MAX = 400
-const SIDEBAR_WIDTH_MOBILE = "18rem"
-const SIDEBAR_WIDTH_ICON = "3.125rem"
+// Layout token values (matching --sidebar-width-* in globals.css)
+const SIDEBAR_WIDTH_DEFAULT = 224   // var(--sidebar-width-default) = 14rem
+const SIDEBAR_WIDTH_MIN = 180       // var(--sidebar-width-min)     = 11.25rem
+const SIDEBAR_WIDTH_MAX = 400       // var(--sidebar-width-max)     = 25rem
+const SIDEBAR_WIDTH_MOBILE = "var(--sidebar-width-mobile)"
+const SIDEBAR_WIDTH_ICON = "var(--sidebar-width-icon)"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
 
 type SidebarContext = {
@@ -251,7 +252,7 @@ const Sidebar = React.forwardRef<
         />
         <div
           className={cn(
-            "fixed inset-y-0 z-10 hidden h-svh w-[--sidebar-width] transition-[left,right,width] ease-smooth md:flex",
+            "fixed inset-y-0 z-sticky hidden h-svh w-[--sidebar-width] transition-[left,right,width] ease-smooth md:flex",
             "[[data-resizing]_&]:!duration-0 [[data-resizing]_&]:!transition-none",
             "duration-300",
             side === "left"
@@ -289,14 +290,14 @@ const SidebarTrigger = React.forwardRef<
       data-sidebar="trigger"
       variant="ghost"
       size="icon"
-      className={cn("h-7 w-7", className)}
+      className={cn("h-8 w-8", className)}
       onClick={(event) => {
         onClick?.(event)
         toggleSidebar()
       }}
       {...props}
     >
-      <PanelLeft />
+      <PanelLeft className="rtl:rotate-180" />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   )
@@ -305,64 +306,7 @@ SidebarTrigger.displayName = "SidebarTrigger"
 
 const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"button">>(
   ({ className, ...props }, ref) => {
-    const { toggleSidebar, setWidth, setIsResizing } = useSidebar()
-    const dragStartX = React.useRef(0)
-    const dragStartWidth = React.useRef(0)
-    const hasDragged = React.useRef(false)
-
-    const handleMouseDown = React.useCallback(
-      (e: React.MouseEvent) => {
-        e.preventDefault()
-        e.stopPropagation()
-
-        const sidebarEl = (e.currentTarget as HTMLElement).closest("[data-side]")
-        const side = sidebarEl?.getAttribute("data-side") ?? "left"
-        const isRTL = document.documentElement.dir === "rtl"
-        const wrapper = (e.currentTarget as HTMLElement).closest("[data-resizing]")?.parentElement
-          ?? (e.currentTarget as HTMLElement).closest(".group\\/sidebar-wrapper")
-        const currentWidth = wrapper
-          ? parseInt(getComputedStyle(wrapper).getPropertyValue("--sidebar-width"), 10)
-          : SIDEBAR_WIDTH_DEFAULT
-
-        dragStartX.current = e.clientX
-        dragStartWidth.current = currentWidth
-        hasDragged.current = false
-        setIsResizing(true)
-
-        const onMouseMove = (ev: MouseEvent) => {
-          const dx = ev.clientX - dragStartX.current
-          if (Math.abs(dx) > 3) hasDragged.current = true
-
-          // For left sidebar: drag right = wider. For RTL or right sidebar: invert.
-          const invert = (side === "right") !== isRTL
-          const newWidth = dragStartWidth.current + (invert ? -dx : dx)
-          setWidth(newWidth)
-        }
-
-        const onMouseUp = () => {
-          document.removeEventListener("mousemove", onMouseMove)
-          document.removeEventListener("mouseup", onMouseUp)
-          document.body.style.cursor = ""
-          document.body.style.userSelect = ""
-          setIsResizing(false)
-
-          // If no meaningful drag happened, treat as click → toggle
-          if (!hasDragged.current) {
-            toggleSidebar()
-          }
-        }
-
-        document.body.style.cursor = "col-resize"
-        document.body.style.userSelect = "none"
-        document.addEventListener("mousemove", onMouseMove)
-        document.addEventListener("mouseup", onMouseUp)
-      },
-      [toggleSidebar, setWidth, setIsResizing]
-    )
-
-    const handleDoubleClick = React.useCallback(() => {
-      setWidth(SIDEBAR_WIDTH_DEFAULT)
-    }, [setWidth])
+    const { toggleSidebar } = useSidebar()
 
     return (
       <button
@@ -370,11 +314,14 @@ const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"bu
         data-sidebar="rail"
         aria-label="Toggle Sidebar"
         tabIndex={-1}
-        onMouseDown={handleMouseDown}
-        onDoubleClick={handleDoubleClick}
-        title="Drag to resize · Click to toggle · Double-click to reset"
+        onClick={toggleSidebar}
+        title="Toggle Sidebar"
         className={cn(
-          "absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-all ease-linear after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] after:bg-border hover:after:bg-primary/40 group-data-[side=left]:end-0 group-data-[side=right]:start-0 sm:flex cursor-col-resize",
+          "absolute inset-y-0 z-dropdown hidden w-4 -translate-x-1/2 transition-all ease-linear sm:flex",
+          "after:absolute after:inset-y-0 after:start-1/2 after:w-[2px] hover:after:bg-sidebar-border",
+          "group-data-[side=left]:-end-4 group-data-[side=right]:start-0",
+          "[[data-side=left]_&]:cursor-w-resize [[data-side=right]_&]:cursor-e-resize",
+          "[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize",
           "group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:start-full group-data-[collapsible=offcanvas]:hover:bg-sidebar",
           "[[data-side=left][data-collapsible=offcanvas]_&]:-end-2",
           "[[data-side=right][data-collapsible=offcanvas]_&]:-start-2",
@@ -574,7 +521,7 @@ const SidebarMenuItem = React.forwardRef<HTMLLIElement, React.ComponentProps<"li
 SidebarMenuItem.displayName = "SidebarMenuItem"
 
 const sidebarMenuButtonVariants = cva(
-  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-start outline-none ring-sidebar-ring transition-all duration-200 ease-smooth hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pe-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-primary/5 data-[active=true]:text-primary data-[active=true]:font-medium data-[active=true]:shadow-xs data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+  "peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-md p-2 text-start outline-none ring-sidebar-ring transition-all duration-200 ease-smooth hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 group-has-[[data-sidebar=menu-action]]/menu-item:pe-8 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-primary data-[active=true]:text-primary-foreground data-[active=true]:font-medium data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:!size-8 group-data-[collapsible=icon]:!p-2 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
   {
     variants: {
       variant: {
@@ -583,7 +530,7 @@ const sidebarMenuButtonVariants = cva(
           "bg-background shadow-[0_0_0_1px_hsl(var(--sidebar-border))] hover:bg-sidebar-accent hover:text-sidebar-accent-foreground hover:shadow-[0_0_0_1px_hsl(var(--sidebar-accent))]",
       },
       size: {
-        default: "h-[30px] text-sm",
+        default: "h-8 text-sm",
         sm: "h-7 text-xs",
         lg: "h-12 text-sm group-data-[collapsible=icon]:!p-0",
       },
@@ -617,6 +564,7 @@ const SidebarMenuButton = React.forwardRef<
   ) => {
     const Comp = asChild ? Slot : "button"
     const { isMobile, state } = useSidebar()
+    const isRTL = typeof document !== "undefined" && document.documentElement.dir === "rtl"
 
     const button = (
       <Comp
@@ -641,7 +589,7 @@ const SidebarMenuButton = React.forwardRef<
       <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent
-          side="right"
+          side={isRTL ? "left" : "right"}
           align="center"
           hidden={state !== "collapsed" || isMobile}
           {...tooltip}
@@ -731,7 +679,7 @@ const SidebarMenuSub = React.forwardRef<HTMLUListElement, React.ComponentProps<"
       ref={ref}
       data-sidebar="menu-sub"
       className={cn(
-        "mx-3.5 flex min-w-0 translate-x-px flex-col gap-1 border-s border-sidebar-border px-2.5 py-0.5",
+        "mx-3.5 flex min-w-0 translate-x-px rtl:-translate-x-px flex-col gap-1 border-s border-sidebar-border px-2.5 py-0.5",
         "group-data-[collapsible=icon]:hidden",
         className
       )}
@@ -763,7 +711,7 @@ const SidebarMenuSubButton = React.forwardRef<
       data-size={size}
       data-active={isActive}
       className={cn(
-        "flex h-7 min-w-0 -translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground outline-none ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex h-7 min-w-0 -translate-x-px rtl:translate-x-px items-center gap-2 overflow-hidden rounded-md px-2 text-sidebar-foreground outline-none ring-sidebar-ring hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0",
         "data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground",
         size === "sm" && "text-xs",
         size === "md" && "text-sm",

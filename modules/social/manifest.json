@@ -1,0 +1,29 @@
+{
+  "name": "Social",
+  "code": "social",
+  "version": "1.0.0",
+  "description": "Social media management — scheduling, publishing, inbox, analytics, and paid ads",
+  "category": "Marketing",
+  "system": false,
+  "moduleClass": "SocialModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["queue", "cron", "marketing"],
+  "menus_app": "base",
+  "models": [
+    "social_accounts",
+    "social_posts",
+    "social_comments",
+    "social_ad_campaigns",
+    "social_analytics_snapshots",
+    "social_hashtags"
+  ],
+  "app": {
+    "name": "Social",
+    "icon": "share-2",
+    "color": "#06b6d4",
+    "sequence": 16,
+    "category": "Marketing",
+    "description": "Multi-platform social media management, scheduling, and analytics"
+  },
+  "data": ["data/sequences.ts"]
+}

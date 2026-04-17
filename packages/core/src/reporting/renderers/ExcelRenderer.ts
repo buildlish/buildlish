@@ -10,7 +10,7 @@ export class ExcelRenderer {
     options: ReportRenderOptions = {}
   ): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook()
-    workbook.creator = 'Tedred ERP'
+    workbook.creator = 'Buildlish'
     workbook.created = new Date()
 
     const title = options.title || result.metadata.title || 'Report'

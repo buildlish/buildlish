@@ -1,14 +1,14 @@
 {
-  "name": "@tedred/module-notification",
+  "name": "@buildlish/module-notification",
   "version": "1.0.0",
-  "description": "Notification module for Tedred ERP",
+  "description": "Notification module for Buildlish",
   "main": "./index.ts",
   "types": "./index.ts",
   "scripts": {
     "build": "tsc"
   },
   "dependencies": {
-    "@tedred/core": "workspace:*"
+    "@buildlish/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",

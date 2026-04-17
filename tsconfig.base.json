@@ -26,13 +26,13 @@
     "emitDecoratorMetadata": true,
     "baseUrl": ".",
     "paths": {
-      "@tedred/core": ["packages/core/src"],
-      "@tedred/database": ["packages/database/src"],
-      "@tedred/ui-core": ["packages/ui-core/src"],
-      "@tedred/ui-components": ["packages/ui-components/src"],
-      "@tedred/auth": ["packages/auth/src"],
-      "@tedred/config": ["packages/config/src"],
-      "@tedred/*": ["packages/*/src", "modules/*/src", "services/*/src"]
+      "@buildlish/core": ["packages/core/src"],
+      "@buildlish/database": ["packages/database/src"],
+      "@buildlish/ui-core": ["packages/ui-core/src"],
+      "@buildlish/ui-components": ["packages/ui-components/src"],
+      "@buildlish/auth": ["packages/auth/src"],
+      "@buildlish/config": ["packages/config/src"],
+      "@buildlish/*": ["packages/*/src", "modules/*/src", "services/*/src"]
     }
   },
   "exclude": ["node_modules", "dist", ".turbo", ".next", "coverage"]

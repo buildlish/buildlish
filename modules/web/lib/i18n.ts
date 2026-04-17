@@ -55,6 +55,7 @@ export function registerTranslations(locale: string, map: TranslationMap): void 
  * Falls back: current locale → en_US → key itself.
  */
 export function translate(key: string, locale?: string): string {
+  if (!key) return ''
   const currentLocale = locale || useLocaleStore.getState().locale || 'en_US'
 
   // Try current locale

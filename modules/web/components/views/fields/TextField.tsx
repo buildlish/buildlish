@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Button } from '@/components/ui/button'
 import { Languages } from 'lucide-react'
 import { TranslationEditor } from './TranslationEditor'
@@ -18,6 +18,7 @@ interface TextFieldProps {
   translations?: Record<string, string>
   onTranslationsSave?: (translations: Record<string, string>) => void
   token?: string
+  help?: string
 }
 
 export const TextField: React.FC<TextFieldProps> = ({
@@ -33,14 +34,24 @@ export const TextField: React.FC<TextFieldProps> = ({
   translations,
   onTranslationsSave,
   token,
+  help,
 }) => {
   const [translateOpen, setTranslateOpen] = useState(false)
 
+  if (readonly) {
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] whitespace-pre-wrap">
+          {value || <span className="text-muted-foreground">—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name} className="flex items-center gap-1.5">
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help}>
         {translate && (
           <Button
             type="button"
@@ -53,7 +64,7 @@ export const TextField: React.FC<TextFieldProps> = ({
             <Languages className="h-3.5 w-3.5" />
           </Button>
         )}
-      </Label>
+      </FieldLabel>
       <Textarea
         id={name}
         name={name}

@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'mail_messages',
@@ -6,6 +6,22 @@ import { BaseModel, Model } from '@tedred/core'
   softDelete: true,
   audit: false,
   multiTenant: true,
+  ai: {
+    description: 'A message in the internal mail/chatter system. Can be an email, internal note, notification, or comment. Links polymorphically to any record via model + record_id.',
+    module: 'mail',
+    nameField: 'subject',
+    summaryFields: ['subject', 'message_type', 'status', 'author_id', 'model', 'record_id'],
+    fields: {
+      subject: { description: 'Message subject line', role: 'name' },
+      body: { description: 'Message content (HTML)', role: 'description' },
+      message_type: { description: 'Type of message: email, internal note, notification, or comment', role: 'category' },
+      status: { description: 'Delivery status', role: 'status' },
+      author_id: { description: 'User who wrote the message', role: 'reference' },
+      model: { description: 'Target model this message is attached to (polymorphic)' },
+      record_id: { description: 'Target record ID (polymorphic)' },
+      channel_id: { description: 'Discussion channel', role: 'reference' },
+    },
+  },
 })
 export class MailMessage extends BaseModel {
   static schema = {

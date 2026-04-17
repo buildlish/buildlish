@@ -1,0 +1,13 @@
+{
+  "name": "@buildlish/module-notify",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-notification": "workspace:*",
+    "nodemailer": "^6.9.16"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^6.4.17"
+  }
+}

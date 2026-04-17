@@ -1,4 +1,4 @@
-import { logger, Express } from '@tedred/core'
+import { logger, Express } from '@buildlish/core'
 
 export * from './models'
 export { MailService } from './services/MailService'
@@ -14,7 +14,7 @@ export class MailModule {
       const { registerMailModels } = await import('./models/index.js')
       await registerMailModels()
 
-      const { BaseModel } = await import('@tedred/core')
+      const { BaseModel } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
       this.initialized = true
@@ -31,7 +31,7 @@ export class MailModule {
 
     try {
       logger.info('✉️ Generating Mail module APIs...')
-      const { ApiRouter } = await import('@tedred/core')
+      const { ApiRouter } = await import('@buildlish/core')
       await ApiRouter.mount(app, {
         prefix: '/api/v1',
         enableAuth: true,

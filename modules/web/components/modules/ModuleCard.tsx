@@ -2,11 +2,12 @@ import React from 'react'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Loader2 } from 'lucide-react'
+import { Loader2, ShieldCheck, Trash2 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
 
 interface Module {
   id: string
+  code: string
   name: string
   version: string
   description: string
@@ -24,15 +25,17 @@ interface Module {
 
 interface ModuleCardProps {
   module: Module
-  onAction: (moduleId: string, action: 'install' | 'uninstall' | 'enable' | 'disable' | 'upgrade') => void
+  onAction: (moduleCode: string, action: 'install' | 'uninstall' | 'enable' | 'disable' | 'upgrade') => void
   onViewDetails: (module: Module) => void
+  onValidate?: (moduleCode: string) => void
+  validating?: boolean
 }
 
-export const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAction, onViewDetails }) => {
+export const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAction, onViewDetails, onValidate, validating }) => {
   const { t } = useTranslation()
 
-  const isSystemModule = (moduleId: string) => {
-    return moduleId === 'base' || moduleId === 'web'
+  const isSystemModule = (code: string) => {
+    return code === 'base' || code === 'web'
   }
 
   const getStatusBadge = () => {
@@ -62,42 +65,25 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAction, onView
     }
 
     if (module.status === 'installed') {
-      if (isSystemModule(module.id)) {
-        return (
-          <div className="flex gap-2">
-            <Button variant="secondary" disabled className="flex-1" size="sm">
-              {t('base.module.system_module')}
-            </Button>
-            <Button
-              variant="outline"
-              className="flex-1"
-              size="sm"
-              onClick={() => onAction(module.id, 'upgrade')}
-            >
-              {t('base.action.upgrade')}
-            </Button>
-          </div>
-        )
-      }
-
       return (
         <div className="flex gap-2">
-          <Button
-            variant={module.enabled ? 'destructive' : 'default'}
-            className="flex-1"
-            size="sm"
-            onClick={() => onAction(module.id, module.enabled ? 'disable' : 'enable')}
-          >
-            {module.enabled ? t('base.action.disable') : t('base.action.enable')}
-          </Button>
           <Button
             variant="outline"
             className="flex-1"
             size="sm"
-            onClick={() => onAction(module.id, 'upgrade')}
+            onClick={() => onAction(module.code, 'upgrade')}
           >
             {t('base.action.upgrade')}
           </Button>
+          {!isSystemModule(module.code) && (
+            <Button
+              variant="destructive"
+              size="sm"
+              onClick={() => onAction(module.code, 'uninstall')}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       )
     }
@@ -106,7 +92,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAction, onView
       <Button
         className="w-full"
         size="sm"
-        onClick={() => onAction(module.id, 'install')}
+        onClick={() => onAction(module.code, 'install')}
       >
         {t('base.action.install')}
       </Button>
@@ -149,14 +135,28 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({ module, onAction, onView
 
         <div className="space-y-2">
           {getActionButton()}
-          <Button
-            variant="outline"
-            className="w-full"
-            size="sm"
-            onClick={() => onViewDetails(module)}
-          >
-            {t('base.action.view_details')}
-          </Button>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              size="sm"
+              onClick={() => onViewDetails(module)}
+            >
+              {t('base.action.view_details')}
+            </Button>
+            {onValidate && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onValidate(module.code)}
+                disabled={validating}
+              >
+                {validating
+                  ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  : <ShieldCheck className="h-3.5 w-3.5" />}
+              </Button>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>

@@ -1,6 +1,6 @@
 import React from 'react'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 
 interface SlugFieldProps {
   name: string
@@ -10,6 +10,7 @@ interface SlugFieldProps {
   onChange?: (value: string) => void
   placeholder?: string
   readonly?: boolean
+  help?: string
 }
 
 export const SlugField: React.FC<SlugFieldProps> = ({
@@ -19,7 +20,8 @@ export const SlugField: React.FC<SlugFieldProps> = ({
   value,
   onChange,
   placeholder,
-  readonly = false
+  readonly = false,
+  help,
 }) => {
   const handleChange = (raw: string) => {
     const slug = raw
@@ -30,12 +32,20 @@ export const SlugField: React.FC<SlugFieldProps> = ({
     onChange?.(slug)
   }
 
+  if (readonly) {
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] flex items-center font-mono text-muted-foreground">
+          {value || <span>—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <Input
         id={name}
         name={name}

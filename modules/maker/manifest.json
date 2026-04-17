@@ -1,0 +1,14 @@
+{
+  "name": "Maker",
+  "code": "maker",
+  "version": "3.0.0",
+  "description": "Backend engine for Studio Mode — dynamic models, custom fields, automations, and view customizations",
+  "author": "Buildlish",
+  "category": "Technical",
+  "system": true,
+  "moduleClass": "MakerModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "menus_app": "base",
+  "models": ["maker_models", "maker_fields", "maker_customizations", "maker_automations"]
+}

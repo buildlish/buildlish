@@ -1,5 +1,5 @@
-import { db, logger } from '@tedred/core'
-import { cache } from '@tedred/core'
+import { db, logger } from '@buildlish/core'
+import { cache } from '@buildlish/core'
 
 /**
  * Dynamic Permission Resolution Service
@@ -23,6 +23,17 @@ export class PermissionService {
     }
 
     try {
+      // Check user type first — admin/system users always get superuser access
+      const userSql = `SELECT permissions, type FROM users WHERE id = $1`
+      const userResult = await db.getOne<{ permissions: string[] | null; type: string | null }>(userSql, [userId])
+
+      if (userResult?.type === 'admin' || userResult?.type === 'system') {
+        const adminPerms = ['*:*']
+        try { await cache.set(cacheKey, adminPerms, this.CACHE_TTL) } catch {}
+        return adminPerms
+      }
+
+      // Resolve granular permissions from group → role → permission chain
       const sql = `
         SELECT DISTINCT p.code
         FROM permissions p
@@ -38,10 +49,8 @@ export class PermissionService {
       const results = await db.getMany<{ code: string }>(sql, [userId])
       const permissions = results.map(r => r.code)
 
-      // If no DB permissions found, fall back to legacy JSONB field on user
+      // If no group/role permissions, fall back to legacy JSONB field on user
       if (permissions.length === 0) {
-        const userSql = `SELECT permissions FROM users WHERE id = $1`
-        const userResult = await db.getOne<{ permissions: string[] | null }>(userSql, [userId])
         if (userResult?.permissions && Array.isArray(userResult.permissions) && userResult.permissions.length > 0) {
           return userResult.permissions
         }

@@ -1,4 +1,5 @@
 import { ReactNode } from 'react'
+import type { Domain } from '@/lib/domain'
 
 export type ViewType =
   | 'list'
@@ -13,6 +14,7 @@ export type ViewType =
   | 'dashboard'
   | 'tree'
   | 'activity'
+  | 'gallery'
   | 'search'
   | 'report'
 
@@ -30,6 +32,7 @@ export interface TabDefinition {
 export interface LayoutDefinition {
   header?: GroupDefinition[]   // Top section (always visible, above tabs)
   tabs?: TabDefinition[]       // Tabbed sections
+  dynamicTabs?: DynamicTabDefinition  // Tabs auto-generated from a related model
   footer?: GroupDefinition[]   // Bottom section (always visible, below tabs)
 }
 
@@ -44,7 +47,7 @@ export interface ViewDefinition {
   layout?: LayoutDefinition
   groups?: any[]
   context?: Record<string, any>
-  domain?: Array<any>
+  domain?: Domain
   groupBy?: string[]
   orderBy?: string[]
   limit?: number
@@ -59,7 +62,27 @@ export interface ViewDefinition {
   multi?: boolean
   toolbar?: ToolbarDefinition
   filters?: FilterDefinition[]
+  /** Auto-generated filters from model schema (selection/boolean fields) */
+  _autoFilters?: FilterDefinition[]
   actions?: ActionDefinition[]
+  /**
+   * Unified form header config — single place to define toolbar actions and smart buttons.
+   * Replaces scattered `serverActions`, `toolbar.actions`, `smartButtons` properties.
+   *
+   * `header.actions` supports mixed array:
+   *   - `string` → DB server action code (fetched via API)
+   *   - `ActionDefinition` → inline action object (rendered directly)
+   */
+  header?: HeaderDefinition
+  /** @deprecated Use `header.actions` with string codes instead */
+  serverActions?: string[]
+}
+
+export interface HeaderDefinition {
+  /** Action buttons — string = DB server action code, object = inline action */
+  actions?: (string | ActionDefinition)[]
+  /** Smart buttons — related record stat counters */
+  smartButtons?: SmartButtonDefinition[]
 }
 
 export interface FieldDefinition {
@@ -68,11 +91,12 @@ export interface FieldDefinition {
   required?: boolean
   readonly?: boolean
   invisible?: boolean
+  hidden?: boolean
   help?: string
   placeholder?: string
   widget?: string
   options?: Record<string, any>
-  domain?: Array<any>
+  domain?: Domain
   context?: Record<string, any>
   relation?: string
   selection?: Array<[string, string]>
@@ -101,11 +125,17 @@ export interface ToolbarDefinition {
 export interface FilterDefinition {
   id: string
   name: string
-  domain: Array<any>
+  domain: Domain
   context?: Record<string, any>
   groupBy?: string[]
   default?: boolean
   separator?: boolean
+  /** Filter type: predefined (button), selection (dropdown), boolean (toggle) */
+  type?: 'predefined' | 'selection' | 'boolean'
+  /** The model field this filter applies to */
+  field?: string
+  /** Options for selection-type filters */
+  options?: { value: string; label: string }[]
 }
 
 export interface ActionDefinition {
@@ -118,7 +148,7 @@ export interface ActionDefinition {
   url?: string
   target?: '_self' | '_blank'
   context?: Record<string, any>
-  domain?: Array<any>
+  domain?: Domain
   confirm?: string
   multi?: boolean
   groups?: string[]
@@ -207,4 +237,143 @@ export interface PivotData {
   values: string[]
   aggregator?: 'sum' | 'avg' | 'count' | 'min' | 'max'
   data: any[]
+}
+
+/**
+ * Smart button definition — renders stat buttons in form headers
+ * showing related record counts with navigation.
+ */
+export interface SmartButtonDefinition {
+  label: string
+  icon?: string
+  model: string
+  domain: Domain
+  viewType?: string
+  color?: string
+}
+
+/**
+ * Workflow state definition for StatusBar rendering.
+ * Propagated from model's `static workflow` by viewEnricher.
+ */
+export interface WorkflowStateDefinition {
+  label: string
+  sequence?: number
+  color?: string
+}
+
+export interface WorkflowDefinition {
+  field: string
+  states: Record<string, WorkflowStateDefinition>
+}
+
+// ===== Kanban Display Modes =====
+
+export type KanbanDisplayMode = 'pipeline' | 'grid' | 'board'
+
+// ===== Advanced Filter Types =====
+
+export interface FilterCondition {
+  field: string
+  operator: string
+  value: any
+}
+
+export interface FilterGroup {
+  operator: 'AND' | 'OR'
+  conditions: FilterCondition[]
+  groups: FilterGroup[]
+}
+
+export interface SavedFilterV2 {
+  id: string
+  name: string
+  icon?: string
+  color?: string
+  pinned?: boolean
+  /** Simple filters (predefined filter id + auto-filter values) */
+  quickFilter?: string
+  autoFilters?: Record<string, string>
+  /** Advanced filter groups */
+  advanced?: FilterGroup
+}
+
+// ===== Dynamic Tabs =====
+
+export interface DynamicTabDefinition {
+  sourceModel: string
+  displayField: string
+  filterField: string
+  orderBy?: string
+  domain?: Domain
+  content: GroupDefinition[]
+}
+
+// ===== Dashboard Types =====
+
+export type AggregateFunction = 'count' | 'sum' | 'avg' | 'min' | 'max'
+export type WidgetValueFormat = 'number' | 'currency' | 'percent' | 'integer'
+
+export interface MeasureDefinition {
+  field: string
+  fn: AggregateFunction
+  label?: string
+  alias?: string
+}
+
+interface WidgetBase {
+  id: string
+  type: 'metric' | 'chart' | 'list'
+  model: string
+  domain?: Domain
+  colspan?: number
+  rowspan?: number
+  title?: string
+  color?: string
+}
+
+export interface MetricWidget extends WidgetBase {
+  type: 'metric'
+  measure: MeasureDefinition
+  format?: WidgetValueFormat
+  icon?: string
+}
+
+export interface ChartWidget extends WidgetBase {
+  type: 'chart'
+  chartType: 'bar' | 'line' | 'pie' | 'area' | 'donut' | 'horizontal_bar'
+  groupBy: string
+  measure: MeasureDefinition
+  format?: WidgetValueFormat
+  limit?: number
+  orderBy?: 'value_asc' | 'value_desc' | 'label_asc' | 'label_desc'
+  showLegend?: boolean
+}
+
+export interface ListDashboardWidget extends WidgetBase {
+  type: 'list'
+  fields: string[]
+  limit?: number
+  orderBy?: string[]
+}
+
+export type DashboardWidgetDefinition = MetricWidget | ChartWidget | ListDashboardWidget
+
+export interface DashboardFilterDefinition {
+  field: string
+  type: 'daterange' | 'selection' | 'many2one' | 'boolean'
+  label: string
+  model?: string
+  defaultValue?: any
+  options?: Array<{ value: string; label: string }>
+}
+
+export interface DashboardDefinition {
+  id: string
+  name: string
+  type: 'dashboard'
+  model: string
+  widgets: DashboardWidgetDefinition[]
+  filters?: DashboardFilterDefinition[]
+  refreshInterval?: number
 }

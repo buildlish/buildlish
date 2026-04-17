@@ -1,4 +1,4 @@
-import { logger, Express } from '@tedred/core'
+import { logger, Express } from '@buildlish/core'
 
 // Export all models
 export * from './models'
@@ -19,7 +19,7 @@ export class WebsiteModule {
       const { registerWebsiteModels } = await import('./models/index.js')
       await registerWebsiteModels()
 
-      const { BaseModel } = await import('@tedred/core')
+      const { BaseModel } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
       this.initialized = true
@@ -42,7 +42,7 @@ export class WebsiteModule {
     try {
       logger.info('🌐 Generating Website module APIs...')
 
-      const { ApiRouter } = await import('@tedred/core')
+      const { ApiRouter } = await import('@buildlish/core')
 
       await ApiRouter.mount(app, {
         prefix: '/api/v1',
@@ -71,7 +71,7 @@ export class WebsiteModule {
    *  POST /api/public/submit/:model   → public form submit to any model
    */
   private static registerSchemaRoutes(app: Express): void {
-    const { ModelRegistry } = require('@tedred/core')
+    const { ModelRegistry } = require('@buildlish/core')
 
     // List all model names
     app.get('/api/schema', (req: any, res: any) => {

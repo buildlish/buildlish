@@ -1,5 +1,6 @@
 import React from 'react'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
+import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -7,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { translate } from '@/lib/i18n'
 
 interface SelectionFieldProps {
   name: string
@@ -17,6 +19,7 @@ interface SelectionFieldProps {
   options: [string, string][]
   readonly?: boolean
   placeholder?: string
+  help?: string
 }
 
 export const SelectionField: React.FC<SelectionFieldProps> = ({
@@ -27,14 +30,26 @@ export const SelectionField: React.FC<SelectionFieldProps> = ({
   onChange,
   options,
   readonly = false,
-  placeholder = 'Select an option'
+  placeholder = 'Select an option',
+  help,
 }) => {
+  if (readonly) {
+    const displayLabel = options.find(([k]) => k === value)?.[1] || value
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] flex items-center">
+          {value
+            ? <Badge variant="secondary">{translate(displayLabel)}</Badge>
+            : <span className="text-muted-foreground">—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <Select
         value={value}
         onValueChange={(val) => onChange?.(val)}
@@ -46,7 +61,7 @@ export const SelectionField: React.FC<SelectionFieldProps> = ({
         <SelectContent>
           {options.map(([key, optionLabel]) => (
             <SelectItem key={key} value={key}>
-              {optionLabel}
+              {translate(optionLabel)}
             </SelectItem>
           ))}
         </SelectContent>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Button } from '@/components/ui/button'
 import { Languages } from 'lucide-react'
 import { TranslationEditor } from './TranslationEditor'
@@ -14,6 +14,7 @@ interface StringFieldProps {
   placeholder?: string
   readonly?: boolean
   maxLength?: number
+  help?: string
   translate?: boolean
   translations?: Record<string, string>
   onTranslationsSave?: (translations: Record<string, string>) => void
@@ -29,6 +30,7 @@ export const StringField: React.FC<StringFieldProps> = ({
   placeholder,
   readonly = false,
   maxLength,
+  help,
   translate = false,
   translations,
   onTranslationsSave,
@@ -36,11 +38,20 @@ export const StringField: React.FC<StringFieldProps> = ({
 }) => {
   const [translateOpen, setTranslateOpen] = useState(false)
 
+  if (readonly) {
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] flex items-center">
+          {value || <span className="text-muted-foreground">—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name} className="flex items-center gap-1.5">
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help}>
         {translate && (
           <Button
             type="button"
@@ -53,7 +64,7 @@ export const StringField: React.FC<StringFieldProps> = ({
             <Languages className="h-3.5 w-3.5" />
           </Button>
         )}
-      </Label>
+      </FieldLabel>
       <Input
         id={name}
         name={name}

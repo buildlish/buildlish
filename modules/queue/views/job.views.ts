@@ -1,0 +1,143 @@
+export const queueJobViews = [
+  {
+    id: 'queue_job.list',
+    name: 'Jobs',
+    model: 'QueueJob',
+    type: 'list',
+    module: 'queue',
+    is_default: true,
+    definition: {
+      id: 'queue_job.list',
+      name: 'Jobs',
+      type: 'list',
+      model: 'QueueJob',
+      search: true,
+      create: true,
+      edit: false,
+      delete: true,
+      orderBy: ['-created_at'],
+      fields: {
+        name: { type: 'string', string: 'Job Name' },
+        queue: { type: 'string', string: 'Queue' },
+        jobType: {
+          type: 'selection', string: 'Type', selection: [
+            ['server_action', 'Server Action'],
+            ['email', 'Email'],
+            ['report', 'Report'],
+            ['import', 'Import'],
+            ['export', 'Export'],
+            ['webhook', 'Webhook'],
+            ['custom', 'Custom'],
+          ],
+        },
+        status: {
+          type: 'selection', string: 'Status', selection: [
+            ['pending', 'Pending'],
+            ['processing', 'Processing'],
+            ['completed', 'Completed'],
+            ['failed', 'Failed'],
+            ['dead', 'Dead'],
+            ['cancelled', 'Cancelled'],
+          ],
+        },
+        priority: { type: 'integer', string: 'Priority' },
+        attempts: { type: 'integer', string: 'Attempts' },
+        duration: { type: 'integer', string: 'Duration (ms)' },
+        module: { type: 'string', string: 'Module' },
+        created_at: { type: 'datetime', string: 'Created' },
+      },
+      filters: [
+        { id: 'pending', name: 'Pending', domain: [['status', '=', 'pending']] },
+        { id: 'processing', name: 'Processing', domain: [['status', '=', 'processing']] },
+        { id: 'failed', name: 'Failed', domain: [['status', 'in', ['failed', 'dead']]] },
+        { id: 'completed', name: 'Completed', domain: [['status', '=', 'completed']] },
+      ],
+    },
+  },
+  {
+    id: 'queue_job.form',
+    name: 'Job Details',
+    model: 'QueueJob',
+    type: 'form',
+    module: 'queue',
+    is_default: true,
+    definition: {
+      id: 'queue_job.form',
+      name: 'Job Details',
+      type: 'form',
+      model: 'QueueJob',
+      edit: false,
+      fields: {
+        name: { type: 'string', string: 'Job Name', required: true },
+        queue: { type: 'string', string: 'Queue' },
+        jobType: {
+          type: 'selection', string: 'Type', selection: [
+            ['server_action', 'Server Action'],
+            ['email', 'Email'],
+            ['report', 'Report'],
+            ['import', 'Import'],
+            ['export', 'Export'],
+            ['webhook', 'Webhook'],
+            ['custom', 'Custom'],
+          ],
+        },
+        status: {
+          type: 'selection', string: 'Status', selection: [
+            ['pending', 'Pending'],
+            ['processing', 'Processing'],
+            ['completed', 'Completed'],
+            ['failed', 'Failed'],
+            ['dead', 'Dead'],
+            ['cancelled', 'Cancelled'],
+          ],
+        },
+        priority: { type: 'integer', string: 'Priority' },
+        payload: { type: 'json', string: 'Payload' },
+        targetModel: { type: 'string', string: 'Target Model' },
+        targetAction: { type: 'string', string: 'Target Action' },
+        attempts: { type: 'integer', string: 'Attempts' },
+        maxAttempts: { type: 'integer', string: 'Max Attempts' },
+        scheduledAt: { type: 'datetime', string: 'Scheduled At' },
+        startedAt: { type: 'datetime', string: 'Started At' },
+        completedAt: { type: 'datetime', string: 'Completed At' },
+        duration: { type: 'integer', string: 'Duration (ms)' },
+        workerId: { type: 'string', string: 'Worker' },
+        result: { type: 'json', string: 'Result' },
+        error: { type: 'text', string: 'Error' },
+        module: { type: 'string', string: 'Module' },
+        referenceModel: { type: 'string', string: 'Ref Model' },
+        referenceId: { type: 'string', string: 'Ref ID' },
+      },
+      layout: {
+        header: [
+          {
+            columns: 2,
+            fields: ['name', 'status', 'queue', 'jobType', 'priority', 'module'],
+          },
+        ],
+        tabs: [
+          {
+            name: 'Execution',
+            groups: [
+              { string: 'Target', columns: 2, fields: ['targetModel', 'targetAction', 'payload'] },
+              { string: 'Timing', columns: 2, fields: ['scheduledAt', 'startedAt', 'completedAt', 'duration'] },
+              { string: 'Retry', columns: 2, fields: ['attempts', 'maxAttempts', 'workerId'] },
+            ],
+          },
+          {
+            name: 'Result',
+            groups: [
+              { columns: 1, fields: ['result', 'error'] },
+            ],
+          },
+          {
+            name: 'Reference',
+            groups: [
+              { columns: 2, fields: ['referenceModel', 'referenceId'] },
+            ],
+          },
+        ],
+      },
+    },
+  },
+]

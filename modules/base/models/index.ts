@@ -1,5 +1,5 @@
-import { ModelRegistry } from '@tedred/core'
-import { ViewValidator } from '@tedred/core'
+import { ModelRegistry } from '@buildlish/core'
+import { ViewValidator } from '@buildlish/core'
 
 // Import all models
 export { Company } from './Company.model'
@@ -27,7 +27,6 @@ export { Menu } from './Menu.model'
 export { Action } from './Action.model'
 export { View } from './View.model'
 export { Config } from './Config.model'
-export { App } from './App.model'
 export { ModuleData } from './ModuleData.model'
 export { Timezone } from './Timezone.model'
 export { UserPreference } from './UserPreference.model'
@@ -35,6 +34,19 @@ export { PaperSize } from './PaperSize.model'
 export { ReportFolder } from './ReportFolder.model'
 export { ImportMapping } from './ImportMapping.model'
 export { ReportTemplate } from './ReportTemplate.model'
+export { Attachment } from './Attachment.model'
+export { Webhook } from './Webhook.model'
+export { WebhookDelivery } from './WebhookDelivery.model'
+export { ReportSchedule } from './ReportSchedule.model'
+export { ReportDelivery } from './ReportDelivery.model'
+export { OAuthClient } from './OAuthClient.model'
+export { OAuthToken } from './OAuthToken.model'
+export { OAuthCode } from './OAuthCode.model'
+export { Integration } from './Integration.model'
+export { IntegrationLog } from './IntegrationLog.model'
+export { ModuleModel } from './Module.model'
+export type { ModuleInterface } from './Module.model'
+export { CompanyTheme } from './CompanyTheme.model'
 
 // Import for registration
 import { Company } from './Company.model'
@@ -62,7 +74,6 @@ import { Menu } from './Menu.model'
 import { Action } from './Action.model'
 import { View } from './View.model'
 import { Config } from './Config.model'
-import { App } from './App.model'
 import { ModuleData } from './ModuleData.model'
 import { Timezone } from './Timezone.model'
 import { UserPreference } from './UserPreference.model'
@@ -70,6 +81,18 @@ import { PaperSize } from './PaperSize.model'
 import { ReportFolder } from './ReportFolder.model'
 import { ImportMapping } from './ImportMapping.model'
 import { ReportTemplate } from './ReportTemplate.model'
+import { Attachment } from './Attachment.model'
+import { Webhook } from './Webhook.model'
+import { WebhookDelivery } from './WebhookDelivery.model'
+import { ReportSchedule } from './ReportSchedule.model'
+import { ReportDelivery } from './ReportDelivery.model'
+import { OAuthClient } from './OAuthClient.model'
+import { OAuthToken } from './OAuthToken.model'
+import { OAuthCode } from './OAuthCode.model'
+import { Integration } from './Integration.model'
+import { IntegrationLog } from './IntegrationLog.model'
+import { ModuleModel } from './Module.model'
+import { CompanyTheme } from './CompanyTheme.model'
 
 // Register all models with the registry
 export const registerBaseModels = async (): Promise<void> => {
@@ -99,7 +122,6 @@ export const registerBaseModels = async (): Promise<void> => {
     Action,
     View,
     Config,
-    App,
     ModuleData,
     Timezone,
     UserPreference,
@@ -107,6 +129,18 @@ export const registerBaseModels = async (): Promise<void> => {
     ReportFolder,
     ImportMapping,
     ReportTemplate,
+    Attachment,
+    Webhook,
+    WebhookDelivery,
+    ReportSchedule,
+    ReportDelivery,
+    OAuthClient,
+    OAuthToken,
+    OAuthCode,
+    Integration,
+    IntegrationLog,
+    ModuleModel,
+    CompanyTheme,
   ]
 
   for (const model of models) {

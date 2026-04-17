@@ -1,11 +1,14 @@
 import type { Express } from 'express'
 import { Logger } from '../logger'
 import { ModelRegistry } from '../model/registry'
+import { DDLManager } from '../model/base/DDLManager'
+import { db } from '../database/connection'
 import type { ModuleManifest, LoadedModule, ModuleLoaderOptions, DataFile } from './types'
+import { ModuleValidationEngine } from './validation'
 import fs from 'fs'
 import path from 'path'
 
-export type { ModuleManifest, LoadedModule, ModuleLoaderOptions, DataFile, DataRecord } from './types'
+export type { ModuleManifest, LoadedModule, ModuleLoaderOptions, DataFile, DataRecord, MenuDefinition } from './types'
 
 const logger = new Logger()
 
@@ -13,6 +16,7 @@ export class ModuleLoader {
   private static instance: ModuleLoader
   private modules = new Map<string, LoadedModule>()
   private options: ModuleLoaderOptions
+  private app: Express | null = null
 
   private constructor(options: ModuleLoaderOptions) {
     this.options = options
@@ -23,6 +27,10 @@ export class ModuleLoader {
       this.instance = new ModuleLoader(options)
     }
     return this.instance
+  }
+
+  getApp(): Express | null {
+    return this.app
   }
 
   // ── Public API ──
@@ -40,9 +48,344 @@ export class ModuleLoader {
     return !!mod && mod.status === 'seeded'
   }
 
+  /**
+   * Dynamic import with cache-busting. Node.js caches import() results,
+   * so file changes aren't picked up on subsequent calls. Appending a
+   * unique query string forces Node to treat it as a new module.
+   */
+  private async freshImport(filePath: string): Promise<any> {
+    const absPath = path.resolve(filePath)
+    // For CommonJS modules cached via require()
+    try {
+      const resolved = require.resolve(absPath)
+      delete require.cache[resolved]
+    } catch {
+      // Not in require cache — fine
+    }
+    // Cache-busting query string for ESM import()
+    return import(`${absPath}?t=${Date.now()}`)
+  }
+
+  // ── Install / Upgrade / Reload ──
+
+  /**
+   * Install a single module by code. Discovers it from filesystem,
+   * runs the full lifecycle, and syncs to DB.
+   */
+  async installModule(code: string, app?: Express): Promise<{ success: boolean; message: string }> {
+    const expressApp = app || this.app
+    if (!expressApp) {
+      return { success: false, message: 'Express app not available. Server must be started first.' }
+    }
+
+    if (this.modules.has(code) && this.modules.get(code)!.status === 'seeded') {
+      return { success: false, message: `Module "${code}" is already loaded` }
+    }
+
+    // Discover from filesystem
+    const manifests = await this.discover()
+    const manifest = manifests.find(m => m.code === code)
+    if (!manifest) {
+      return { success: false, message: `Module "${code}" not found on filesystem` }
+    }
+
+    // Check dependencies are loaded
+    for (const dep of manifest.dependencies || []) {
+      if (!this.modules.has(dep) || this.modules.get(dep)!.status !== 'seeded') {
+        return { success: false, message: `Dependency "${dep}" is not loaded. Install it first.` }
+      }
+    }
+
+    try {
+      await this.loadAndInit(manifest, expressApp)
+      await this.syncModulesToDatabase([manifest])
+
+      const loaded = this.modules.get(code)
+      if (loaded && loaded.status === 'seeded') {
+        // Mark as installed + active in DB
+        const ModuleModel = ModelRegistry.getAllModels().get('modules')
+        if (ModuleModel) {
+          try {
+            const existing: any[] = await ModuleModel.findAll({ where: { code }, limit: 1 })
+            if (existing.length > 0) {
+              await ModuleModel.update(existing[0].id, {
+                status: 'installed',
+                isActive: true,
+                installDate: new Date(),
+              })
+            }
+          } catch {}
+        }
+        logger.info(`Module "${code}" installed successfully`)
+        return { success: true, message: `Module "${code}" installed and loaded successfully` }
+      }
+
+      return { success: false, message: loaded?.error || `Module "${code}" failed to initialize` }
+    } catch (e: any) {
+      return { success: false, message: e.message || String(e) }
+    }
+  }
+
+  /**
+   * Upgrade a module: re-read manifest, run createAllTables for schema changes,
+   * and re-seed views/menus/data.
+   */
+  async upgradeModule(code: string, app?: Express): Promise<{ success: boolean; message: string }> {
+    const expressApp = app || this.app
+    if (!expressApp) {
+      return { success: false, message: 'Express app not available' }
+    }
+
+    const loaded = this.modules.get(code)
+    if (!loaded) {
+      return { success: false, message: `Module "${code}" is not loaded. Install it first.` }
+    }
+
+    // Resolve module path — check both modulesPath and addonsPath
+    const modulePath = this.resolveModulePath(code)
+    if (!modulePath) {
+      return { success: false, message: `Module directory not found for "${code}"` }
+    }
+
+    // Re-read manifest from filesystem (pick up changes)
+    const freshManifest = this.readManifest(modulePath, code)
+    if (!freshManifest) {
+      return { success: false, message: `Cannot read manifest for "${code}"` }
+    }
+
+    try {
+      // Update manifest on loaded module
+      loaded.manifest = freshManifest
+
+      // Re-import module entry point to pick up new/changed models
+      if (freshManifest.moduleClass || freshManifest.initFunction) {
+        const entryPoint = freshManifest.entryPoint || './index.ts'
+        const entryPath = path.join(modulePath, entryPoint)
+        if (fs.existsSync(entryPath)) {
+          await this.freshImport(entryPath)
+        }
+      }
+
+      // Re-run createAllTables to pick up schema changes
+      const { BaseModel } = await import('../model/BaseModel.js')
+      await BaseModel.createAllTables()
+
+      // Re-seed app, menus, views, data
+      await this.seedFromManifest(freshManifest, modulePath)
+
+      // Update DB record
+      await this.syncModulesToDatabase([freshManifest])
+      const ModuleModel = ModelRegistry.getAllModels().get('modules')
+      if (ModuleModel) {
+        const existing: any[] = await ModuleModel.findAll({ where: { code }, limit: 1 })
+        if (existing.length > 0) {
+          await ModuleModel.update(existing[0].id, { updateDate: new Date() })
+        }
+      }
+
+      logger.info(`Module "${code}" upgraded successfully`)
+      return { success: true, message: `Module "${code}" upgraded successfully` }
+    } catch (e: any) {
+      logger.error(`Module "${code}" upgrade failed: ${e.message}`)
+      return { success: false, message: e.message || String(e) }
+    }
+  }
+
+  /**
+   * Resolve the filesystem path for a module by code.
+   * Checks modulesPath first, then addonsPath.
+   */
+  private resolveModulePath(code: string): string | null {
+    const primary = path.join(this.options.modulesPath, code)
+    if (fs.existsSync(primary)) return primary
+
+    if (this.options.addonsPath) {
+      const addon = path.join(this.options.addonsPath, code)
+      if (fs.existsSync(addon)) return addon
+    }
+
+    // Check the loaded module's stored path
+    const loaded = this.modules.get(code)
+    if (loaded?.path && fs.existsSync(loaded.path)) return loaded.path
+
+    return null
+  }
+
+  /**
+   * Reload all modules: discover new ones and upgrade existing ones.
+   */
+  async reloadModules(app?: Express): Promise<{ installed: string[]; upgraded: string[]; failed: string[] }> {
+    const expressApp = app || this.app
+    const result = { installed: [] as string[], upgraded: [] as string[], failed: [] as string[] }
+
+    if (!expressApp) {
+      logger.error('Cannot reload: Express app not available')
+      return result
+    }
+
+    logger.info('Reloading modules...')
+    const manifests = await this.discover()
+
+    // Skip system modules and "last" modules (web) from reload
+    const reloadable = manifests.filter(m => !m.system && m.loadOrder !== 'last' && m.loadOrder !== 'first')
+
+    for (const manifest of reloadable) {
+      if (!this.modules.has(manifest.code) || this.modules.get(manifest.code)!.status === 'failed') {
+        // New module or previously failed — install it
+        const res = await this.installModule(manifest.code, expressApp)
+        if (res.success) {
+          result.installed.push(manifest.code)
+        } else {
+          result.failed.push(`${manifest.code}: ${res.message}`)
+        }
+      } else {
+        // Existing module — upgrade it
+        const res = await this.upgradeModule(manifest.code, expressApp)
+        if (res.success) {
+          result.upgraded.push(manifest.code)
+        } else {
+          result.failed.push(`${manifest.code}: ${res.message}`)
+        }
+      }
+    }
+
+    logger.info(`Reload complete: ${result.installed.length} installed, ${result.upgraded.length} upgraded, ${result.failed.length} failed`)
+    return result
+  }
+
+  /**
+   * Fully uninstall a module: remove seeded data, drop tables, deregister models.
+   */
+  async uninstallModule(code: string): Promise<{ success: boolean; message: string }> {
+    const loaded = this.modules.get(code)
+
+    // Check system module
+    if (loaded?.manifest.system) {
+      return { success: false, message: `Cannot uninstall system module "${code}"` }
+    }
+
+    // Check reverse dependencies — no other loaded module should depend on this one
+    for (const [otherCode, otherMod] of this.modules) {
+      if (otherCode === code) continue
+      if (otherMod.status !== 'seeded') continue
+      const deps = otherMod.manifest.dependencies || []
+      if (deps.includes(code)) {
+        return { success: false, message: `Cannot uninstall "${code}": module "${otherCode}" depends on it` }
+      }
+    }
+
+    const moduleModels = loaded?.models || loaded?.manifest.models || []
+
+    try {
+      logger.info(`Uninstalling module: ${code}`)
+
+      // 1. Delete seeded data records tracked in module_data
+      const ModuleDataModel = ModelRegistry.get('module_data')
+      if (ModuleDataModel) {
+        try {
+          const trackedRecords: any[] = await ModuleDataModel.findAll({
+            where: { module: code },
+            limit: 10000,
+          })
+
+          for (const tracked of trackedRecords) {
+            // Delete the actual record from the target table
+            const TargetModel = ModelRegistry.get(tracked.model)
+            if (TargetModel && tracked.res_id) {
+              try {
+                await TargetModel.delete(tracked.res_id)
+              } catch {
+                // Record may already be deleted — that's fine
+              }
+            }
+            // Delete the tracking entry
+            try {
+              await ModuleDataModel.delete(tracked.id)
+            } catch {}
+          }
+
+          if (trackedRecords.length > 0) {
+            logger.info(`  Cleaned up ${trackedRecords.length} seeded records`)
+          }
+        } catch (e: any) {
+          logger.warn(`  Could not clean module_data for ${code}: ${e.message}`)
+        }
+      }
+
+      // 2. Delete views for this module
+      try {
+        await db.execute(
+          `DELETE FROM views WHERE id LIKE $1 OR (definition::text LIKE $2)`,
+          [`${code}.%`, `%"module":"${code}"%`]
+        )
+        logger.info(`  Deleted views for ${code}`)
+      } catch (e: any) {
+        logger.warn(`  Could not delete views: ${e.message}`)
+      }
+
+      // 3. Delete menus for this module (by app code)
+      try {
+        // Find the app for this module
+        const modRows = await db.query(`SELECT id FROM modules WHERE code = $1`, [code])
+        if (modRows.rows.length > 0) {
+          const modId = modRows.rows[0].id
+          // Delete child menus first, then parent menus
+          await db.execute(`DELETE FROM menus WHERE app_id = $1`, [modId])
+          logger.info(`  Deleted menus for ${code}`)
+        }
+      } catch (e: any) {
+        logger.warn(`  Could not delete menus: ${e.message}`)
+      }
+
+      // 4. Delete actions for this module
+      try {
+        await db.execute(`DELETE FROM actions WHERE module = $1`, [code])
+        logger.info(`  Deleted actions for ${code}`)
+      } catch (e: any) {
+        logger.warn(`  Could not delete actions: ${e.message}`)
+      }
+
+      // 6. Drop tables
+      if (moduleModels.length > 0) {
+        await DDLManager.dropTablesForModule(moduleModels)
+        logger.info(`  Dropped ${moduleModels.length} tables: ${moduleModels.join(', ')}`)
+      }
+
+      // 7. Deregister models from ModelRegistry
+      for (const tableName of moduleModels) {
+        ModelRegistry.deregister(tableName)
+      }
+
+      // 8. Update Module record in DB
+      const ModuleModel = ModelRegistry.get('modules')
+      if (ModuleModel) {
+        try {
+          const existing: any[] = await ModuleModel.findAll({ where: { code }, limit: 1 })
+          if (existing.length > 0) {
+            await ModuleModel.update(existing[0].id, {
+              status: 'available',
+              isActive: false,
+              installDate: null,
+            })
+          }
+        } catch {}
+      }
+
+      // 9. Remove from loaded modules map
+      this.modules.delete(code)
+
+      logger.info(`Module "${code}" uninstalled successfully`)
+      return { success: true, message: `Module "${code}" uninstalled successfully. Tables dropped: ${moduleModels.join(', ') || 'none'}` }
+    } catch (e: any) {
+      logger.error(`Failed to uninstall module "${code}": ${e.message}`)
+      return { success: false, message: e.message || String(e) }
+    }
+  }
+
   // ── Main orchestrator ──
 
   async loadAll(app: Express): Promise<void> {
+    this.app = app
     logger.info('Starting module auto-discovery...')
 
     // 1. Discover all modules from filesystem
@@ -76,6 +419,7 @@ export class ModuleLoader {
     }
 
     // 8. Load "last" modules (web)
+    logger.info(`Loading ${lastModules.length} "last" modules: ${lastModules.map(m => m.code).join(', ')}`)
     for (const manifest of lastModules) {
       await this.loadAndInit(manifest, app)
     }
@@ -145,6 +489,7 @@ export class ModuleLoader {
         app: raw.app || undefined,
         menus: raw.menus || undefined,
         menus_app: raw.menus_app || undefined,
+        models: raw.models || undefined,
         data: raw.data || undefined,
         demo: raw.demo || undefined,
       }
@@ -159,7 +504,7 @@ export class ModuleLoader {
 
   private generateManifestFromPackageJson(modulePath: string, dirName: string): ModuleManifest {
     const pkg = JSON.parse(fs.readFileSync(path.join(modulePath, 'package.json'), 'utf-8'))
-    const displayName = pkg.name?.replace(/@tedred\/module-/, '') || dirName
+    const displayName = pkg.name?.replace(/@buildlish\/module-/, '') || dirName
 
     // Infer module class: crm → CrmModule, helpdesk → HelpdeskModule
     const moduleClass = dirName
@@ -167,10 +512,10 @@ export class ModuleLoader {
       .map((s: string) => s.charAt(0).toUpperCase() + s.slice(1))
       .join('') + 'Module'
 
-    // Infer dependencies from @tedred/module-* deps in package.json
+    // Infer dependencies from @buildlish/module-* deps in package.json
     const deps: string[] = []
     for (const dep of Object.keys(pkg.dependencies || {})) {
-      const match = dep.match(/^@tedred\/module-(.+)$/)
+      const match = dep.match(/^@buildlish\/module-(.+)$/)
       if (match && match[1] !== 'base') {
         deps.push(match[1]!)
       }
@@ -270,7 +615,7 @@ export class ModuleLoader {
       return manifests.filter(m => {
         if (m.system) return true // System modules always load
         const record = recordByCode.get(m.code)
-        if (!record) return true // New module, not in DB yet — load it
+        if (!record) return false // New module, not in DB yet — don't auto-load
         if (record.status === 'disabled' || record.isActive === false) {
           logger.info(`Skipping disabled module: ${m.code}`)
           return false
@@ -295,30 +640,45 @@ export class ModuleLoader {
             limit: 1,
           })
 
-          const data = {
-            name: m.name,
+          const data: Record<string, any> = {
+            name: m.app?.name || m.name,
             code: m.code,
             version: m.version,
-            description: m.description || '',
+            description: m.app?.description || m.description || '',
             type: m.system ? 'system' : 'application',
             status: 'installed',
             isActive: true,
-            isSystem: m.system,
+            isSystem: m.system || false,
             path: path.join(this.options.modulesPath, m.code),
             dependencies: JSON.stringify(m.dependencies || []),
-            author: m.author || 'Tedred ERP',
-            category: m.category || (m.system ? 'System' : 'Business'),
+            author: m.author || 'Buildlish',
+            category: m.app?.category || m.category || (m.system ? 'System' : 'Business'),
+            icon: m.app?.icon || null,
+            color: m.app?.color || null,
+            sequence: m.app?.sequence || 10,
           }
 
           if (existing.length > 0) {
-            // Update version/path but preserve status/isActive
-            await ModuleModel.update(existing[0].id, {
+            // Update version/path/app fields; ensure discovered modules are installed
+            const updateData: any = {
               name: data.name,
               version: data.version,
               description: data.description,
               path: data.path,
               dependencies: data.dependencies,
-            })
+              category: data.category,
+              icon: data.icon,
+              color: data.color,
+              sequence: data.sequence,
+              // All discovered modules on the filesystem are installed and active
+              status: 'installed',
+              isActive: true,
+            }
+            if (m.system) {
+              updateData.isSystem = true
+              updateData.type = 'system'
+            }
+            await ModuleModel.update(existing[0].id, updateData)
           } else {
             await ModuleModel.create(data)
           }
@@ -368,7 +728,7 @@ export class ModuleLoader {
     const mod = await import(fullPath)
 
     if (manifest.moduleClass) {
-      const cls = mod[manifest.moduleClass] || mod.default
+      const cls = mod[manifest.moduleClass] || mod.default?.[manifest.moduleClass] || mod.default
       if (!cls) {
         throw new Error(`Module class "${manifest.moduleClass}" not found in ${entryPoint}`)
       }
@@ -376,7 +736,7 @@ export class ModuleLoader {
     }
 
     if (manifest.initFunction) {
-      const fn = mod[manifest.initFunction]
+      const fn = mod[manifest.initFunction] || mod.default?.[manifest.initFunction]
       if (typeof fn !== 'function') {
         throw new Error(`Init function "${manifest.initFunction}" not found in ${entryPoint}`)
       }
@@ -461,6 +821,10 @@ export class ModuleLoader {
     // Import & initialize
     try {
       logger.info(`Loading module: ${manifest.code}`)
+
+      // Snapshot ModelRegistry before import to detect new models
+      const modelsBefore = new Set(ModelRegistry.list())
+
       const instance = await this.importModule(manifest, modulePath)
 
       const loaded: LoadedModule = {
@@ -469,6 +833,18 @@ export class ModuleLoader {
       this.modules.set(manifest.code, loaded)
 
       await this.initializeModule(loaded, app)
+
+      // Discover which models this module added
+      const modelsAfter = ModelRegistry.list()
+      const newModels = modelsAfter.filter(m => !modelsBefore.has(m))
+      if (newModels.length > 0) {
+        loaded.models = newModels
+      }
+      // Also use manifest.models if declared
+      if (manifest.models && manifest.models.length > 0) {
+        loaded.models = [...new Set([...(loaded.models || []), ...manifest.models])]
+      }
+
       logger.info(`Module loaded: ${manifest.code}`)
     } catch (e: any) {
       const msg = e.message || String(e)
@@ -488,69 +864,107 @@ export class ModuleLoader {
   // ── Generic seeding from manifest ──
 
   private async seedFromManifest(manifest: ModuleManifest, modulePath: string): Promise<void> {
-    // Seed app from manifest
-    if (manifest.app) {
-      await this.seedAppFromManifest(manifest)
+    // Validate module definitions before seeding
+    if (this.options.enableValidation !== false) {
+      try {
+        const report = await ModuleValidationEngine.validate(
+          manifest, modulePath, this.options.validationOptions || {},
+        )
+        ModuleValidationEngine.logReport(report)
+        if (!report.valid && this.options.validationOptions?.strict) {
+          throw new Error(
+            `Module "${manifest.code}" failed validation with ${report.errors.length} error(s). ` +
+            `First error: ${report.errors[0]?.message || 'unknown'}`,
+          )
+        }
+      } catch (e: any) {
+        if (this.options.validationOptions?.strict) throw e
+        if (e.message && !e.message.includes('failed validation')) {
+          logger.warn(`Validation error for "${manifest.code}": ${e.message}`)
+        }
+      }
     }
 
-    // Seed menus from manifest
-    if (manifest.menus && manifest.menus.length > 0) {
-      await this.seedMenusFromManifest(manifest)
-    }
+    // Seed menus from menus/ directory (preferred) or inline manifest (fallback)
+    await this.seedMenusForModule(manifest, modulePath)
 
     // Seed views from views directory
     await this.seedViewsForModule(manifest, modulePath)
+
+    // Seed server actions from actions/ directory
+    await this.seedActionsForModule(manifest, modulePath)
+
+    // Register AI context providers from manifest
+    if (manifest.contextProviders?.length) {
+      const { ContextProviderRegistry } = await import('../context/ContextProviderRegistry.js')
+      for (const provider of manifest.contextProviders) {
+        ContextProviderRegistry.registerDeclarative({
+          provides: provider.provides,
+          module: manifest.code,
+          sections: provider.sections,
+        })
+      }
+      logger.info(`[${manifest.code}] Registered ${manifest.contextProviders.length} context provider(s)`)
+    }
 
     // Load data files from manifest
     await this.loadDataFiles(manifest, modulePath, 'data')
 
     // Load demo files only when explicitly enabled
-    if (process.env.TEDRED_DEMO === 'true' || process.env.LOAD_DEMO_DATA === 'true') {
+    if (process.env.BUILDLISH_DEMO === 'true' || process.env.LOAD_DEMO_DATA === 'true') {
       await this.loadDataFiles(manifest, modulePath, 'demo')
     }
   }
 
-  private async seedAppFromManifest(manifest: ModuleManifest): Promise<void> {
-    try {
-      const AppModel = ModelRegistry.getAllModels().get('apps')
-      if (!AppModel || !manifest.app) return
 
-      const appData = {
-        name: manifest.app.name || manifest.name,
-        code: manifest.code,
-        icon: manifest.app.icon,
-        color: manifest.app.color,
-        module: manifest.code,
-        sequence: manifest.app.sequence,
-        status: 'active',
-        category: manifest.app.category,
-        description: manifest.app.description,
-      }
+  /**
+   * Auto-discover menus from menus/index.ts (preferred) or fall back to inline manifest menus.
+   * Menu files export `menus: MenuDefinition[]` — same shape as manifest.menus.
+   */
+  private async seedMenusForModule(manifest: ModuleManifest, modulePath: string): Promise<void> {
+    // Try file-based menus first
+    const menusIndexPath = path.join(modulePath, 'menus', 'index.ts')
+    const menusIndexJsPath = path.join(modulePath, 'menus', 'index.js')
 
-      const existing: any[] = await AppModel.findAll({ where: { code: appData.code }, limit: 1 })
-      if (existing.length === 0) {
-        await AppModel.create(appData)
-      } else {
-        await AppModel.update(existing[0].id, appData)
+    let menusPath: string | null = null
+    if (fs.existsSync(menusIndexPath)) menusPath = menusIndexPath
+    else if (fs.existsSync(menusIndexJsPath)) menusPath = menusIndexJsPath
+
+    if (menusPath) {
+      try {
+        const menuModule = await this.freshImport(menusPath)
+        const menus: any[] =
+          menuModule.menus || menuModule.allMenus ||
+          menuModule.default?.menus || menuModule.default?.allMenus ||
+          (Array.isArray(menuModule.default) ? menuModule.default : null)
+        if (menus && Array.isArray(menus) && menus.length > 0) {
+          await this.seedMenusFromDefinitions(manifest, menus)
+          return
+        }
+      } catch (e: any) {
+        logger.warn(`Failed to import menus from ${menusPath}: ${e.message}`)
       }
-    } catch {
-      // Silently skip if App model not ready
+    }
+
+    // Fallback: inline menus in manifest.json (backward compatibility)
+    if (manifest.menus && manifest.menus.length > 0) {
+      await this.seedMenusFromDefinitions(manifest, manifest.menus)
     }
   }
 
-  private async seedMenusFromManifest(manifest: ModuleManifest): Promise<void> {
+  private async seedMenusFromDefinitions(manifest: ModuleManifest, menus: any[]): Promise<void> {
     try {
       const MenuModel = ModelRegistry.getAllModels().get('menus')
-      const AppModel = ModelRegistry.getAllModels().get('apps')
-      if (!MenuModel || !manifest.menus) return
+      const ModuleModel = ModelRegistry.getAllModels().get('modules')
+      if (!MenuModel || !menus) return
 
-      // Resolve app_id — use menus_app override or module's own code
+      // Resolve app_id from modules table — use menus_app override or module's own code
       const appCode = manifest.menus_app || manifest.code
       let appId: string | null = null
-      if (AppModel) {
+      if (ModuleModel) {
         try {
-          const apps: any[] = await AppModel.findAll({ where: { code: appCode }, limit: 1 })
-          appId = apps[0]?.id || null
+          const mods: any[] = await ModuleModel.findAll({ where: { code: appCode }, limit: 1 })
+          appId = mods[0]?.id || null
         } catch {}
       }
 
@@ -569,7 +983,7 @@ export class ModuleLoader {
       }
 
       // Seed menu entries — groups (with children) and direct items (without)
-      for (const menuDef of manifest.menus) {
+      for (const menuDef of menus) {
         const isGroup = !!(menuDef.children && menuDef.children.length > 0)
 
         if (isGroup) {
@@ -587,7 +1001,9 @@ export class ModuleLoader {
           })
 
           if (group) {
+            const childCodes = new Set<string>()
             for (const child of menuDef.children!) {
+              childCodes.add(child.code)
               await upsertMenu({
                 name: child.name,
                 code: child.code,
@@ -602,8 +1018,18 @@ export class ModuleLoader {
                 type: 'menu',
                 action_type: 'view',
                 is_active: true,
+                metadata: child.metadata,
               })
             }
+            // Remove children no longer in the definition
+            try {
+              const existing: any[] = await MenuModel.findAll({ where: { parent_id: (group as any).id } })
+              for (const row of existing) {
+                if (!childCodes.has(row.code)) {
+                  try { await MenuModel.delete(row.id) } catch {}
+                }
+              }
+            } catch {}
           }
         } else {
           // ── Direct menu item (no children) ──
@@ -620,9 +1046,11 @@ export class ModuleLoader {
             action_type: menuDef.model ? 'view' : undefined,
             is_active: true,
             app_id: appId,
+            metadata: menuDef.metadata,
           })
         }
       }
+
     } catch {
       // Silently skip if Menu model not ready
     }
@@ -643,20 +1071,29 @@ export class ModuleLoader {
 
       if (!viewsPath) return
 
-      const viewModule = await import(viewsPath)
+      const viewModule = await this.freshImport(viewsPath)
+      const vm = viewModule.default || viewModule
 
       // Try standardized export name first, then module-specific name
       const allViews: any[] =
-        viewModule.allViews ||
-        viewModule[`all${manifest.name.replace(/\s/g, '')}Views`] ||
-        viewModule[`all${manifest.code.charAt(0).toUpperCase() + manifest.code.slice(1)}Views`] ||
-        null
+        viewModule.allViews || vm.allViews ||
+        viewModule[`all${manifest.name.replace(/\s/g, '')}Views`] || vm[`all${manifest.name.replace(/\s/g, '')}Views`] ||
+        viewModule[`all${manifest.code.charAt(0).toUpperCase() + manifest.code.slice(1)}Views`] || vm[`all${manifest.code.charAt(0).toUpperCase() + manifest.code.slice(1)}Views`] ||
+        (Array.isArray(viewModule.default) ? viewModule.default : null)
 
       if (!allViews || !Array.isArray(allViews)) return
 
       let seeded = 0
       for (const viewData of allViews) {
         try {
+          // Detect extension views: if inherit_id is set, mark as extension
+          if (viewData.inherit_id) {
+            viewData.mode = 'extension'
+            if (!viewData.operations && viewData.definition?.operations) {
+              viewData.operations = viewData.definition.operations
+            }
+          }
+
           const existing: any[] = await ViewModel.findAll({ where: { id: viewData.id }, limit: 1 })
           if (existing.length > 0) {
             await ViewModel.update(viewData.id, viewData)
@@ -672,8 +1109,66 @@ export class ModuleLoader {
       if (seeded > 0) {
         logger.info(`Seeded ${seeded}/${allViews.length} views for ${manifest.code}`)
       }
-    } catch {
-      // Views directory doesn't exist or import failed — skip silently
+    } catch (e: any) {
+      // Views directory doesn't exist or import failed — log if unexpected
+      if (e?.code !== 'MODULE_NOT_FOUND') {
+        logger.warn(`Views seeding failed for ${manifest.code}: ${e.message || e}`)
+      }
+    }
+  }
+
+  /**
+   * Auto-discover and seed server actions from actions/index.ts (or .js).
+   * Action files export `actions: ActionDefinition[]` — each record is upserted
+   * into the `actions` table by its unique `code`.
+   */
+  private async seedActionsForModule(manifest: ModuleManifest, modulePath: string): Promise<void> {
+    try {
+      const ActionModel = ModelRegistry.getAllModels().get('actions')
+      if (!ActionModel) return
+
+      const actionsIndexPath = path.join(modulePath, 'actions', 'index.ts')
+      const actionsIndexJsPath = path.join(modulePath, 'actions', 'index.js')
+
+      let actionsPath: string | null = null
+      if (fs.existsSync(actionsIndexPath)) actionsPath = actionsIndexPath
+      else if (fs.existsSync(actionsIndexJsPath)) actionsPath = actionsIndexJsPath
+
+      if (!actionsPath) return
+
+      const actionModule = await this.freshImport(actionsPath)
+      const allActions: any[] =
+        actionModule.actions ||
+        actionModule.allActions ||
+        actionModule.default?.actions ||
+        actionModule.default?.allActions ||
+        (Array.isArray(actionModule.default) ? actionModule.default : null)
+
+      if (!allActions || !Array.isArray(allActions) || allActions.length === 0) return
+
+      let seeded = 0
+      for (const actionData of allActions) {
+        try {
+          const existing: any[] = await ActionModel.findAll({ where: { code: actionData.code }, limit: 1 })
+          if (existing.length > 0) {
+            await ActionModel.update(existing[0].id, actionData)
+          } else {
+            await ActionModel.create(actionData)
+          }
+          seeded++
+        } catch (e: any) {
+          logger.error(`Failed to seed action "${actionData.code}": ${e.message || e}`)
+        }
+      }
+
+      if (seeded > 0) {
+        logger.info(`Seeded ${seeded}/${allActions.length} actions for ${manifest.code}`)
+      }
+    } catch (e: any) {
+      // Actions directory doesn't exist — skip silently, but log actual errors
+      if (e?.code !== 'MODULE_NOT_FOUND' && e?.code !== 'ERR_MODULE_NOT_FOUND') {
+        logger.warn(`Failed to seed actions for ${manifest.code}: ${e.message || e}`)
+      }
     }
   }
 
@@ -706,7 +1201,7 @@ export class ModuleLoader {
           continue
         }
 
-        const fileModule = await import(fullPath)
+        const fileModule = await this.freshImport(fullPath)
         const dataFile: DataFile = fileModule.default || fileModule.data
         if (!dataFile || !dataFile.model || !dataFile.records) {
           logger.warn(`Invalid data file format: ${filePath}`)

@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'languages',
@@ -14,7 +14,7 @@ export class Language extends BaseModel {
 
     // ISO 639
     code: { type: 'string', required: true, unique: true, length: 10 },       // Short code (en, ar, fr)
-    isoCode: { type: 'string', required: true, unique: true, length: 10 },    // Locale code (en_US, ar_SA)
+    isoCode: { type: 'string', unique: true, length: 10 },    // Locale code (en_US, ar_SA)
     iso639_1: { type: 'string', length: 2 },                                   // ISO 639-1 two-letter (en, ar)
     iso639_2: { type: 'string', length: 3 },                                   // ISO 639-2 three-letter (eng, ara)
     iso639_3: { type: 'string', length: 3 },                                   // ISO 639-3 three-letter (eng, ara)
@@ -47,6 +47,7 @@ export class Language extends BaseModel {
     decimalSeparator: { type: 'string', length: 1, default: '.' },
     thousandsSeparator: { type: 'string', length: 1, default: ',' },
 
+    fontFamily: { type: 'string', length: 200 },
     translations: { type: 'jsonb' },
 
     createdAt: { type: 'timestamptz', default: 'CURRENT_TIMESTAMP' },

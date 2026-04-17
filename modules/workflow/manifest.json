@@ -1,0 +1,21 @@
+{
+  "name": "Workflow",
+  "code": "workflow",
+  "version": "1.0.0",
+  "description": "Visual workflow automation engine with MCP-native AI integration",
+  "category": "Technical",
+  "system": false,
+  "moduleClass": "WorkflowModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["cron", "queue"],
+  "menus_app": "base",
+  "models": ["workflow_workflows", "workflow_executions", "workflow_node_executions", "workflow_credentials"],
+  "app": {
+    "icon": "workflow",
+    "color": "#8b5cf6",
+    "sequence": 35,
+    "category": "Technical",
+    "description": "Visual workflow automation — build, trigger, and manage automations with n8n-level power"
+  },
+  "demo": ["data/demo.ts"]
+}

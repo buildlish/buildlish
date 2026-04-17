@@ -8,7 +8,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const project = await resolveCurrentProject()
   return {
     title: project?.name || 'Website',
-    description: project?.description || 'Powered by Tedred ERP',
+    description: project?.description || 'Powered by Buildlish',
   }
 }
 
@@ -57,7 +57,7 @@ function FooterNav({ items }: { items: WebNavItem[] }) {
           ))}
         </nav>
         <p className="mt-6 text-center text-xs text-gray-400">
-          Powered by Tedred ERP
+          Powered by Buildlish
         </p>
       </div>
     </footer>

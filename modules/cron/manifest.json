@@ -1,0 +1,14 @@
+{
+  "name": "Cron",
+  "code": "cron",
+  "version": "1.0.0",
+  "description": "Scheduled job runner for automated tasks across all modules",
+  "category": "Technical",
+  "system": false,
+  "moduleClass": "CronModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "menus_app": "base",
+  "models": ["cron_jobs", "cron_job_logs"],
+  "demo": ["data/demo.ts"]
+}

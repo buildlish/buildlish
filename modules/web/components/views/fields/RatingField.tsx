@@ -1,5 +1,5 @@
 import React from 'react'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Rating } from '@/components/ui/rating'
 
 interface RatingFieldProps {
@@ -22,11 +22,8 @@ export const RatingField: React.FC<RatingFieldProps> = ({
   max = 5
 }) => {
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <Rating
         value={value}
         onChange={(v) => onChange?.(v)}

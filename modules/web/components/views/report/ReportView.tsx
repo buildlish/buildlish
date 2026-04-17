@@ -119,7 +119,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
 
   const handleRun = useCallback(async () => {
     if (!reportDef) {
-      toast.error('No report definition configured')
+      toast.error(t('base.report.no_definition'))
       return
     }
 
@@ -147,7 +147,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
       const json = await response.json()
       setResult(json.data)
     } catch (error: any) {
-      toast.error(error.message || 'Failed to execute report')
+      toast.error(error.message || t('base.report.exec_failed'))
     } finally {
       setLoading(false)
     }
@@ -183,9 +183,9 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
       const ext = format === 'xlsx' ? 'xlsx' : format === 'csv' ? 'csv' : 'pdf'
       const filename = `${definition.name || 'report'}_${new Date().toISOString().split('T')[0]}.${ext}`
       saveAs(blob, filename)
-      toast.success(`${format.toUpperCase()} exported successfully`)
+      toast.success(t('base.report.export_success', { format: format.toUpperCase() }))
     } catch (error: any) {
-      toast.error(error.message || 'Export failed')
+      toast.error(error.message || t('base.msg.export_failed'))
     } finally {
       setExporting(false)
     }
@@ -242,9 +242,9 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
               <SelectValue placeholder={filter.label} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">All</SelectItem>
-              <SelectItem value="true">Yes</SelectItem>
-              <SelectItem value="false">No</SelectItem>
+              <SelectItem value="">{t('base.action.all')}</SelectItem>
+              <SelectItem value="true">{t('base.field.yes')}</SelectItem>
+              <SelectItem value="false">{t('base.field.no')}</SelectItem>
             </SelectContent>
           </Select>
         )
@@ -259,9 +259,9 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
       <Card>
         <CardContent className="py-16 text-center">
           <ClipboardList className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-          <h3 className="text-lg font-medium mb-2">No Report Definition</h3>
+          <h3 className="text-lg font-medium mb-2">{t('base.report.no_definition_title')}</h3>
           <p className="text-muted-foreground text-sm">
-            This view does not have a report definition configured yet.
+            {t('base.report.no_definition_desc')}
           </p>
         </CardContent>
       </Card>
@@ -294,11 +294,11 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
         <div className="flex items-center gap-2">
           <Button onClick={handleRun} disabled={loading}>
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-            {t('base.action.run') || 'Run Report'}
+            {t('base.action.run')}
           </Button>
           {result && (
             <Badge variant="secondary" className="text-xs">
-              {result.metadata.total} {result.metadata.total === 1 ? 'row' : 'rows'}
+              {result.metadata.total === 1 ? t('base.report.row_count', { count: '1' }) : t('base.report.rows_count', { count: String(result.metadata.total) })}
             </Badge>
           )}
         </div>
@@ -308,18 +308,18 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
             <DropdownMenuTrigger asChild>
               <Button variant="outline" disabled={exporting}>
                 {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                {t('base.action.export') || 'Export'}
+                {t('base.action.export')}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => handleExport('pdf')}>
-                <FileText className="h-4 w-4 me-2" /> Export PDF
+                <FileText className="h-4 w-4 me-2" /> {t('base.report.export_pdf')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleExport('xlsx')}>
-                <FileSpreadsheet className="h-4 w-4 me-2" /> Export Excel
+                <FileSpreadsheet className="h-4 w-4 me-2" /> {t('base.report.export_excel')}
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => handleExport('csv')}>
-                <FileDown className="h-4 w-4 me-2" /> Export CSV
+                <FileDown className="h-4 w-4 me-2" /> {t('base.report.export_csv')}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -346,7 +346,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
           <CardContent className="p-0">
             {result.rows.length === 0 ? (
               <div className="py-16 text-center">
-                <p className="text-muted-foreground text-sm">No data found for the selected filters.</p>
+                <p className="text-muted-foreground text-sm">{t('base.report.no_data')}</p>
               </div>
             ) : (
               <div className="overflow-auto">
@@ -403,7 +403,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
                             {result.totals[col.field] !== undefined
                               ? formatField(result.totals[col.field], col.format)
                               : i === 0
-                                ? 'Total'
+                                ? t('base.report.total')
                                 : ''
                             }
                           </TableCell>
@@ -423,11 +423,11 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
         <Card>
           <CardContent className="py-16 text-center">
             <ClipboardList className="h-12 w-12 mx-auto text-muted-foreground/50 mb-4" />
-            <h3 className="text-lg font-medium mb-2">Ready to Run</h3>
+            <h3 className="text-lg font-medium mb-2">{t('base.report.ready_title')}</h3>
             <p className="text-muted-foreground text-sm">
               {filters.length > 0
-                ? 'Configure your filters above and click "Run Report" to generate results.'
-                : 'Click "Run Report" to generate results.'}
+                ? t('base.report.ready_desc_filters')
+                : t('base.report.ready_desc')}
             </p>
           </CardContent>
         </Card>

@@ -1,0 +1,35 @@
+export const keywordViews = [
+  {
+    id: 'monitor_keyword.list',
+    name: 'Keywords',
+    model: 'MonitorKeyword',
+    type: 'list',
+    module: 'monitor',
+    is_default: true,
+    definition: {
+      id: 'monitor_keyword.list',
+      name: 'Keywords',
+      type: 'list',
+      model: 'MonitorKeyword',
+      search: true,
+      create: true,
+      edit: true,
+      delete: true,
+      orderBy: ['keyword'],
+      fields: {
+        keyword: { type: 'string', string: 'Keyword' },
+        siteId: { type: 'many2one', string: 'Site', relation: 'monitor_sites' },
+        searchEngine: { type: 'enum', string: 'Search Engine', widget: 'badge' },
+        currentRank: { type: 'integer', string: 'Current Rank' },
+        previousRank: { type: 'integer', string: 'Previous Rank' },
+        rankChange: { type: 'integer', string: 'Rank Change' },
+        searchVolume: { type: 'integer', string: 'Search Volume' },
+        difficulty: { type: 'decimal', string: 'Difficulty' },
+        lastCheckedAt: { type: 'datetime', string: 'Last Checked At' },
+      },
+      filters: [
+        { id: 'all', name: 'All', domain: [], default: true },
+      ],
+    },
+  },
+]

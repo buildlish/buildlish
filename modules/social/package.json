@@ -1,0 +1,17 @@
+{
+  "name": "@buildlish/module-social",
+  "version": "1.0.0",
+  "description": "Social media management module for Buildlish",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3"
+  }
+}

@@ -7,6 +7,8 @@ interface ViewPageProps {
   fillHeight?: boolean
   /** Top bar: right-side actions (search, switcher, create, etc.) */
   topBarActions?: React.ReactNode
+  /** Sub bar: search, filters — rendered between title and content */
+  subBar?: React.ReactNode
   /** Bottom bar: pagination, status info */
   bottomBar?: React.ReactNode
   /** The main content area */
@@ -19,35 +21,46 @@ interface ViewPageProps {
  *  ┌──────────────────────────────────────┐
  *  │ Top Bar: Title          [actions]    │  ← fixed, never scrolls
  *  ├──────────────────────────────────────┤
+ *  │ Sub Bar: search / filters            │  ← optional
+ *  ├──────────────────────────────────────┤
  *  │                                      │
  *  │  Content (list, kanban, etc.)        │  ← scrollable content area
  *  │                                      │
  *  ├──────────────────────────────────────┤
  *  │ Bottom Bar: pagination / status      │  ← fixed at bottom
  *  └──────────────────────────────────────┘
+ *
+ * Uses CSS calc with --header-height token instead of magic "7rem".
+ * The full-height calc accounts for: header + padding (top + bottom).
  */
 export const ViewPage: React.FC<ViewPageProps> = ({
   title,
   fillHeight = false,
   topBarActions,
+  subBar,
   bottomBar,
   children,
 }) => {
+  // fillHeight: header(3rem) + main padding-y top(1rem) + bottom(1rem) + gap overhead ≈ var(--header-height) + extra
+  // Instead of fragile calc, use flex-1 inside a flex parent which is already constrained by AppShell.
   const outerClass = fillHeight
-    ? 'flex flex-col h-[calc(100vh-7rem)] w-full min-w-0 overflow-hidden'
+    ? 'flex flex-col h-full w-full min-w-0 overflow-hidden'
     : 'flex flex-col w-full min-w-0 gap-4'
 
   return (
     <div className={outerClass}>
       {/* Top Bar — always visible, never scrolls */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between shrink-0 min-w-0">
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
         {topBarActions && (
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap">
             {topBarActions}
           </div>
         )}
       </div>
+
+      {/* Sub Bar — search, filters (always visible, never scrolls) */}
+      {subBar && <div className="shrink-0 animate-fade-in">{subBar}</div>}
 
       {/* Content Area */}
       {fillHeight ? (

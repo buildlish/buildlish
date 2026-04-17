@@ -3,7 +3,7 @@
   "code": "apps",
   "version": "1.0.0",
   "description": "Module management system for installing and managing applications",
-  "author": "Tedred ERP",
+  "author": "Buildlish",
   "category": "Management",
   "system": true,
   "loadOrder": "first",

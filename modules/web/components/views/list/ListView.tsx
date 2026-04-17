@@ -1,29 +1,17 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useMemo, useCallback } from 'react'
 import {
-  StringField,
-  EmailField,
-  PasswordField,
-  BooleanField,
-  SelectionField,
-  TextField,
-  NumberField,
-  DateField,
-  Many2OneField,
-  PhoneField,
-  UrlField,
-  ColorField,
-  SlugField,
-  HtmlField,
-  TimeField,
-  MoneyField,
-  JsonField,
-  FileField,
-  UuidField,
-  One2ManyField,
-} from '../fields'
+  useReactTable,
+  getCoreRowModel,
+  getGroupedRowModel,
+  getExpandedRowModel,
+  flexRender,
+  type ColumnDef,
+  type Row,
+  type ExpandedState,
+} from '@tanstack/react-table'
+import { renderField as renderFieldShared } from '../fields'
 import { ActionButtons } from '../shared/ActionButtons'
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -48,7 +36,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -67,42 +54,59 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import { Plus, Search, Trash2, Download, Upload, FileText, FileSpreadsheet, FileDown, Loader2 } from 'lucide-react'
+import { Plus, Download, Upload, FileText, FileSpreadsheet, FileDown, Loader2, ChevronDown, ChevronRight } from 'lucide-react'
 import { saveAs } from 'file-saver'
 import { modelToEndpoint } from '@/lib/utils'
 import { ImportView } from '../import/ImportView'
 
 import { toast } from 'sonner'
 import { useRecordActions } from '@/hooks/useRecordActions'
+import { useServerActions } from '@/hooks/useServerActions'
 import { RecordActions } from '../shared/RecordActions'
 import { ActionToolbar } from '../shared/ActionToolbar'
 import type { ToolbarAction } from '../shared/ActionToolbar'
 import { useTranslation } from '@/lib/i18n'
+import { useColumnResize } from '@/hooks/useColumnResize'
+import { ColumnToggle } from '../shared/ColumnToggle'
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
+import { CircleHelp } from 'lucide-react'
+import { SortBuilder, type SortRule } from '../shared/SortBuilder'
+import { GroupBySelector, groupDataBy } from '../shared/GroupBySelector'
+import { BulkActionsBar } from '../shared/BulkActionsBar'
+import { useListShortcuts } from '@/hooks/useKeyboardShortcuts'
+import { AutoStatusPill } from '@/components/ui/status-indicator'
+
+// TanStack Query hooks
+import { useModelList, useViewDefinition } from '@/hooks/useModelQuery'
+import {
+  useDeleteRecord,
+  useBulkDeleteRecords,
+  useDuplicateRecord,
+  useCreateRecord,
+  useUpdateRecord,
+} from '@/hooks/useModelMutations'
 
 interface ListViewProps {
   definition: any
   token: string
   onNavigate?: (target: 'list' | 'form', recordId?: string, mode?: 'create' | 'edit' | 'view') => void
+  /** Server-side search parameters from ViewRenderer */
+  searchParams?: import('@/lib/searchApi').SearchParams
 }
 
-export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigate }) => {
+export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigate, searchParams }) => {
   const { t } = useTranslation()
-  const [data, setData] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
+
+  // ── Pagination & Sort State ──────────────────────────────────────────
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(definition.limit || 20)
-  const [total, setTotal] = useState(0)
-  const [totalPages, setTotalPages] = useState(1)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [selectedFilter, setSelectedFilter] = useState(() => {
-    const defaultFilter = definition.filters?.find((f: any) => f.default)
-    return defaultFilter?.id || 'all'
-  })
+  const [sortRules, setSortRules] = useState<SortRule[]>([])
+  const [groupByField, setGroupByField] = useState<string | null>(null)
+
+  // ── Dialog State ─────────────────────────────────────────────────────
   const [showCreateForm, setShowCreateForm] = useState(false)
-  const [formDefinition, setFormDefinition] = useState<any>(null)
-  const [editingRecord, setEditingRecord] = useState<any>(null)
   const [showEditForm, setShowEditForm] = useState(false)
-  const [selectedRecords, setSelectedRecords] = useState<string[]>([])
+  const [editingRecord, setEditingRecord] = useState<any>(null)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showBulkDeleteConfirm, setShowBulkDeleteConfirm] = useState(false)
   const [recordToDelete, setRecordToDelete] = useState<any>(null)
@@ -110,249 +114,95 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
   const [exporting, setExporting] = useState(false)
   const [showImport, setShowImport] = useState(false)
 
-  // Fetch bound actions from Action model (DB-driven)
+  // ── TanStack React Query: data fetching ──────────────────────────────
+  const {
+    data: queryResult,
+    isLoading: loading,
+    refetch: refetchData,
+  } = useModelList({
+    model: definition.model,
+    token,
+    page,
+    pageSize,
+    searchParams,
+    sortRules,
+  })
+
+  const data = queryResult?.data ?? []
+  const total = queryResult?.meta?.total ?? 0
+  const totalPages = queryResult?.meta?.pages ?? 1
+
+  // Form view definition (lazy-fetched when creating/editing inline)
+  const {
+    data: formViewData,
+    refetch: fetchFormView,
+  } = useViewDefinition({
+    model: definition.model,
+    type: 'form',
+    token,
+    enabled: false, // only fetch on demand
+  })
+  const formDefinition = formViewData ?? definition
+
+  // ── Mutations (TanStack) ─────────────────────────────────────────────
+  const createMutation = useCreateRecord({ model: definition.model, token })
+  const updateMutation = useUpdateRecord({ model: definition.model, token })
+  const deleteMutation = useDeleteRecord({ model: definition.model, token })
+  const bulkDeleteMutation = useBulkDeleteRecords({ model: definition.model, token })
+  const duplicateMutation = useDuplicateRecord({ model: definition.model, token })
+
+  // ── Bound & Server Actions ───────────────────────────────────────────
   const { actions: boundActions, executeAction, isLoading: isActionLoading } = useRecordActions(
-    definition.model, 'list', token, () => fetchData()
+    definition.model, 'list', token, () => refetchData()
   )
+  const {
+    actions: serverActions,
+    executeAction: executeServerAction,
+  } = useServerActions(definition.model, token, () => refetchData(), undefined, 'list')
 
-  // Debounced search: trigger fetchData 300ms after user stops typing
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      if (page === 1) {
-        fetchData()
-      } else {
-        setPage(1) // Reset to page 1 on search, which triggers fetchData via next effect
-      }
-    }, 300)
-    return () => clearTimeout(timer)
-  }, [searchTerm])
+  // ── Column Resize + Visibility ───────────────────────────────────────
+  const fieldDefs = definition.fields || {}
+  const hasActions = definition.edit || definition.delete || boundActions.length > 0
 
-  useEffect(() => {
-    fetchData()
-  }, [page, pageSize, selectedFilter])
+  const columnDefs = useMemo(() =>
+    Object.entries(definition.fields || {}).map(([key, def]: [string, any]) => ({
+      key,
+      label: def.string || key,
+      defaultWidth: def.type === 'boolean' ? 80 : def.widget === 'image' ? 80 : 150,
+      defaultVisible: def.hidden ? false : undefined,
+    })),
+    [definition.fields],
+  )
+  const {
+    columns: colConfigs,
+    visibleColumns,
+    toggleColumn,
+    onResizeStart,
+    resetWidths,
+  } = useColumnResize(`list_${definition.model || ''}`, columnDefs)
 
-  const handleEdit = async (record: any) => {
-    try {
-      const response = await fetch(`/api/views/${definition.model}/form`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (response.ok) {
-        const result = await response.json()
-        setFormDefinition(result.data)
-      } else {
-        setFormDefinition(definition)
-      }
-      setEditingRecord(record)
-      setFormState({ ...record })
-      setShowEditForm(true)
-    } catch (error) {
-      console.error('Failed to fetch form view:', error)
-      setFormDefinition(definition)
-      setEditingRecord(record)
-      setFormState({ ...record })
-      setShowEditForm(true)
+  // ── Reset page on search change ──────────────────────────────────────
+  const searchParamsKey = searchParams ? JSON.stringify(searchParams) : ''
+  const prevSearchRef = React.useRef(searchParamsKey)
+  React.useEffect(() => {
+    if (prevSearchRef.current !== searchParamsKey) {
+      prevSearchRef.current = searchParamsKey
+      setPage(1)
     }
-  }
+  }, [searchParamsKey])
 
-  const handleDelete = async (record: any) => {
-    setRecordToDelete(record)
-    setShowDeleteConfirm(true)
-  }
+  // ── TanStack Table: Column Definitions ───────────────────────────────
 
-  const confirmDelete = async () => {
-    if (!recordToDelete) return
-    try {
-      const response = await fetch(`/api/data/${definition.model}/${recordToDelete.id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (response.ok) {
-        toast.success(t('base.msg.record_deleted'))
-        fetchData()
-        setShowDeleteConfirm(false)
-        setRecordToDelete(null)
-      } else {
-        toast.error(t('base.msg.delete_failed'))
-      }
-    } catch (error) {
-      console.error('Error deleting record:', error)
-      toast.error(t('base.msg.delete_failed'))
-    }
-  }
-
-  const handleDuplicate = async (record: any) => {
-    const newRecord = { ...record }
-    delete newRecord.id
-    delete newRecord.created_at
-    delete newRecord.updated_at
-    delete newRecord.createdAt
-    delete newRecord.updatedAt
-    try {
-      const response = await fetch(`/api/data/${definition.model}`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newRecord),
-      })
-      if (response.ok) {
-        toast.success(t('base.msg.record_duplicated'))
-        fetchData()
-      } else {
-        toast.error(t('base.msg.duplicate_failed'))
-      }
-    } catch (error) {
-      console.error('Error duplicating record:', error)
-      toast.error(t('base.msg.duplicate_failed'))
-    }
-  }
-
-  const handleBulkDelete = async () => {
-    if (selectedRecords.length === 0) return
-    for (const id of selectedRecords) {
-      try {
-        await fetch(`/api/data/${definition.model}/${id}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        })
-      } catch (error) {
-        console.error(`Error deleting record ${id}:`, error)
-      }
-    }
-    toast.success(t('base.msg.records_deleted', { count: String(selectedRecords.length) }))
-    setSelectedRecords([])
-    fetchData()
-  }
-
-  const fetchFormView = async () => {
-    try {
-      const response = await fetch(`/api/views/${definition.model}/form`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      })
-      if (response.ok) {
-        const result = await response.json()
-        setFormDefinition(result.data)
-      } else {
-        setFormDefinition(definition)
-      }
-      setFormState({})
-      setShowCreateForm(true)
-    } catch (error) {
-      console.error('Failed to fetch form view:', error)
-      setFormDefinition(definition)
-      setFormState({})
-      setShowCreateForm(true)
-    }
-  }
-
-  const fetchData = async () => {
-    try {
-      setLoading(true)
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: String(pageSize),
-      })
-
-      // Text search
-      if (searchTerm.trim()) {
-        params.set('search', searchTerm.trim())
-      }
-
-      // Domain filter from selected filter button
-      if (selectedFilter && selectedFilter !== 'all') {
-        const filter = definition.filters?.find((f: any) => f.id === selectedFilter)
-        if (filter?.domain) {
-          params.set('domain', JSON.stringify(filter.domain))
-        }
-      }
-
-      const response = await fetch(
-        `/api/data/${definition.model}?${params.toString()}`,
-        {
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-        }
-      )
-      if (response.ok) {
-        const result = await response.json()
-        setData(result.data || [])
-        setTotal(result.meta?.total || 0)
-        setTotalPages(result.meta?.pages || 1)
-      }
-    } catch (error) {
-      console.error('Error fetching data:', error)
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    setPage(1)
-    fetchData()
-  }
-
-  const handleExport = async (format: 'pdf' | 'xlsx' | 'csv') => {
-    setExporting(true)
-    try {
-      const fields = Object.entries(definition.fields || {}).map(([field, def]: [string, any]) => ({
-        field,
-        label: def.string || field,
-        format: def.type === 'integer' || def.type === 'decimal' || def.type === 'float' ? 'number' : 'string',
-      }))
-
-      const filters: Record<string, any> = {}
-      if (searchTerm.trim()) {
-        filters.search = searchTerm.trim()
-      }
-      if (selectedFilter && selectedFilter !== 'all') {
-        const filter = definition.filters?.find((f: any) => f.id === selectedFilter)
-        if (filter?.domain) {
-          filters.domain = filter.domain
-        }
-      }
-
-      const modelName = modelToEndpoint(definition.model || '')
-      const response = await fetch(
-        `/api/v1/${modelName}/export`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            fields,
-            filters,
-            format,
-            ids: selectedRecords.length > 0 ? selectedRecords : undefined,
-          }),
-        }
-      )
-
-      if (!response.ok) throw new Error(`Export failed: ${response.statusText}`)
-
-      const blob = await response.blob()
-      const ext = format === 'xlsx' ? 'xlsx' : format === 'csv' ? 'csv' : 'pdf'
-      const filename = `${definition.name || 'export'}_${new Date().toISOString().split('T')[0]}.${ext}`
-      saveAs(blob, filename)
-      toast.success(`${format.toUpperCase()} exported`)
-    } catch (error: any) {
-      toast.error(error.message || 'Export failed')
-    } finally {
-      setExporting(false)
-    }
-  }
-
-  const renderFieldValue = (item: any, fieldName: string, fieldDef: any) => {
+  const renderFieldValue = useCallback((item: any, fieldName: string, fieldDef: any) => {
     const value = fieldName.includes('.')
       ? fieldName.split('.').reduce((obj: any, key: string) => obj?.[key], item)
       : item[fieldName]
 
     if (value === null || value === undefined) return '-'
+
+    if (fieldDef.widget === 'image' && value) {
+      return <img src={value} alt="" className="h-8 w-8 rounded object-cover" />
+    }
 
     switch (fieldDef.type) {
       case 'datetime':
@@ -362,45 +212,195 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       case 'boolean':
         return value ? '✓' : '✗'
       case 'selection':
-        if (fieldDef.widget === 'badge') {
-          const option = fieldDef.selection?.find((s: any[]) => s[0] === value)
-          return (
-            <Badge variant={getBadgeVariant(value)}>
-              {option?.[1] || value}
-            </Badge>
-          )
+        if (fieldDef.widget === 'badge' || fieldDef.widget === 'status') {
+          return <AutoStatusPill status={value} />
         }
         return fieldDef.selection?.find((s: any[]) => s[0] === value)?.[1] || value
       default:
+        if (typeof value === 'object' && value !== null) {
+          if (value.name) return value.name
+          if (Array.isArray(value)) return JSON.stringify(value)
+          return JSON.stringify(value)
+        }
         return value
     }
-  }
+  }, [])
 
-  const getBadgeVariant = (status: string): 'default' | 'secondary' | 'destructive' | 'outline' => {
-    switch (status) {
-      case 'active':
-      case 'approved':
-      case 'done':
-      case 'installed':
-        return 'default'
-      case 'inactive':
-      case 'draft':
-      case 'available':
-        return 'secondary'
-      case 'suspended':
-      case 'blocked':
-      case 'cancelled':
-      case 'rejected':
-      case 'disabled':
-        return 'destructive'
-      case 'updating':
-        return 'outline'
-      default:
-        return 'outline'
+  const tableColumns = useMemo<ColumnDef<any>[]>(() => {
+    const cols: ColumnDef<any>[] = [
+      // Checkbox column
+      {
+        id: '_select',
+        header: ({ table: tbl }) => (
+          <Checkbox
+            checked={tbl.getIsAllPageRowsSelected()}
+            onCheckedChange={(checked) => tbl.toggleAllPageRowsSelected(!!checked)}
+            aria-label="Select all"
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={(checked) => row.toggleSelected(!!checked)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label="Select row"
+          />
+        ),
+        size: 50,
+        enableResizing: false,
+        enableSorting: false,
+        enableGrouping: false,
+      },
+    ]
+
+    // Data columns from visible field defs
+    for (const col of visibleColumns) {
+      const def = fieldDefs[col.key]
+      cols.push({
+        id: col.key,
+        accessorFn: (row: any) => row[col.key],
+        header: () => {
+          const helpText = def?.help ? t(def.help) : undefined
+          return (
+            <span className="inline-flex items-center gap-1">
+              {t(def?.string || col.label)}
+              {helpText && (
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <CircleHelp className="h-3.5 w-3.5 text-muted-foreground cursor-help shrink-0" />
+                    </TooltipTrigger>
+                    <TooltipContent side="top" className="max-w-xs font-normal">
+                      {helpText}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
+            </span>
+          )
+        },
+        cell: ({ row }) => renderFieldValue(row.original, col.key, def),
+        size: col.width,
+        minSize: col.minWidth,
+        enableGrouping: true,
+      })
     }
-  }
 
-  const handleFormSubmit = async (e: React.FormEvent, isEdit: boolean) => {
+    // Actions column
+    if (hasActions) {
+      cols.push({
+        id: '_actions',
+        header: () => <span className="text-end block">{t('base.view.actions')}</span>,
+        cell: ({ row }) => (
+          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            <RecordActions
+              record={row.original}
+              actions={boundActions}
+              onExecute={executeAction}
+              isLoading={isActionLoading}
+            />
+            {(definition.edit || definition.delete) && (
+              <ActionButtons
+                record={row.original}
+                onOpen={onNavigate ? (record: any) => onNavigate('form', record.id, 'view') : undefined}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+                onDuplicate={handleDuplicate}
+                showOpen={!!onNavigate}
+                showEdit={definition.edit !== false}
+                showDelete={definition.delete !== false}
+                showDuplicate={true}
+              />
+            )}
+          </div>
+        ),
+        size: 80,
+        enableResizing: false,
+        enableSorting: false,
+        enableGrouping: false,
+      })
+    }
+
+    return cols
+  }, [visibleColumns, fieldDefs, hasActions, boundActions, definition, t, onNavigate, renderFieldValue, executeAction, isActionLoading])
+
+  // ── TanStack Table Instance ──────────────────────────────────────────
+
+  const [rowSelection, setRowSelection] = useState<Record<string, boolean>>({})
+  const [expanded, setExpanded] = useState<ExpandedState>({})
+
+  const table = useReactTable({
+    data,
+    columns: tableColumns,
+    state: {
+      rowSelection,
+      expanded,
+    },
+    onRowSelectionChange: setRowSelection,
+    onExpandedChange: setExpanded,
+    getCoreRowModel: getCoreRowModel(),
+    getGroupedRowModel: groupByField ? getGroupedRowModel() : undefined,
+    getExpandedRowModel: groupByField ? getExpandedRowModel() : undefined,
+    getRowId: (row) => row.id,
+    enableRowSelection: true,
+    enableMultiRowSelection: true,
+    // Server-side pagination — don't let TanStack paginate client-side
+    manualPagination: true,
+    manualSorting: true,
+    pageCount: totalPages,
+  })
+
+  const selectedIds = Object.keys(rowSelection).filter((id) => rowSelection[id])
+
+  // ── Keyboard shortcuts ───────────────────────────────────────────────
+  useListShortcuts({
+    onNew: definition.create ? () => onNavigate ? onNavigate('form', undefined, 'create') : handleOpenCreate() : undefined,
+    onRefresh: () => refetchData(),
+    onSelectAll: () => table.toggleAllRowsSelected(true),
+    onDeleteSelected: selectedIds.length > 0 ? () => setShowBulkDeleteConfirm(true) : undefined,
+  })
+
+  // ── Handlers ─────────────────────────────────────────────────────────
+
+  const handleOpenCreate = useCallback(() => {
+    fetchFormView()
+    setFormState({})
+    setShowCreateForm(true)
+  }, [fetchFormView])
+
+  const handleEdit = useCallback(async (record: any) => {
+    await fetchFormView()
+    setEditingRecord(record)
+    setFormState({ ...record })
+    setShowEditForm(true)
+  }, [fetchFormView])
+
+  const handleDelete = useCallback((record: any) => {
+    setRecordToDelete(record)
+    setShowDeleteConfirm(true)
+  }, [])
+
+  const confirmDelete = useCallback(async () => {
+    if (!recordToDelete) return
+    await deleteMutation.mutateAsync(recordToDelete.id)
+    toast.success(t('base.msg.record_deleted'))
+    setShowDeleteConfirm(false)
+    setRecordToDelete(null)
+  }, [recordToDelete, deleteMutation, t])
+
+  const handleDuplicate = useCallback(async (record: any) => {
+    await duplicateMutation.mutateAsync(record)
+    toast.success(t('base.msg.record_duplicated'))
+  }, [duplicateMutation, t])
+
+  const handleBulkDelete = useCallback(async () => {
+    if (selectedIds.length === 0) return
+    await bulkDeleteMutation.mutateAsync(selectedIds)
+    toast.success(t('base.msg.records_deleted', { count: String(selectedIds.length) }))
+    setRowSelection({})
+  }, [selectedIds, bulkDeleteMutation, t])
+
+  const handleFormSubmit = useCallback(async (e: React.FormEvent, isEdit: boolean) => {
     e.preventDefault()
     const submitData: any = {}
 
@@ -415,40 +415,67 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     })
 
     try {
-      const url = isEdit
-        ? `/api/data/${definition.model}/${editingRecord.id}`
-        : `/api/data/${definition.model}`
-      const response = await fetch(url, {
-        method: isEdit ? 'PUT' : 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(submitData),
-      })
-
-      if (response.ok) {
-        toast.success(isEdit ? t('base.msg.record_updated') : t('base.msg.record_created'))
-        if (isEdit) {
-          setShowEditForm(false)
-          setEditingRecord(null)
-        } else {
-          setShowCreateForm(false)
-        }
-        fetchData()
+      if (isEdit) {
+        await updateMutation.mutateAsync({ id: editingRecord.id, data: submitData })
+        toast.success(t('base.msg.record_updated'))
+        setShowEditForm(false)
+        setEditingRecord(null)
       } else {
-        const error = await response.json()
-        toast.error(error.error || (isEdit ? t('base.msg.update_failed') : t('base.msg.create_failed')))
+        await createMutation.mutateAsync(submitData)
+        toast.success(t('base.msg.record_created'))
+        setShowCreateForm(false)
       }
-    } catch (error) {
-      console.error(`Error ${isEdit ? 'updating' : 'creating'} record:`, error)
-      toast.error(isEdit ? t('base.msg.update_failed') : t('base.msg.create_failed'))
+    } catch (error: any) {
+      toast.error(error.message || (isEdit ? t('base.msg.update_failed') : t('base.msg.create_failed')))
     }
-  }
+  }, [formDefinition, formState, editingRecord, updateMutation, createMutation, t])
 
   const handleFieldChange = (fieldName: string, value: any) => {
     setFormState(prev => ({ ...prev, [fieldName]: value }))
   }
+
+  // ── Export ───────────────────────────────────────────────────────────
+
+  const handleExport = async (format: 'pdf' | 'xlsx' | 'csv') => {
+    setExporting(true)
+    try {
+      const fields = Object.entries(definition.fields || {}).map(([field, def]: [string, any]) => ({
+        field,
+        label: def.string || field,
+        format: def.type === 'integer' || def.type === 'decimal' || def.type === 'float' ? 'number' : 'string',
+      }))
+
+      const filters: Record<string, any> = {}
+      if (searchParams?.search?.trim()) filters.search = searchParams.search.trim()
+      if (searchParams?.domain && searchParams.domain.length > 0) filters.domain = searchParams.domain
+
+      const modelName = modelToEndpoint(definition.model || '')
+      const response = await fetch(`/api/v1/${modelName}/export`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields,
+          filters,
+          format,
+          ids: selectedIds.length > 0 ? selectedIds : undefined,
+        }),
+      })
+
+      if (!response.ok) throw new Error(`Export failed: ${response.statusText}`)
+
+      const blob = await response.blob()
+      const ext = format === 'xlsx' ? 'xlsx' : format === 'csv' ? 'csv' : 'pdf'
+      const filename = `${definition.name || 'export'}_${new Date().toISOString().split('T')[0]}.${ext}`
+      saveAs(blob, filename)
+      toast.success(t('base.msg.export_success', { format: format.toUpperCase() }))
+    } catch (error: any) {
+      toast.error(error.message || t('base.msg.export_failed'))
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  // ── Form Rendering ───────────────────────────────────────────────────
 
   const SYSTEM_FIELDS = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at', 'tenant_id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'deletedAt', 'tenantId']
 
@@ -456,88 +483,20 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     const fieldDef = formDefinition?.fields?.[fieldName]
     if (!fieldDef) return null
     if (SYSTEM_FIELDS.includes(fieldName)) return null
+    if (fieldDef.widget === 'chatter') return null
 
-    const fieldProps = {
-      name: fieldName,
-      label: fieldDef.string || fieldName,
-      required: fieldDef.required,
+    return renderFieldShared({
+      fieldName,
+      fieldDef,
       value: formState[fieldName],
       onChange: (val: any) => handleFieldChange(fieldName, val),
-    }
-
-    switch (fieldDef.type) {
-      case 'char': case 'string': case 'varchar':
-        return <StringField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} maxLength={fieldDef.length} />
-      case 'text':
-        return <TextField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} rows={fieldDef.rows} />
-      case 'html':
-        return <HtmlField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} rows={fieldDef.rows} />
-      case 'integer': case 'smallint': case 'serial': case 'number':
-        return <NumberField key={fieldName} {...fieldProps} type="integer" placeholder={fieldDef.placeholder} />
-      case 'float': case 'double': case 'real':
-        return <NumberField key={fieldName} {...fieldProps} type="float" placeholder={fieldDef.placeholder} />
-      case 'decimal': case 'numeric':
-        return <NumberField key={fieldName} {...fieldProps} type="float" step={fieldDef.step || Math.pow(10, -(fieldDef.scale || 2))} placeholder={fieldDef.placeholder} />
-      case 'bigint': case 'bigserial':
-        return <NumberField key={fieldName} {...fieldProps} type="integer" placeholder={fieldDef.placeholder} />
-      case 'money':
-        return <MoneyField key={fieldName} {...fieldProps} currency={fieldDef.currency} />
-      case 'boolean':
-        return <BooleanField key={fieldName} {...fieldProps} value={!!formState[fieldName]} />
-      case 'date':
-        return <DateField key={fieldName} {...fieldProps} />
-      case 'datetime': case 'timestamp': case 'timestamptz':
-        return <DateField key={fieldName} {...fieldProps} includeTime />
-      case 'time':
-        return <TimeField key={fieldName} {...fieldProps} />
-      case 'selection': case 'enum':
-        return <SelectionField key={fieldName} {...fieldProps} options={fieldDef.selection || (fieldDef.enum || []).map((v: string) => [v, v])} placeholder={fieldDef.placeholder} />
-      case 'many2one': case 'relation':
-        return <Many2OneField key={fieldName} {...fieldProps} relation={fieldDef.relation || fieldDef.reference?.table} token={token} placeholder={fieldDef.placeholder} />
-      case 'email':
-        return <EmailField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} />
-      case 'phone':
-        return <PhoneField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} />
-      case 'password':
-        return <PasswordField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} />
-      case 'url':
-        return <UrlField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} />
-      case 'slug':
-        return <SlugField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} />
-      case 'color':
-        return <ColorField key={fieldName} {...fieldProps} />
-      case 'uuid':
-        return <UuidField key={fieldName} name={fieldName} label={fieldDef.string || fieldName} value={formState[fieldName]} />
-      case 'json': case 'jsonb':
-        return <JsonField key={fieldName} {...fieldProps} rows={fieldDef.rows} />
-      case 'bytea': case 'blob': case 'binary':
-        return <FileField key={fieldName} {...fieldProps} accept={fieldDef.accept} />
-      case 'inet': case 'cidr': case 'macaddr': case 'interval':
-        return <StringField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder || fieldDef.type.toUpperCase()} />
-      case 'xml':
-        return <TextField key={fieldName} {...fieldProps} rows={fieldDef.rows || 6} />
-      case 'point': case 'line': case 'polygon': case 'array':
-        return <JsonField key={fieldName} {...fieldProps} rows={fieldDef.rows || 3} />
-      case 'one2many':
-        return (
-          <One2ManyField
-            key={fieldName}
-            {...fieldProps}
-            columns={fieldDef.columns}
-            relation={fieldDef.relation}
-            foreignKey={fieldDef.foreignKey}
-            parentId={editingRecord?.id}
-            token={token}
-            compute={fieldDef.compute}
-            totals={fieldDef.totals}
-            onTotalsChange={fieldDef.totals ? (totals) => {
-              setFormState(prev => ({ ...prev, ...totals }))
-            } : undefined}
-          />
-        )
-      default:
-        return <StringField key={fieldName} {...fieldProps} placeholder={fieldDef.placeholder} />
-    }
+      token,
+      formData: formState,
+      parentId: editingRecord?.id,
+      onTotalsChange: fieldDef.totals ? (totals: Record<string, any>) => {
+        setFormState(prev => ({ ...prev, ...totals }))
+      } : undefined,
+    })
   }
 
   const renderGroup = (group: any, index: number) => {
@@ -546,11 +505,11 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       <div key={group.string || `group-${index}`}>
         {group.string && (
           <>
-            <h3 className="text-sm font-medium text-muted-foreground mb-3">{group.string}</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">{t(group.string)}</h3>
             <Separator className="mb-4" />
           </>
         )}
-        <div className={`grid grid-cols-1 ${cols === 2 ? 'md:grid-cols-2' : ''} gap-4 mb-4`}>
+        <div className={`grid grid-cols-1 ${cols === 2 ? 'md:grid-cols-2' : ''} gap-x-6 gap-y-4 mb-4`}>
           {group.fields.map((fieldName: string) => renderSingleField(fieldName))}
         </div>
       </div>
@@ -567,13 +526,13 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       const footerGroups = layout.footer || []
 
       return (
-        <div className="space-y-4 max-h-[60vh] overflow-y-auto px-1">
+        <div className="space-y-4 max-h-[65vh] overflow-y-auto px-1">
           {headerGroups.length > 0 && headerGroups.map((g: any, i: number) => renderGroup(g, i))}
           {tabs.length > 0 && (
             <Tabs defaultValue={tabs[0]?.name ?? ''} className="w-full">
               <TabsList className="mb-4">
                 {tabs.map((tab: any) => (
-                  <TabsTrigger key={tab.name} value={tab.name}>{tab.name}</TabsTrigger>
+                  <TabsTrigger key={tab.name} value={tab.name}>{t(tab.name)}</TabsTrigger>
                 ))}
               </TabsList>
               {tabs.map((tab: any) => (
@@ -588,9 +547,8 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       )
     }
 
-    // Fallback: flat field list (no layout defined)
     return (
-      <div className="space-y-4 max-h-[60vh] overflow-y-auto px-1">
+      <div className="space-y-4 max-h-[65vh] overflow-y-auto px-1">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {Object.keys(formDefinition.fields)
             .filter((fn) => !SYSTEM_FIELDS.includes(fn))
@@ -600,90 +558,256 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     )
   }
 
-  return (
-    <div className="space-y-4">
-      {/* Toolbar: Search, Filters, Actions, Pagination */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          {definition.search !== false && (
-            <form onSubmit={handleSearch} className="relative flex-1 max-w-sm">
-              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={`${t('base.action.search')}...`}
-                className="ps-9"
-              />
-            </form>
+  // ── Table Rendering ──────────────────────────────────────────────────
+
+  const renderTableBody = () => {
+    if (loading) {
+      return Array.from({ length: 5 }).map((_, i) => (
+        <TableRow key={i}>
+          <TableCell style={{ width: 50 }}><Skeleton className="h-4 w-4" /></TableCell>
+          {visibleColumns.map((col) => (
+            <TableCell key={col.key} style={{ width: col.width }}><Skeleton className="h-4 w-24" /></TableCell>
+          ))}
+          {hasActions && (
+            <TableCell style={{ width: 80 }}><Skeleton className="h-4 w-20" /></TableCell>
           )}
-          {definition.filters && definition.filters.length > 0 && (
-            <div className="flex gap-1 flex-wrap">
-              <Button
-                variant={selectedFilter === 'all' ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => setSelectedFilter('all')}
-              >
-                {t('base.action.all')}
-              </Button>
-              {definition.filters.map((filter: any) => (
-                <Button
-                  key={filter.id}
-                  variant={selectedFilter === filter.id ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setSelectedFilter(filter.id)}
-                >
-                  {filter.name}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {selectedRecords.length > 0 && (
-            <>
-              <span className="text-sm text-muted-foreground">
-                {t('base.msg.selected', { count: String(selectedRecords.length) })}
-              </span>
-              <Button variant="destructive" size="sm" onClick={() => setShowBulkDeleteConfirm(true)}>
-                <Trash2 className="h-4 w-4" />
-                {t('base.action.delete')}
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => setSelectedRecords([])}>
-                {t('base.action.clear')}
-              </Button>
-            </>
-          )}
-          {/* View-defined toolbar actions */}
-          {(definition.toolbar?.actions || definition.actions) && (
-            <ActionToolbar
-              actions={definition.toolbar?.actions || definition.actions}
-              onAction={(action: ToolbarAction) => {
-                if (action.type === 'object' && action.method) {
-                  const modelName = modelToEndpoint(definition.model || '')
-                  fetch(`/api/v1/${modelName}/action/${action.method}`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ids: selectedRecords }),
-                  })
-                    .then((r) => r.json())
-                    .then(() => fetchData())
-                    .catch(() => {})
+        </TableRow>
+      ))
+    }
+
+    if (data.length === 0) {
+      return (
+        <TableRow>
+          <TableCell
+            colSpan={visibleColumns.length + 1 + (hasActions ? 1 : 0)}
+            className="h-32 text-center text-muted-foreground text-sm"
+          >
+            {t('base.msg.no_data')}
+          </TableCell>
+        </TableRow>
+      )
+    }
+
+    // Group-by rendering (manual client-side grouping on server data)
+    if (groupByField) {
+      const groups = groupDataBy(data, groupByField, fieldDefs[groupByField])
+      return groups.map(group => (
+        <React.Fragment key={group.key}>
+          <TableRow
+            className="bg-muted/40 hover:bg-muted/60 cursor-pointer"
+            onClick={() => setExpanded(prev => {
+              const next = typeof prev === 'boolean' ? {} : { ...prev }
+              if (next[group.key]) delete next[group.key]
+              else next[group.key] = true
+              return next
+            })}
+          >
+            <TableCell
+              colSpan={visibleColumns.length + 1 + (hasActions ? 1 : 0)}
+              className="py-1.5"
+            >
+              <div className="flex items-center gap-2">
+                {(typeof expanded === 'object' && expanded[group.key])
+                  ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                  : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
                 }
-              }}
+                <span className="text-xs font-semibold">{group.label}</span>
+                <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+                  {group.count}
+                </Badge>
+              </div>
+            </TableCell>
+          </TableRow>
+          {(typeof expanded === 'boolean' ? !expanded : !expanded[group.key]) &&
+            group.items.map((item: any) => renderDataRow(item))}
+        </React.Fragment>
+      ))
+    }
+
+    // Normal rendering via TanStack Table rows
+    return table.getRowModel().rows.map((row) => renderTanStackRow(row))
+  }
+
+  const renderDataRow = (item: any) => (
+    <TableRow
+      key={item.id}
+      data-state={rowSelection[item.id] ? 'selected' : undefined}
+      className={onNavigate ? 'cursor-pointer hover:bg-muted/50' : ''}
+      onClick={() => onNavigate?.('form', item.id, 'view')}
+    >
+      <TableCell onClick={(e) => e.stopPropagation()} style={{ width: 50 }}>
+        <Checkbox
+          checked={!!rowSelection[item.id]}
+          onCheckedChange={(checked) => {
+            setRowSelection(prev => ({ ...prev, [item.id]: !!checked }))
+          }}
+        />
+      </TableCell>
+      {visibleColumns.map((col) => (
+        <TableCell
+          key={col.key}
+          className="overflow-hidden text-ellipsis whitespace-nowrap"
+          style={{ width: col.width, maxWidth: col.width }}
+        >
+          {renderFieldValue(item, col.key, fieldDefs[col.key])}
+        </TableCell>
+      ))}
+      {hasActions && (
+        <TableCell style={{ width: 80 }}>
+          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            <RecordActions
+              record={item}
+              actions={boundActions}
+              onExecute={executeAction}
+              isLoading={isActionLoading}
             />
-          )}
-          {definition.import !== false && (
+            {(definition.edit || definition.delete) && (
+              <ActionButtons
+                record={item}
+                onOpen={onNavigate ? (record: any) => onNavigate('form', record.id, 'view') : undefined}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+                onDuplicate={handleDuplicate}
+                showOpen={!!onNavigate}
+                showEdit={definition.edit !== false}
+                showDelete={definition.delete !== false}
+                showDuplicate={true}
+              />
+            )}
+          </div>
+        </TableCell>
+      )}
+    </TableRow>
+  )
+
+  const renderTanStackRow = (row: Row<any>) => (
+    <TableRow
+      key={row.id}
+      data-state={row.getIsSelected() ? 'selected' : undefined}
+      className={onNavigate ? 'cursor-pointer hover:bg-muted/50' : ''}
+      onClick={() => onNavigate?.('form', row.original.id, 'view')}
+    >
+      {row.getVisibleCells().map((cell) => {
+        const colId = cell.column.id
+        const colConfig = visibleColumns.find(c => c.key === colId)
+        return (
+          <TableCell
+            key={cell.id}
+            className="overflow-hidden text-ellipsis whitespace-nowrap"
+            style={{
+              width: colId === '_select' ? 50 : colId === '_actions' ? 80 : colConfig?.width ?? 150,
+              maxWidth: colId === '_select' ? 50 : colId === '_actions' ? 80 : colConfig?.width ?? 150,
+            }}
+            onClick={colId === '_select' || colId === '_actions' ? (e) => e.stopPropagation() : undefined}
+          >
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </TableCell>
+        )
+      })}
+    </TableRow>
+  )
+
+  // ── Render ───────────────────────────────────────────────────────────
+
+  return (
+    <div className="space-y-4" data-studio-id={`view:${definition.id || 'list'}`} data-studio-type="view" data-view-id={definition.id} data-view-type="list" data-model={definition.model} data-studio-config={JSON.stringify({ name: definition.name, search: definition.search, create: definition.create, edit: definition.edit, delete: definition.delete })}>
+      {/* Bulk Actions Bar — floating at bottom when records selected */}
+      {selectedIds.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50">
+          <BulkActionsBar
+            selectedCount={selectedIds.length}
+            selectedIds={selectedIds}
+            model={definition.model}
+            token={token}
+            onClearSelection={() => setRowSelection({})}
+            onRefresh={() => refetchData()}
+            onExport={definition.export ? handleExport : undefined}
+            serverActions={serverActions}
+            onExecuteServerAction={(method, ids) => executeServerAction(method, ids)}
+          />
+        </div>
+      )}
+
+      {/* Toolbar: Sort + Group + Actions + Pagination */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+        <div className="flex items-center gap-2 flex-wrap">
+          <SortBuilder
+            fields={fieldDefs}
+            value={sortRules}
+            onChange={(rules) => { setSortRules(rules); setPage(1) }}
+          />
+          <GroupBySelector
+            fields={fieldDefs}
+            value={groupByField}
+            onChange={setGroupByField}
+          />
+          {/* Header actions — resolved from unified header.actions config */}
+          {(() => {
+            const rawActions: (string | any)[] =
+              definition.header?.actions
+              || definition.serverActions
+              || definition.toolbar?.actions
+              || definition.actions
+              || []
+
+            const allActions: ToolbarAction[] = rawActions
+              .map((item: string | any) => {
+                if (typeof item === 'string') {
+                  const action = serverActions[item]
+                  if (!action) return null
+                  const conditions: any[] = []
+                  if (action.states?.length) {
+                    conditions.push([action.stateField || 'status', 'in', action.states])
+                  }
+                  if (action.domain && Array.isArray(action.domain)) {
+                    conditions.push(...action.domain)
+                  }
+                  return {
+                    id: `server_${item}`, name: action.label, type: 'object' as const,
+                    method: item, icon: action.icon, confirm: action.confirm, primary: true,
+                    domain: conditions.length ? conditions : undefined,
+                  }
+                }
+                return item
+              })
+              .filter(Boolean)
+            if (allActions.length === 0) return null
+            return (
+              <ActionToolbar
+                actions={allActions}
+                record={selectedIds.length === 1 ? data.find((r: any) => r.id === selectedIds[0]) : undefined}
+                onAction={(action: ToolbarAction) => {
+                  if (action.type === 'object' && action.method) {
+                    if (action.id?.startsWith('server_')) {
+                      executeServerAction(action.method, selectedIds)
+                    } else {
+                      const modelName = modelToEndpoint(definition.model || '')
+                      fetch(`/api/v1/${modelName}/action/${action.method}`, {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ids: selectedIds }),
+                      })
+                        .then((r) => r.json())
+                        .then(() => refetchData())
+                        .catch(() => {})
+                    }
+                  }
+                }}
+              />
+            )
+          })()}
+          {definition.import === true && (
             <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
               <Upload className="h-4 w-4" />
-              {t('base.action.import') || 'Import'}
+              {t('base.action.import')}
             </Button>
           )}
-          {definition.export !== false && (
+          {definition.export === true && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" disabled={exporting}>
                   {exporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  {t('base.action.export') || 'Export'}
+                  {t('base.action.export')}
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -700,11 +824,12 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
             </DropdownMenu>
           )}
           {definition.create && (
-            <Button onClick={() => onNavigate ? onNavigate('form', undefined, 'create') : fetchFormView()}>
+            <Button onClick={() => onNavigate ? onNavigate('form', undefined, 'create') : handleOpenCreate()}>
               <Plus className="h-4 w-4" />
               {t('base.action.create')}
             </Button>
           )}
+          <ColumnToggle columns={colConfigs} onToggle={toggleColumn} onReset={resetWidths} />
           <DataPagination
             page={page}
             pageSize={pageSize}
@@ -719,108 +844,39 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
         </div>
       </div>
 
-      {/* Table */}
-      <div className="rounded-lg border">
-        <Table>
+      {/* Table — responsive horizontal scroll wrapper */}
+      <div className="rounded-md border bg-card overflow-x-auto">
+        <table className="w-full caption-bottom text-sm" style={{ tableLayout: 'fixed', minWidth: visibleColumns.reduce((s, c) => s + c.width, 0) + 50 + (hasActions ? 80 : 0) }}>
           <TableHeader>
-            <TableRow>
-              <TableHead className="w-10">
-                <Checkbox
-                  checked={selectedRecords.length === data.length && data.length > 0}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      setSelectedRecords(data.map(item => item.id))
-                    } else {
-                      setSelectedRecords([])
-                    }
-                  }}
-                />
-              </TableHead>
-              {Object.entries(definition.fields).map(([fieldName, fieldDef]: [string, any]) => (
-                <TableHead key={fieldName}>{fieldDef.string}</TableHead>
-              ))}
-              {(definition.edit || definition.delete || boundActions.length > 0) && (
-                <TableHead className="text-end">{t('base.view.actions')}</TableHead>
-              )}
-            </TableRow>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const colConfig = visibleColumns.find(c => c.key === header.id)
+                  const width = header.id === '_select' ? 50 : header.id === '_actions' ? 80 : colConfig?.width ?? 150
+                  return (
+                    <TableHead
+                      key={header.id}
+                      className="relative select-none overflow-hidden text-ellipsis whitespace-nowrap"
+                      style={{ width, minWidth: colConfig?.minWidth, maxWidth: width }}
+                    >
+                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                      {/* Resize handle for data columns */}
+                      {header.id !== '_select' && header.id !== '_actions' && (
+                        <div
+                          className="absolute top-0 end-0 h-full w-3 cursor-col-resize group/resize after:absolute after:top-0 after:end-0 after:h-full after:w-px after:bg-border hover:after:w-0.5 hover:after:bg-primary/50 active:after:bg-primary"
+                          onMouseDown={(e) => onResizeStart(header.id, e)}
+                        />
+                      )}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
           </TableHeader>
           <TableBody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-4" /></TableCell>
-                  {Object.keys(definition.fields).map((_, j) => (
-                    <TableCell key={j}><Skeleton className="h-4 w-24" /></TableCell>
-                  ))}
-                  {(definition.edit || definition.delete || boundActions.length > 0) && (
-                    <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                  )}
-                </TableRow>
-              ))
-            ) : data.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={Object.keys(definition.fields).length + 2}
-                  className="h-24 text-center text-muted-foreground"
-                >
-                  {t('base.msg.no_data')}
-                </TableCell>
-              </TableRow>
-            ) : (
-              data.map((item: any) => (
-                <TableRow
-                  key={item.id}
-                  data-state={selectedRecords.includes(item.id) ? 'selected' : undefined}
-                  className={onNavigate ? 'cursor-pointer hover:bg-muted/50' : ''}
-                  onClick={() => onNavigate?.('form', item.id, 'view')}
-                >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={selectedRecords.includes(item.id)}
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          setSelectedRecords([...selectedRecords, item.id])
-                        } else {
-                          setSelectedRecords(selectedRecords.filter(id => id !== item.id))
-                        }
-                      }}
-                    />
-                  </TableCell>
-                  {Object.entries(definition.fields).map(([fieldName, fieldDef]: [string, any]) => (
-                    <TableCell key={fieldName}>
-                      {renderFieldValue(item, fieldName, fieldDef)}
-                    </TableCell>
-                  ))}
-                  {(definition.edit || definition.delete || boundActions.length > 0) && (
-                    <TableCell>
-                      <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
-                        <RecordActions
-                          record={item}
-                          actions={boundActions}
-                          onExecute={executeAction}
-                          isLoading={isActionLoading}
-                        />
-                        {(definition.edit || definition.delete) && (
-                          <ActionButtons
-                            record={item}
-                            onOpen={onNavigate ? (record) => onNavigate('form', record.id, 'view') : undefined}
-                            onEdit={handleEdit}
-                            onDelete={handleDelete}
-                            onDuplicate={handleDuplicate}
-                            showOpen={!!onNavigate}
-                            showEdit={definition.edit !== false}
-                            showDelete={definition.delete !== false}
-                            showDuplicate={true}
-                          />
-                        )}
-                      </div>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))
-            )}
+            {renderTableBody()}
           </TableBody>
-        </Table>
+        </table>
       </div>
 
       {/* Create Form Dialog */}
@@ -831,7 +887,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
           onInteractOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle>{t('base.dialog.create_new', { name: formDefinition?.name?.replace(/s$/, '') || '' })}</DialogTitle>
+            <DialogTitle>{t('base.dialog.create_new', { name: t(formDefinition?.name || '') })}</DialogTitle>
           </DialogHeader>
           <form onSubmit={(e) => handleFormSubmit(e, false)}>
             {renderFormFields()}
@@ -839,7 +895,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               <Button type="button" variant="outline" onClick={() => setShowCreateForm(false)}>
                 {t('base.action.cancel')}
               </Button>
-              <Button type="submit">{t('base.action.create')}</Button>
+              <Button type="submit" disabled={createMutation.isPending}>{t('base.action.create')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -856,7 +912,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
           onInteractOutside={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle>{t('base.dialog.edit', { name: formDefinition?.name?.replace(/s$/, '') || '' })}</DialogTitle>
+            <DialogTitle>{t('base.dialog.edit', { name: t(formDefinition?.name || '') })}</DialogTitle>
           </DialogHeader>
           <form onSubmit={(e) => handleFormSubmit(e, true)}>
             {renderFormFields()}
@@ -867,7 +923,7 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
               }}>
                 {t('base.action.cancel')}
               </Button>
-              <Button type="submit">{t('base.action.update')}</Button>
+              <Button type="submit" disabled={updateMutation.isPending}>{t('base.action.update')}</Button>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -903,9 +959,9 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       <AlertDialog open={showBulkDeleteConfirm} onOpenChange={setShowBulkDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('base.dialog.delete_bulk_title', { count: String(selectedRecords.length) })}</AlertDialogTitle>
+            <AlertDialogTitle>{t('base.dialog.delete_bulk_title', { count: String(selectedIds.length) })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('base.msg.confirm_bulk_delete', { count: String(selectedRecords.length) })}
+              {t('base.msg.confirm_bulk_delete', { count: String(selectedIds.length) })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -927,13 +983,13 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       <Sheet open={showImport} onOpenChange={setShowImport}>
         <SheetContent side="right" className="w-[600px] sm:w-[700px] sm:max-w-[700px] overflow-y-auto">
           <SheetHeader>
-            <SheetTitle>{t('base.action.import') || 'Import'} — {definition.name}</SheetTitle>
+            <SheetTitle>{t('base.action.import')} — {definition.name}</SheetTitle>
           </SheetHeader>
           <div className="mt-4">
             <ImportView
               model={definition.model}
               token={token}
-              onComplete={() => fetchData()}
+              onComplete={() => refetchData()}
               onClose={() => setShowImport(false)}
             />
           </div>

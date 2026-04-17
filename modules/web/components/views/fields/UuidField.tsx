@@ -1,9 +1,10 @@
 import React from 'react'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Button } from '@/components/ui/button'
 import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
+import { useTranslation } from '@/lib/i18n'
 
 interface UuidFieldProps {
   name: string
@@ -18,16 +19,18 @@ export const UuidField: React.FC<UuidFieldProps> = ({
   value,
   readonly = true
 }) => {
+  const { t } = useTranslation()
+
   const handleCopy = () => {
     if (value) {
       navigator.clipboard.writeText(value)
-      toast.success('UUID copied to clipboard')
+      toast.success(t('base.field.uuid_copied'))
     }
   }
 
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>{label}</Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} />
       <div className="flex gap-2">
         <Input
           id={name}

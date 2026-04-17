@@ -1,350 +1,604 @@
-import { config } from '../config'
-import { createReadStream, createWriteStream, promises as fs } from 'fs'
-import { join } from 'path'
-import { pipeline } from 'stream/promises'
+import { config } from "../config";
 
 export interface StorageFile {
-  name: string
-  path: string
-  size: number
-  mimetype: string
-  url?: string
-  metadata?: Record<string, any>
+  name: string;
+  path: string;
+  size: number;
+  mimetype: string;
+  url?: string;
+  metadata?: Record<string, any>;
 }
 
 export interface StorageProvider {
-  upload(file: Buffer | NodeJS.ReadableStream, path: string, options?: any): Promise<StorageFile>
-  download(path: string): Promise<Buffer>
-  stream(path: string): NodeJS.ReadableStream
-  delete(path: string): Promise<boolean>
-  exists(path: string): Promise<boolean>
-  getUrl(path: string): string
-  list(prefix: string): Promise<StorageFile[]>
-  copy(source: string, destination: string): Promise<boolean>
-  move(source: string, destination: string): Promise<boolean>
+  upload(
+    file: Buffer | NodeJS.ReadableStream,
+    path: string,
+    options?: any,
+  ): Promise<StorageFile>;
+  download(path: string): Promise<Buffer>;
+  stream(path: string): NodeJS.ReadableStream;
+  delete(path: string): Promise<boolean>;
+  exists(path: string): Promise<boolean>;
+  getUrl(path: string): string;
+  list(prefix: string): Promise<StorageFile[]>;
+  copy(source: string, destination: string): Promise<boolean>;
+  move(source: string, destination: string): Promise<boolean>;
 }
 
-class LocalStorageProvider implements StorageProvider {
-  private basePath: string
+class S3StorageProvider implements StorageProvider {
+  private client: any;
+  private bucket: string;
+  private region: string;
+  private endpoint?: string;
 
-  constructor(basePath = './storage') {
-    this.basePath = basePath
-    this.ensureDirectory()
+  constructor() {
+    this.bucket = config.get("S3_BUCKET") || "buildlish-storage";
+    this.region = config.get("S3_REGION") || "us-east-1";
+    this.endpoint = config.get("S3_ENDPOINT"); // For MinIO / custom S3-compatible
+    this.initClient();
   }
 
-  private async ensureDirectory(): Promise<void> {
+  private async initClient() {
     try {
-      await fs.mkdir(this.basePath, { recursive: true })
-    } catch (error) {
-      console.error('Failed to create storage directory', error)
+      const { S3Client } = await import("@aws-sdk/client-s3");
+      const clientConfig: any = {
+        region: this.region,
+        credentials: {
+          accessKeyId: config.get("S3_ACCESS_KEY") || "",
+          secretAccessKey: config.get("S3_SECRET_KEY") || "",
+        },
+      };
+      if (this.endpoint) {
+        clientConfig.endpoint = this.endpoint;
+        clientConfig.forcePathStyle = true; // Required for MinIO
+      }
+      this.client = new S3Client(clientConfig);
+    } catch {
+      console.warn(
+        "S3 storage configured but @aws-sdk/client-s3 not installed. Run: pnpm add @aws-sdk/client-s3",
+      );
     }
   }
 
-  private getFullPath(path: string): string {
-    return join(this.basePath, path)
+  private async getClient() {
+    if (!this.client) {
+      await this.initClient();
+    }
+    if (!this.client) {
+      throw new Error("S3 client not available. Install @aws-sdk/client-s3");
+    }
+    return this.client;
   }
 
   async upload(
     file: Buffer | NodeJS.ReadableStream,
     path: string,
-    options?: any
+    options?: any,
   ): Promise<StorageFile> {
-    const fullPath = this.getFullPath(path)
-    const dir = join(fullPath, '..')
+    const s3 = await this.getClient();
+    const { PutObjectCommand } = await import("@aws-sdk/client-s3");
 
-    await fs.mkdir(dir, { recursive: true })
-
+    let body: Buffer;
     if (Buffer.isBuffer(file)) {
-      await fs.writeFile(fullPath, file)
+      body = file;
     } else {
-      const writeStream = createWriteStream(fullPath)
-      await pipeline(file, writeStream)
+      const chunks: Buffer[] = [];
+      for await (const chunk of file) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      body = Buffer.concat(chunks);
     }
 
-    const stats = await fs.stat(fullPath)
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: path,
+        Body: body,
+        ContentType: options?.mimetype || "application/octet-stream",
+      }),
+    );
 
     return {
-      name: path.split('/').pop() || '',
+      name: path.split("/").pop() || "",
       path,
-      size: stats.size,
-      mimetype: options?.mimetype || 'application/octet-stream',
-      metadata: options?.metadata
-    }
+      size: body.length,
+      mimetype: options?.mimetype || "application/octet-stream",
+      url: this.getUrl(path),
+      metadata: options?.metadata,
+    };
   }
 
   async download(path: string): Promise<Buffer> {
-    const fullPath = this.getFullPath(path)
-    return await fs.readFile(fullPath)
+    const s3 = await this.getClient();
+    const { GetObjectCommand } = await import("@aws-sdk/client-s3");
+
+    const response = await s3.send(
+      new GetObjectCommand({
+        Bucket: this.bucket,
+        Key: path,
+      }),
+    );
+
+    const bodyStream = response.Body;
+    const chunks: Buffer[] = [];
+    for await (const chunk of bodyStream) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
   }
 
   stream(path: string): NodeJS.ReadableStream {
-    const fullPath = this.getFullPath(path)
-    return createReadStream(fullPath)
+    // For streaming, we download and create a passthrough
+    // A proper implementation would use GetObjectCommand directly
+    const { Readable } = require("stream");
+    const readable = new Readable({ read() {} });
+
+    this.download(path)
+      .then((buf) => {
+        readable.push(buf);
+        readable.push(null);
+      })
+      .catch((err) => {
+        readable.destroy(err);
+      });
+
+    return readable;
   }
 
   async delete(path: string): Promise<boolean> {
     try {
-      const fullPath = this.getFullPath(path)
-      await fs.unlink(fullPath)
-      return true
+      const s3 = await this.getClient();
+      const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
+      await s3.send(
+        new DeleteObjectCommand({
+          Bucket: this.bucket,
+          Key: path,
+        }),
+      );
+      return true;
     } catch {
-      return false
+      return false;
     }
   }
 
   async exists(path: string): Promise<boolean> {
     try {
-      const fullPath = this.getFullPath(path)
-      await fs.access(fullPath)
-      return true
+      const s3 = await this.getClient();
+      const { HeadObjectCommand } = await import("@aws-sdk/client-s3");
+      await s3.send(
+        new HeadObjectCommand({
+          Bucket: this.bucket,
+          Key: path,
+        }),
+      );
+      return true;
     } catch {
-      return false
+      return false;
     }
   }
 
   getUrl(path: string): string {
-    return `/storage/${path}`
+    if (this.endpoint) {
+      return `${this.endpoint}/${this.bucket}/${path}`;
+    }
+    return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${path}`;
   }
 
   async list(prefix: string): Promise<StorageFile[]> {
-    const fullPath = this.getFullPath(prefix)
-    const files: StorageFile[] = []
+    const s3 = await this.getClient();
+    const { ListObjectsV2Command } = await import("@aws-sdk/client-s3");
 
-    try {
-      const entries = await fs.readdir(fullPath, { withFileTypes: true })
+    const response = await s3.send(
+      new ListObjectsV2Command({
+        Bucket: this.bucket,
+        Prefix: prefix,
+      }),
+    );
 
-      for (const entry of entries) {
-        if (entry.isFile()) {
-          const filePath = join(prefix, entry.name)
-          const stats = await fs.stat(this.getFullPath(filePath))
-
-          files.push({
-            name: entry.name,
-            path: filePath,
-            size: stats.size,
-            mimetype: 'application/octet-stream'
-          })
-        }
-      }
-    } catch {
-      // Directory doesn't exist
-    }
-
-    return files
+    return (response.Contents || []).map((obj: any) => ({
+      name: obj.Key?.split("/").pop() || "",
+      path: obj.Key || "",
+      size: obj.Size || 0,
+      mimetype: "application/octet-stream",
+    }));
   }
 
   async copy(source: string, destination: string): Promise<boolean> {
     try {
-      const sourcePath = this.getFullPath(source)
-      const destPath = this.getFullPath(destination)
-      const destDir = join(destPath, '..')
-
-      await fs.mkdir(destDir, { recursive: true })
-      await fs.copyFile(sourcePath, destPath)
-      return true
+      const s3 = await this.getClient();
+      const { CopyObjectCommand } = await import("@aws-sdk/client-s3");
+      await s3.send(
+        new CopyObjectCommand({
+          Bucket: this.bucket,
+          CopySource: `${this.bucket}/${source}`,
+          Key: destination,
+        }),
+      );
+      return true;
     } catch {
-      return false
+      return false;
+    }
+  }
+
+  async move(source: string, destination: string): Promise<boolean> {
+    const copied = await this.copy(source, destination);
+    if (copied) {
+      return await this.delete(source);
+    }
+    return false;
+  }
+}
+
+class SupabaseStorageProvider implements StorageProvider {
+  private supabaseUrl: string;
+  private supabaseKey: string;
+  private bucket: string;
+
+  constructor() {
+    this.supabaseUrl = config.get("SUPABASE_URL") || "";
+    this.supabaseKey =
+      config.get("SUPABASE_SERVICE_KEY") ||
+      config.get("SUPABASE_ANON_KEY") ||
+      "";
+    this.bucket = config.get("S3_BUCKET") || "buildlish-storage";
+
+    if (!this.supabaseUrl || !this.supabaseKey) {
+      console.warn(
+        "Supabase storage configured but SUPABASE_URL or SUPABASE_SERVICE_KEY not set.",
+      );
+    }
+  }
+
+  private get headers(): Record<string, string> {
+    return {
+      Authorization: `Bearer ${this.supabaseKey}`,
+      apikey: this.supabaseKey,
+    };
+  }
+
+  private storageUrl(path: string): string {
+    return `${this.supabaseUrl}/storage/v1/object/${this.bucket}/${path}`;
+  }
+
+  async upload(
+    file: Buffer | NodeJS.ReadableStream,
+    path: string,
+    options?: any,
+  ): Promise<StorageFile> {
+    let body: Buffer;
+    if (Buffer.isBuffer(file)) {
+      body = file;
+    } else {
+      const chunks: Buffer[] = [];
+      for await (const chunk of file) {
+        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      }
+      body = Buffer.concat(chunks);
+    }
+
+    const mimetype = options?.mimetype || "application/octet-stream";
+
+    const response = await fetch(this.storageUrl(path), {
+      method: "POST",
+      headers: {
+        ...this.headers,
+        "Content-Type": mimetype,
+        "x-upsert": "true",
+      },
+      body: body as unknown as BodyInit,
+    });
+
+    if (!response.ok) {
+      const err = await response.text();
+      throw new Error(`Supabase Storage upload failed: ${err}`);
+    }
+
+    return {
+      name: path.split("/").pop() || "",
+      path,
+      size: body.length,
+      mimetype,
+      url: this.getUrl(path),
+      metadata: options?.metadata,
+    };
+  }
+
+  async download(path: string): Promise<Buffer> {
+    const response = await fetch(this.storageUrl(path), {
+      headers: this.headers,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Supabase Storage download failed: ${response.statusText}`);
+    }
+
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  stream(path: string): NodeJS.ReadableStream {
+    const { Readable } = require("stream");
+    const readable = new Readable({ read() {} });
+
+    this.download(path)
+      .then((buf) => {
+        readable.push(buf);
+        readable.push(null);
+      })
+      .catch((err) => {
+        readable.destroy(err);
+      });
+
+    return readable;
+  }
+
+  async delete(path: string): Promise<boolean> {
+    try {
+      const response = await fetch(
+        `${this.supabaseUrl}/storage/v1/object/${this.bucket}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...this.headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ prefixes: [path] }),
+        },
+      );
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  async exists(path: string): Promise<boolean> {
+    try {
+      const response = await fetch(this.storageUrl(path), {
+        method: "HEAD",
+        headers: this.headers,
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  getUrl(path: string): string {
+    return `${this.supabaseUrl}/storage/v1/object/public/${this.bucket}/${path}`;
+  }
+
+  async list(prefix: string): Promise<StorageFile[]> {
+    const response = await fetch(
+      `${this.supabaseUrl}/storage/v1/object/list/${this.bucket}`,
+      {
+        method: "POST",
+        headers: {
+          ...this.headers,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ prefix, limit: 1000 }),
+      },
+    );
+
+    if (!response.ok) return [];
+
+    const items: any[] = await response.json();
+    return items
+      .filter((item: any) => item.name)
+      .map((item: any) => ({
+        name: item.name,
+        path: prefix ? `${prefix}/${item.name}` : item.name,
+        size: item.metadata?.size || 0,
+        mimetype: item.metadata?.mimetype || "application/octet-stream",
+      }));
+  }
+
+  async copy(source: string, destination: string): Promise<boolean> {
+    try {
+      const response = await fetch(
+        `${this.supabaseUrl}/storage/v1/object/copy`,
+        {
+          method: "POST",
+          headers: {
+            ...this.headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            bucketId: this.bucket,
+            sourceKey: source,
+            destinationKey: destination,
+          }),
+        },
+      );
+      return response.ok;
+    } catch {
+      return false;
     }
   }
 
   async move(source: string, destination: string): Promise<boolean> {
     try {
-      const sourcePath = this.getFullPath(source)
-      const destPath = this.getFullPath(destination)
-      const destDir = join(destPath, '..')
-
-      await fs.mkdir(destDir, { recursive: true })
-      await fs.rename(sourcePath, destPath)
-      return true
+      const response = await fetch(
+        `${this.supabaseUrl}/storage/v1/object/move`,
+        {
+          method: "POST",
+          headers: {
+            ...this.headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            bucketId: this.bucket,
+            sourceKey: source,
+            destinationKey: destination,
+          }),
+        },
+      );
+      return response.ok;
     } catch {
-      return false
+      return false;
     }
-  }
-}
-
-class S3StorageProvider implements StorageProvider {
-  async upload(_file: Buffer | NodeJS.ReadableStream, _path: string, _options?: any): Promise<StorageFile> {
-    throw new Error('S3 storage not implemented')
-  }
-
-  async download(_path: string): Promise<Buffer> {
-    throw new Error('S3 storage not implemented')
-  }
-
-  stream(_path: string): NodeJS.ReadableStream {
-    throw new Error('S3 storage not implemented')
-  }
-
-  async delete(_path: string): Promise<boolean> {
-    throw new Error('S3 storage not implemented')
-  }
-
-  async exists(_path: string): Promise<boolean> {
-    throw new Error('S3 storage not implemented')
-  }
-
-  getUrl(_path: string): string {
-    throw new Error('S3 storage not implemented')
-  }
-
-  async list(_prefix: string): Promise<StorageFile[]> {
-    throw new Error('S3 storage not implemented')
-  }
-
-  async copy(_source: string, _destination: string): Promise<boolean> {
-    throw new Error('S3 storage not implemented')
-  }
-
-  async move(_source: string, _destination: string): Promise<boolean> {
-    throw new Error('S3 storage not implemented')
   }
 }
 
 class StorageManager {
-  private provider: StorageProvider
+  private provider: StorageProvider | null = null;
 
-  constructor() {
-    const storageType = config.get('STORAGE_PROVIDER')
+  private getProvider(): StorageProvider {
+    if (this.provider) return this.provider;
+
+    const storageType = config.get("STORAGE_PROVIDER");
 
     switch (storageType) {
-      case 's3':
-        this.provider = new S3StorageProvider()
-        break
-      case 'local':
+      case "s3":
+      case "s3api":
+        this.provider = new S3StorageProvider();
+        break;
+      case "supabase":
+        this.provider = new SupabaseStorageProvider();
+        break;
       default:
-        this.provider = new LocalStorageProvider()
-        break
+        throw new Error(
+          `Storage provider '${storageType}' not supported by StorageManager. Use 's3', 's3api', or 'supabase'.`,
+        );
     }
+
+    return this.getProvider();
   }
 
   async upload(
     file: Buffer | NodeJS.ReadableStream,
     path: string,
-    options?: any
+    options?: any,
   ): Promise<StorageFile> {
-    return this.provider.upload(file, path, options)
+    return this.getProvider().upload(file, path, options);
   }
 
   async download(path: string): Promise<Buffer> {
-    return this.provider.download(path)
+    return this.getProvider().download(path);
   }
 
   stream(path: string): NodeJS.ReadableStream {
-    return this.provider.stream(path)
+    return this.getProvider().stream(path);
   }
 
   async delete(path: string): Promise<boolean> {
-    return this.provider.delete(path)
+    return this.getProvider().delete(path);
   }
 
   async exists(path: string): Promise<boolean> {
-    return this.provider.exists(path)
+    return this.getProvider().exists(path);
   }
 
   getUrl(path: string): string {
-    return this.provider.getUrl(path)
+    return this.getProvider().getUrl(path);
   }
 
   async list(prefix: string): Promise<StorageFile[]> {
-    return this.provider.list(prefix)
+    return this.getProvider().list(prefix);
   }
 
   async copy(source: string, destination: string): Promise<boolean> {
-    return this.provider.copy(source, destination)
+    return this.getProvider().copy(source, destination);
   }
 
   async move(source: string, destination: string): Promise<boolean> {
-    return this.provider.move(source, destination)
+    return this.getProvider().move(source, destination);
   }
 
   async uploadBase64(
     base64: string,
     path: string,
-    options?: any
+    options?: any,
   ): Promise<StorageFile> {
-    const matches = base64.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/)
-    let buffer: Buffer
+    const matches = base64.match(/^data:([A-Za-z-+\/]+);base64,(.+)$/);
+    let buffer: Buffer;
 
     if (matches && matches.length === 3) {
-      buffer = Buffer.from(matches[2]!, 'base64')
+      buffer = Buffer.from(matches[2]!, "base64");
       if (!options?.mimetype) {
-        options = { ...options, mimetype: matches[1] }
+        options = { ...options, mimetype: matches[1] };
       }
     } else {
-      buffer = Buffer.from(base64, 'base64')
+      buffer = Buffer.from(base64, "base64");
     }
 
-    return this.upload(buffer, path, options)
+    return this.upload(buffer, path, options);
   }
 
-  async uploadFromUrl(url: string, path: string, options?: any): Promise<StorageFile> {
-    const response = await fetch(url)
-    const buffer = Buffer.from(await response.arrayBuffer())
+  async uploadFromUrl(
+    url: string,
+    path: string,
+    options?: any,
+  ): Promise<StorageFile> {
+    const response = await fetch(url);
+    const buffer = Buffer.from(await response.arrayBuffer());
 
     if (!options?.mimetype) {
-      const contentType = response.headers.get('content-type')
+      const contentType = response.headers.get("content-type");
       if (contentType) {
-        options = { ...options, mimetype: contentType }
+        options = { ...options, mimetype: contentType };
       }
     }
 
-    return this.upload(buffer, path, options)
+    return this.upload(buffer, path, options);
   }
 
   generatePath(prefix: string, filename: string): string {
-    const date = new Date()
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
 
-    return `${prefix}/${year}/${month}/${day}/${Date.now()}-${filename}`
+    return `${prefix}/${year}/${month}/${day}/${Date.now()}-${filename}`;
   }
 
   getExtension(filename: string): string {
-    const parts = filename.split('.')
-    return parts.length > 1 ? parts[parts.length - 1]! : ''
+    const parts = filename.split(".");
+    return parts.length > 1 ? parts[parts.length - 1]! : "";
   }
 
   getMimeType(filename: string): string {
-    const ext = this.getExtension(filename).toLowerCase()
+    const ext = this.getExtension(filename).toLowerCase();
 
     const mimeTypes: Record<string, string> = {
-      'jpg': 'image/jpeg',
-      'jpeg': 'image/jpeg',
-      'png': 'image/png',
-      'gif': 'image/gif',
-      'svg': 'image/svg+xml',
-      'pdf': 'application/pdf',
-      'doc': 'application/msword',
-      'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'xls': 'application/vnd.ms-excel',
-      'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'txt': 'text/plain',
-      'json': 'application/json',
-      'xml': 'application/xml',
-      'zip': 'application/zip',
-      'mp3': 'audio/mpeg',
-      'mp4': 'video/mp4',
-      'csv': 'text/csv'
-    }
+      jpg: "image/jpeg",
+      jpeg: "image/jpeg",
+      png: "image/png",
+      gif: "image/gif",
+      svg: "image/svg+xml",
+      pdf: "application/pdf",
+      doc: "application/msword",
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      xls: "application/vnd.ms-excel",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      txt: "text/plain",
+      json: "application/json",
+      xml: "application/xml",
+      zip: "application/zip",
+      mp3: "audio/mpeg",
+      mp4: "video/mp4",
+      csv: "text/csv",
+    };
 
-    return mimeTypes[ext] || 'application/octet-stream'
+    return mimeTypes[ext] || "application/octet-stream";
   }
 
-  validateFile(file: { size: number; mimetype: string }, options: {
-    maxSize?: number
-    allowedTypes?: string[]
-  }): boolean {
+  validateFile(
+    file: { size: number; mimetype: string },
+    options: {
+      maxSize?: number;
+      allowedTypes?: string[];
+    },
+  ): boolean {
     if (options.maxSize && file.size > options.maxSize) {
-      return false
+      return false;
     }
 
     if (options.allowedTypes && !options.allowedTypes.includes(file.mimetype)) {
-      return false
+      return false;
     }
 
-    return true
+    return true;
   }
 }
 
-export const storage = new StorageManager()
+export const storage = new StorageManager();

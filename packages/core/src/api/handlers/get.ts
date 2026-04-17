@@ -2,6 +2,7 @@ import { Request } from 'express'
 import type { BaseModel } from '../../model/BaseModel'
 import { RecordNotFoundError } from '../../security/errors'
 import type { ApiResponse } from '../types'
+import { expandForeignKeys } from './list'
 
 export async function handleGetById(
   modelClass: typeof BaseModel,
@@ -19,8 +20,10 @@ export async function handleGetById(
     throw new RecordNotFoundError()
   }
 
+  const [expanded] = await expandForeignKeys(modelClass, [record as any])
+
   return {
     success: true,
-    data: record,
+    data: expanded,
   }
 }

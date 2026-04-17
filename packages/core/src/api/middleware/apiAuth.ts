@@ -30,13 +30,20 @@ export const apiAuthenticate = async (
     const secret = config.get('JWT_SECRET')
     const payload = jwt.verify(token, secret) as any
     req.user = payload
-    req.tenantId = payload.tenantId
+
+    // When TENANT_STRATEGY=database, tenantId comes from subdomain (tenantResolver middleware).
+    // When TENANT_STRATEGY=row, tenantId comes from JWT payload.
+    const tenantId = config.getTenantStrategy() === 'database'
+      ? ((req as any).tenantId || payload.tenantId)
+      : payload.tenantId
+    req.tenantId = tenantId
 
     TenantContext.run(
       {
-        tenantId: payload.tenantId,
+        tenantId,
         userId: payload.userId,
         permissions: payload.permissions,
+        groups: payload.groups,
         locale: (req.headers['x-locale'] as string)?.replace('-', '_') || undefined,
         companyId: payload.companyId,
         departmentId: payload.departmentId,

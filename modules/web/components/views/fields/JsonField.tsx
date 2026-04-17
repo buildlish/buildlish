@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Badge } from '@/components/ui/badge'
 
 interface JsonFieldProps {
@@ -22,7 +22,8 @@ export const JsonField: React.FC<JsonFieldProps> = ({
   onChange,
   placeholder,
   readonly = false,
-  rows = 6
+  rows = 6,
+  help,
 }) => {
   const [text, setText] = useState('')
   const [isValid, setIsValid] = useState(true)
@@ -44,13 +45,22 @@ export const JsonField: React.FC<JsonFieldProps> = ({
     }
   }
 
+  if (readonly) {
+    const display = value != null ? JSON.stringify(value, null, 2) : null
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        {display
+          ? <pre className="text-sm bg-muted/50 rounded-md p-3 overflow-auto max-h-48 font-mono">{display}</pre>
+          : <div className="text-sm py-2 min-h-[2.25rem] flex items-center"><span className="text-muted-foreground">—</span></div>}
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <div className="flex items-center justify-between">
-        <Label htmlFor={name}>
-          {label}
-          {required && <span className="text-destructive ms-1">*</span>}
-        </Label>
+        <FieldLabel htmlFor={name} label={label} required={required} help={help} />
         <Badge variant={isValid ? 'secondary' : 'destructive'} className="text-xs">
           {isValid ? 'Valid JSON' : 'Invalid JSON'}
         </Badge>

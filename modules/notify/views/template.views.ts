@@ -1,0 +1,75 @@
+export const templateViews = [
+  {
+    id: 'notify_template.list',
+    name: 'Notification Templates',
+    model: 'NotifyTemplate',
+    type: 'list',
+    module: 'notify',
+    is_default: true,
+    definition: {
+      id: 'notify_template.list',
+      name: 'Notification Templates',
+      type: 'list',
+      model: 'NotifyTemplate',
+      search: true,
+      create: true,
+      edit: true,
+      delete: true,
+      orderBy: ['name'],
+      fields: {
+        code: { type: 'string', string: 'Code' },
+        name: { type: 'string', string: 'Name' },
+        subject: { type: 'string', string: 'Subject' },
+        channels: { type: 'json', string: 'Channels' },
+        category: { type: 'string', string: 'Category' },
+        module: { type: 'string', string: 'Module' },
+        active: { type: 'boolean', string: 'Active' },
+      },
+      filters: [
+        { id: 'active', name: 'Active', domain: [['active', '=', true]], default: true },
+        { id: 'all', name: 'All', domain: [] },
+      ],
+    },
+  },
+  {
+    id: 'notify_template.form',
+    name: 'Template',
+    model: 'NotifyTemplate',
+    type: 'form',
+    module: 'notify',
+    is_default: true,
+    definition: {
+      id: 'notify_template.form',
+      name: 'Template',
+      type: 'form',
+      model: 'NotifyTemplate',
+      edit: true,
+      fields: {
+        code: { type: 'string', string: 'Code', required: true },
+        name: { type: 'string', string: 'Name', required: true },
+        subject: { type: 'string', string: 'Subject' },
+        body: { type: 'text', string: 'Body (HTML)' },
+        channels: { type: 'json', string: 'Channels' },
+        category: { type: 'string', string: 'Category' },
+        module: { type: 'string', string: 'Module' },
+        metadata: { type: 'json', string: 'Metadata' },
+        active: { type: 'boolean', string: 'Active' },
+      },
+      layout: {
+        header: [
+          { columns: 2, fields: ['code', 'name', 'category', 'module', 'channels', 'active'] },
+        ],
+        tabs: [
+          {
+            name: 'Content',
+            groups: [{ columns: 1, fields: ['subject', 'body'] }],
+          },
+          {
+            name: 'Advanced',
+            groups: [{ columns: 1, fields: ['metadata'] }],
+          },
+        ],
+      },
+    },
+  },
+]

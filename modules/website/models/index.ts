@@ -17,7 +17,7 @@ import { WebMedia } from './WebMedia.model'
 import { WebForm } from './WebForm.model'
 import { WebFormSubmission } from './WebFormSubmission.model'
 
-import { ModelRegistry, ViewValidator } from '@tedred/core'
+import { ModelRegistry, ViewValidator } from '@buildlish/core'
 
 export const registerWebsiteModels = async (): Promise<void> => {
   const models = [

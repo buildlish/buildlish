@@ -1,31 +1,76 @@
-# Docker Compose for Tedred ERP microservices architecture
+# Docker Compose for Buildlish microservices architecture
 #
 # Usage:
 #   docker-compose -f docker-compose.microservices.yml up
 #
+# Database modes:
+#   1. SHARED (default) — all services use 'postgres' (simplest)
+#   2. DEDICATED — fleet uses 'postgres_fleet' (separate DB instance)
+#   3. REPLICA — read-heavy modules point reads to 'postgres_replica'
+#
 # Services:
-#   gateway    — core gateway (base + web + apps) on port 3000
-#   postgres   — shared PostgreSQL database
-#   redis      — events + caching (optional)
-#   warehouse  — Python warehouse module on port 8001
+#   gateway         — core gateway (base + web + apps) on port 3000
+#   postgres        — shared/primary PostgreSQL database
+#   postgres_fleet  — dedicated database for the Fleet module (optional)
+#   postgres_replica — read replica for reporting (optional)
+#   redis           — events, cache, service registry, rate limiting
+#   fleet           — Go microservice on its own database
 
 services:
+  # ── Primary Database ──
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: tedred
-      POSTGRES_USER: tedred
-      POSTGRES_PASSWORD: tedred_secret
+      POSTGRES_DB: buildlish
+      POSTGRES_USER: buildlish
+      POSTGRES_PASSWORD: buildlish_secret
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tedred"]
+      test: ["CMD-SHELL", "pg_isready -U buildlish"]
       interval: 5s
       timeout: 3s
       retries: 10
 
+  # ── Dedicated Database for Fleet module (optional — demonstrates multi-DB) ──
+  postgres_fleet:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: buildlish_fleet
+      POSTGRES_USER: buildlish
+      POSTGRES_PASSWORD: buildlish_secret
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_fleet:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buildlish"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Read Replica (optional — for reporting/dashboard modules) ──
+  # In production, use PostgreSQL streaming replication instead.
+  # This is a standalone instance for demonstration.
+  postgres_replica:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: buildlish
+      POSTGRES_USER: buildlish
+      POSTGRES_PASSWORD: buildlish_secret
+    ports:
+      - "5434:5432"
+    volumes:
+      - pgdata_replica:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U buildlish"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Redis (shared) ──
   redis:
     image: redis:7-alpine
     ports:
@@ -36,6 +81,7 @@ services:
       timeout: 3s
       retries: 10
 
+  # ── Gateway ──
   gateway:
     build:
       context: .
@@ -45,34 +91,38 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3000"
-      DATABASE_URL: postgres://tedred:tedred_secret@postgres:5432/tedred
+      DATABASE_URL: postgres://buildlish:buildlish_secret@postgres:5432/buildlish
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-secret-key-32chars}
       SESSION_SECRET: ${SESSION_SECRET:-change-me-to-a-long-random-session-key-32c}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-change-me-to-a-long-random-encrypt-key-32}
-      INTERNAL_SECRET: ${INTERNAL_SECRET:-tedred-internal-secret}
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-buildlish-internal-secret}
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
 
-  warehouse:
+  # ── Fleet (Go) — on its own dedicated database ──
+  fleet:
     build:
-      context: ./modules/warehouse
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: modules/fleet/Dockerfile
     ports:
-      - "8001:8001"
+      - "8002:8002"
     environment:
-      DATABASE_URL: postgres://tedred:tedred_secret@postgres:5432/tedred
+      # Fleet uses its own dedicated database
+      DATABASE_URL: postgres://buildlish:buildlish_secret@postgres_fleet:5432/buildlish_fleet
       GATEWAY_URL: http://gateway:3000
-      INTERNAL_SECRET: ${INTERNAL_SECRET:-tedred-internal-secret}
-      PORT: "8001"
+      INTERNAL_SECRET: ${INTERNAL_SECRET:-buildlish-internal-secret}
     depends_on:
+      postgres_fleet:
+        condition: service_healthy
       gateway:
         condition: service_started
-      postgres:
-        condition: service_healthy
+
 
 volumes:
   pgdata:
+  pgdata_fleet:
+  pgdata_replica:

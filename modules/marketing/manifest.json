@@ -1,0 +1,33 @@
+{
+  "name": "Marketing",
+  "code": "marketing",
+  "version": "1.0.0",
+  "description": "Campaign management, email marketing, automation, audience segmentation, and analytics",
+  "category": "Marketing",
+  "system": false,
+  "moduleClass": "MarketingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["notification", "notify", "queue", "cron"],
+  "menus_app": "base",
+  "models": [
+    "marketing_audiences",
+    "marketing_templates",
+    "marketing_campaigns",
+    "marketing_campaign_audiences",
+    "marketing_recipients",
+    "marketing_events",
+    "marketing_links",
+    "marketing_unsubscribes",
+    "marketing_automations",
+    "marketing_automation_enrollments"
+  ],
+  "app": {
+    "name": "Marketing",
+    "icon": "megaphone",
+    "color": "#ec4899",
+    "sequence": 15,
+    "category": "Marketing",
+    "description": "Email campaigns, automation, audience segmentation, and analytics"
+  },
+  "data": ["data/sequences.ts", "data/templates.ts"]
+}

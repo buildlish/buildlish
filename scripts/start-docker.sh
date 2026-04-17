@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🚀 Starting Tedred ERP Docker Environment..."
+echo "🚀 Starting Buildlish Docker Environment..."
 
 # Check if Docker is running
 if ! docker info > /dev/null 2>&1; then
@@ -35,24 +35,24 @@ docker-compose ps
 
 # Create MinIO bucket if needed
 echo "📦 Creating MinIO storage bucket..."
-docker-compose exec -T minio mc alias set myminio http://localhost:9000 tedred_admin tedred_secret_2024 2>/dev/null || true
-docker-compose exec -T minio mc mb myminio/tedred-storage 2>/dev/null || true
+docker-compose exec -T minio mc alias set myminio http://localhost:9000 buildlish_admin buildlish_secret_2024 2>/dev/null || true
+docker-compose exec -T minio mc mb myminio/buildlish-storage 2>/dev/null || true
 
 echo ""
-echo "✅ Tedred ERP is ready!"
+echo "✅ Buildlish is ready!"
 echo ""
 echo "🌐 Services:"
 echo "   - App:        http://localhost:3000"
 echo "   - Web UI:     http://localhost:5173"
-echo "   - PgAdmin:    http://localhost:5050 (admin@tedred.com / admin)"
-echo "   - MinIO:      http://localhost:9001 (tedred_admin / tedred_secret_2024)"
+echo "   - PgAdmin:    http://localhost:5050 (admin@buildlish.com / admin)"
+echo "   - MinIO:      http://localhost:9001 (buildlish_admin / buildlish_secret_2024)"
 echo "   - MailHog:    http://localhost:8025"
 echo ""
 echo "📊 Database:"
 echo "   - Host:       localhost:5432"
-echo "   - Database:   tedred_erp"
-echo "   - User:       tedred"
-echo "   - Password:   tedred_secret_2024"
+echo "   - Database:   buildlish"
+echo "   - User:       buildlish"
+echo "   - Password:   buildlish_secret_2024"
 echo ""
 echo "🔥 Redis:"
 echo "   - Host:       localhost:6379"

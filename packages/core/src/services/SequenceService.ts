@@ -1,6 +1,7 @@
-import { db } from '../database/connection'
+import { tenantDb as db } from '../database/tenantDb'
 import { TenantContext } from '../database/tenant'
 import { logger } from '../logger'
+import { config as appConfig } from '../config'
 
 interface SequenceRow {
   id: string
@@ -33,6 +34,7 @@ export class SequenceService {
     code: string,
     context?: { companyId?: string; branchId?: string }
   ): Promise<string> {
+    const strategy = appConfig.get('TENANT_STRATEGY')
     const tenantId = TenantContext.getTenantId()
 
     return db.transaction(async (client) => {
@@ -41,10 +43,12 @@ export class SequenceService {
       const params: any[] = [code]
       let paramCount = 1
 
-      // Scope to tenant
-      paramCount++
-      sql += ` AND tenant_id = $${paramCount}`
-      params.push(tenantId)
+      // Scope to tenant (only for row strategy)
+      if (strategy === 'row') {
+        paramCount++
+        sql += ` AND tenant_id = $${paramCount}`
+        params.push(tenantId)
+      }
 
       // Optionally scope to company/branch
       if (context?.companyId) {
@@ -104,12 +108,16 @@ export class SequenceService {
    * Preview the next value without consuming it.
    */
   static async preview(code: string): Promise<string> {
-    const tenantId = TenantContext.getTenantId()
+    const strategy = appConfig.getTenantStrategy()
+    const params: any[] = [code]
+    let sql = 'SELECT * FROM sequences WHERE code = $1'
 
-    const result = await db.getOne<SequenceRow>(
-      `SELECT * FROM sequences WHERE code = $1 AND tenant_id = $2`,
-      [code, tenantId]
-    )
+    if (strategy === 'row') {
+      sql += ' AND tenant_id = $2'
+      params.push(TenantContext.getTenantId())
+    }
+
+    const result = await db.getOne<SequenceRow>(sql, params)
 
     if (!result) {
       throw new Error(`Sequence not found: ${code}`)

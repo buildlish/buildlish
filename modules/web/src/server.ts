@@ -1,21 +1,49 @@
 import http from 'http'
+import net from 'net'
 import path from 'path'
 import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
 import compression from 'compression'
-import { authRoutes } from '@tedred/module-base'
-import { logger, config, websocketService, ModuleLoader } from '@tedred/core'
+import { authRoutes, databaseRoutes, oauth2Routes, tenantRoutes } from '@buildlish/module-base'
+import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint } from '@buildlish/core'
 
 const app = express()
-const port = parseInt(config.get('PORT') || '3000')
+const preferredPort = parseInt(config.get('PORT') || '3000')
+
+function findFreePort(startPort: number): Promise<number> {
+  return new Promise((resolve) => {
+    const server = net.createServer()
+    server.listen(startPort, () => {
+      server.close(() => resolve(startPort))
+    })
+    server.on('error', () => {
+      resolve(findFreePort(startPort + 1))
+    })
+  })
+}
 
 // Security middleware
 const isProduction = process.env.NODE_ENV === 'production'
 app.use(helmet({
-  contentSecurityPolicy: isProduction ? undefined : false,
+  contentSecurityPolicy: isProduction ? {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],  // unsafe-inline needed for ShadCN/React
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "blob:"],
+      fontSrc: ["'self'"],
+      connectSrc: ["'self'", "ws:", "wss:"],     // WebSocket support
+      frameSrc: ["'none'"],
+      objectSrc: ["'none'"],
+      baseUri: ["'self'"],
+      formAction: ["'self'"],
+    },
+  } : false,
   crossOriginEmbedderPolicy: isProduction,
+  hsts: isProduction ? { maxAge: 31536000, includeSubDomains: true, preload: true } : false,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 }))
 app.use(cors({
   origin: function (origin, callback) {
@@ -31,26 +59,73 @@ app.use(cors({
   credentials: true
 }))
 
+// Request context (correlation IDs for all logs)
+app.use(requestContextMiddleware('gateway'))
+
+// Metrics collection (Prometheus-compatible)
+app.use(metricsMiddleware())
+app.get('/metrics', metricsEndpoint)
+
 // Logging and compression
 app.use(morgan('combined'))
-app.use(compression())
+app.use(compression({
+  // Don't compress SSE streams — they need to flush immediately for live progress
+  filter: (req, res) => {
+    if (res.getHeader('Content-Type') === 'text/event-stream') return false
+    return compression.filter(req, res)
+  },
+}))
 
 // Body parsing
 app.use(express.json({ limit: '10mb' }))
 app.use(express.urlencoded({ extended: true, limit: '10mb' }))
 
-// Health check
-app.get('/health', (req, res) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() })
+// Deep health check — verifies DB + Redis connectivity for K8s/orchestrators
+app.get('/health', async (_req, res) => {
+  const checks: Record<string, string> = {}
+  let healthy = true
+
+  // Database
+  try {
+    const { db } = require('@buildlish/core')
+    const dbOk = await db.healthCheck()
+    checks.database = dbOk ? 'ok' : 'degraded'
+    if (!dbOk) healthy = false
+  } catch {
+    checks.database = 'error'
+    healthy = false
+  }
+
+  // Redis (optional — app works without it)
+  try {
+    const { cache } = require('@buildlish/core')
+    const client = cache.getClient()
+    checks.redis = client?.status === 'ready' ? 'ok' : 'unavailable'
+  } catch {
+    checks.redis = 'unavailable'
+  }
+
+  res.status(healthy ? 200 : 503).json({
+    status: healthy ? 'ok' : 'degraded',
+    timestamp: new Date().toISOString(),
+    uptime: Math.floor(process.uptime()),
+    checks,
+  })
 })
 
 // Authentication routes
 app.use('/api/auth', authRoutes)
 
+// OAuth2 Provider routes
+app.use('/api/oauth2', oauth2Routes)
+
+// Tenant management routes (database-per-tenant mode)
+app.use('/api/v1/tenants', tenantRoutes)
+
 // Default route
 app.get('/api', (req, res) => {
   res.json({
-    message: 'Tedred ERP API',
+    message: 'Buildlish API',
     version: '1.0.0',
     status: 'running'
   })
@@ -59,7 +134,7 @@ app.get('/api', (req, res) => {
 // API documentation endpoint
 app.get('/api/docs', (req, res) => {
   try {
-    const { ApiRouter } = require('@tedred/core')
+    const { ApiRouter } = require('@buildlish/core')
     const documentation = ApiRouter.getApiDocumentation()
     res.json(documentation)
   } catch (error) {
@@ -70,16 +145,156 @@ app.get('/api/docs', (req, res) => {
   }
 })
 
+// ── Readiness flag — false while modules are still loading ──
+let serverReady = false
+
+// Early setup-status that responds while modules are still loading
+// This prevents ECONNREFUSED → 500 errors in the frontend during startup
+app.get('/api/auth/setup-status', (_req, res, next) => {
+  if (serverReady) return next() // delegate to the real handler once ready
+  res.status(503).json({
+    success: false,
+    error: { code: 'SERVER_STARTING', message: 'Server is still initializing' }
+  })
+})
+
+
 async function startServer() {
   try {
     // Resolve project root (modules/web/src/server.ts → project root)
     const projectRoot = path.resolve(__dirname, '..', '..', '..')
+
+    // ── Start HTTP server early so frontend gets 503 instead of ECONNREFUSED ──
+    const server = http.createServer(app)
+    const port = await findFreePort(preferredPort)
+    if (port !== preferredPort) {
+      logger.warn(`Port ${preferredPort} is in use, using port ${port} instead`)
+    }
+    await new Promise<void>((resolve) => server.listen(port, resolve))
+    logger.info(`HTTP server listening on port ${port} (loading modules...)`)
+
+    // Initialize WebSocket early
+    websocketService.initialize(server)
 
     // Auto-discover and load all modules
     const loader = ModuleLoader.getInstance({
       modulesPath: path.join(projectRoot, 'modules'),
     })
     await loader.loadAll(app)
+
+    // Mark server as ready — the early setup-status guard will now pass through
+    serverReady = true
+
+    // ── MCP Server — AI-accessible resources, tools, and prompts ──
+    // Any MCP client (Claude Desktop, Cursor, VS Code Copilot) can connect to /mcp
+    const { createMCPRouter, MCPServer: mcpServer } = await import('@buildlish/core')
+    mcpServer.build()
+    app.use(createMCPRouter())
+    logger.info(`MCP server ready at /mcp (${mcpServer.listTools().length} tools, ${mcpServer.listResources().length} resources)`)
+
+    // ── Admin: Database Management Endpoints ──
+    const { apiAuthenticate } = await import('@buildlish/core')
+    app.use('/api/admin/database', apiAuthenticate, databaseRoutes)
+
+    // ── Admin: Module Reload / Upgrade Endpoints ──
+
+    // Reload all modules (discover new + upgrade existing — applies DB changes & re-seeds)
+    app.post('/api/admin/reload', apiAuthenticate, async (_req: any, res: any) => {
+      try {
+        const result = await loader.reloadModules(app)
+        res.json({ success: true, data: result })
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: error.message })
+      }
+    })
+
+    // Upgrade a single module (re-read manifest, createAllTables, re-seed views/menus/data)
+    app.post('/api/admin/modules/:code/upgrade', apiAuthenticate, async (req: any, res: any) => {
+      try {
+        const result = await loader.upgradeModule(req.params.code, app)
+        res.json(result)
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: error.message })
+      }
+    })
+
+    // Install a new module by code
+    app.post('/api/admin/modules/:code/install', apiAuthenticate, async (req: any, res: any) => {
+      try {
+        const result = await loader.installModule(req.params.code, app)
+        res.json(result)
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: error.message })
+      }
+    })
+
+    // Uninstall a module by code (drops tables, removes seeded data)
+    app.post('/api/admin/modules/:code/uninstall', apiAuthenticate, async (req: any, res: any) => {
+      try {
+        const result = await loader.uninstallModule(req.params.code)
+        res.json(result)
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: error.message })
+      }
+    })
+
+    // Validate a single module's definitions (views, menus, actions, data)
+    app.get('/api/admin/modules/:code/validate', apiAuthenticate, async (req: any, res: any) => {
+      try {
+        const code = req.params.code
+        const modulePath = path.resolve(projectRoot, 'modules', code)
+        const manifestPath = path.join(modulePath, 'manifest.json')
+        const fs = await import('fs')
+
+        if (!fs.existsSync(manifestPath)) {
+          return res.status(404).json({ success: false, error: `Module "${code}" not found` })
+        }
+
+        const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+        const report = await ModuleValidationEngine.validate(manifest, modulePath, {})
+        res.json({ success: true, data: report })
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: error.message })
+      }
+    })
+
+    // Validate all modules
+    app.get('/api/admin/modules/validate', apiAuthenticate, async (_req: any, res: any) => {
+      try {
+        const fs = await import('fs')
+        const modulesDir = path.resolve(projectRoot, 'modules')
+        const reports: any[] = []
+
+        const dirs = fs.readdirSync(modulesDir).filter((d: string) => {
+          return fs.existsSync(path.join(modulesDir, d, 'manifest.json'))
+        })
+
+        for (const dir of dirs) {
+          const modulePath = path.join(modulesDir, dir)
+          const manifest = JSON.parse(fs.readFileSync(path.join(modulePath, 'manifest.json'), 'utf8'))
+          const report = await ModuleValidationEngine.validate(manifest, modulePath, {})
+          reports.push(report)
+        }
+
+        const totalErrors = reports.reduce((sum, r) => sum + r.errors.length, 0)
+        const totalWarnings = reports.reduce((sum, r) => sum + r.warnings.length, 0)
+        res.json({
+          success: true,
+          data: {
+            totalModules: reports.length,
+            valid: reports.filter(r => r.valid).length,
+            totalErrors,
+            totalWarnings,
+            reports,
+          },
+        })
+      } catch (error: any) {
+        res.status(500).json({ success: false, error: error.message })
+      }
+    })
+
+    // Serve uploaded files from storage directory
+    app.use('/storage', express.static(path.resolve(projectRoot, 'storage')))
 
     // In production, serve the built frontend
     if (isProduction) {
@@ -116,19 +331,69 @@ async function startServer() {
       })
     })
 
-    // Create HTTP server and initialize WebSocket
-    const server = http.createServer(app)
-    websocketService.initialize(server)
+    // Server is already listening (started early above) — log ready state
+    logger.info(`Server ready at http://localhost:${port}`)
+    logger.info(`API endpoints available at http://localhost:${port}/api`)
+    logger.info(`Authentication endpoints available at http://localhost:${port}/api/auth`)
 
-    // Start server
-    server.listen(port, () => {
-      logger.info(`Server running at http://localhost:${port}`)
-      logger.info(`API endpoints available at http://localhost:${port}/api`)
-      logger.info(`Auto-generated API docs available at http://localhost:${port}/api/docs`)
-      logger.info(`Authentication endpoints available at http://localhost:${port}/api/auth`)
-      logger.info(`Admin setup available at http://localhost:${port}/api/auth/setup-admin`)
-      logger.info(`WebSocket server initialized`)
-    })
+    // ── Graceful Shutdown ──────────────────────────────────────────────
+    let shuttingDown = false
+    const SHUTDOWN_TIMEOUT_MS = parseInt(process.env.SHUTDOWN_TIMEOUT || '15000')
+
+    const gracefulShutdown = async (signal: string) => {
+      if (shuttingDown) return
+      shuttingDown = true
+      logger.info(`Received ${signal} — starting graceful shutdown...`)
+
+      // 1. Stop accepting new connections
+      server.close(() => {
+        logger.info('HTTP server closed — no more connections')
+      })
+
+      // 2. Stop EventBus polling
+      try {
+        const { EventBus } = require('@buildlish/core')
+        EventBus.stop()
+        logger.info('EventBus stopped')
+      } catch {}
+
+      // 3. Close database pools
+      try {
+        const { DatabaseRouter } = require('@buildlish/core')
+        await DatabaseRouter.closeAll()
+        logger.info('Database pools closed')
+      } catch {}
+
+      // 3b. Close tenant pools (database-per-tenant mode)
+      try {
+        const { TenantPoolManager } = require('@buildlish/core')
+        await TenantPoolManager.closeAll()
+        logger.info('Tenant pools closed')
+      } catch {}
+
+      // 4. Close Redis cache
+      try {
+        const { cache } = require('@buildlish/core')
+        if (cache?.quit) await cache.quit()
+        logger.info('Redis connection closed')
+      } catch {}
+
+      logger.info('Graceful shutdown complete')
+      process.exit(0)
+    }
+
+    // Force exit if shutdown takes too long
+    const forceExit = (signal: string) => {
+      gracefulShutdown(signal)
+      setTimeout(() => {
+        logger.error(`Shutdown timed out after ${SHUTDOWN_TIMEOUT_MS}ms — forcing exit`)
+        process.exit(1)
+      }, SHUTDOWN_TIMEOUT_MS).unref()
+    }
+
+    process.on('SIGINT', () => forceExit('SIGINT'))
+    process.on('SIGTERM', () => forceExit('SIGTERM'))
+
   } catch (error) {
     logger.error('Failed to start server:', error)
     process.exit(1)

@@ -1,4 +1,4 @@
-import { BaseModel, Model } from '@tedred/core'
+import { BaseModel, Model } from '@buildlish/core'
 
 @Model({
   tableName: 'user_preferences',
@@ -7,9 +7,6 @@ import { BaseModel, Model } from '@tedred/core'
   softDelete: false,
   audit: false,
   multiTenant: false,
-  indexes: [
-    { fields: ['userId'], unique: true }
-  ]
 })
 export class UserPreference extends BaseModel {
   static schema = {

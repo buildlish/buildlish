@@ -1,4 +1,5 @@
 import type { FieldDefinition, ModelSchema, ModelOptions } from './types'
+import { config as appConfig } from '../../config'
 
 export class SchemaBuilder {
   static getSQLType(tableName: string, field: string, def: FieldDefinition): string {
@@ -213,7 +214,7 @@ export class SchemaBuilder {
     }
 
     // Add multi-tenant field
-    if (options.multiTenant !== false) {
+    if (appConfig.get('TENANT_STRATEGY') === 'row' && options.multiTenant !== false) {
       columns.push('tenant_id UUID NOT NULL')
     }
 

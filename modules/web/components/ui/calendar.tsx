@@ -3,6 +3,34 @@ import { ChevronLeft, ChevronRight } from "lucide-react"
 import { DayPicker } from "react-day-picker"
 import { cn } from "@/lib/utils"
 import { buttonVariants } from "@/components/ui/button"
+import { useLocaleStore } from "@/stores/locale"
+
+/**
+ * Dynamically load date-fns locale based on the user's locale.
+ * Uses dynamic import() so only the needed locale is loaded.
+ * Maps our locale codes (e.g. "ar_SA") to date-fns names (e.g. "ar-SA").
+ */
+function useDateFnsLocale(): Locale | undefined {
+  const storeLocale = useLocaleStore((s) => s.locale)
+  const [dateFnsLocale, setDateFnsLocale] = React.useState<Locale | undefined>()
+
+  React.useEffect(() => {
+    if (!storeLocale || storeLocale === 'en_US') {
+      setDateFnsLocale(undefined)
+      return
+    }
+    const key = storeLocale.replace('_', '-') // ar_SA → ar-SA
+    const base = key.split('-')[0] // ar-SA → ar
+
+    // Try exact locale first, then base language
+    import(/* @vite-ignore */ `date-fns/locale/${key}`)
+      .catch(() => import(/* @vite-ignore */ `date-fns/locale/${base}`))
+      .then((mod) => setDateFnsLocale(mod.default || mod))
+      .catch(() => setDateFnsLocale(undefined))
+  }, [storeLocale])
+
+  return dateFnsLocale
+}
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>
 
@@ -10,11 +38,20 @@ function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  locale: localeProp,
+  dir: dirProp,
   ...props
 }: CalendarProps) {
+  const resolvedLocale = useDateFnsLocale()
+  const storeDir = useLocaleStore((s) => s.direction)
+  const dateFnsLocale = localeProp || resolvedLocale
+  const dir = dirProp || storeDir
+
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      locale={dateFnsLocale as any}
+      dir={dir}
       className={cn("p-3", className)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",

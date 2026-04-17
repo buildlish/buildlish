@@ -5,8 +5,10 @@ import type { FieldDefinition, ModelOptions } from './base/types'
 // Class decorator for models
 export function Model(options?: ModelOptions) {
   return function <T extends { new(...args: any[]): {} }>(constructor: T) {
-    return class extends constructor {
+    const originalName = constructor.name
+    const decorated = class extends constructor {
       static options = options || {}
+      static modelName = originalName
 
       static {
         // Auto-register model when class is defined
@@ -14,6 +16,9 @@ export function Model(options?: ModelOptions) {
         BaseModel.register(this as any)
       }
     }
+    // Preserve the original class name
+    Object.defineProperty(decorated, 'name', { value: originalName })
+    return decorated
   }
 }
 

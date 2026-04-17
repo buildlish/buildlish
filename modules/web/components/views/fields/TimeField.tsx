@@ -1,6 +1,6 @@
 import React from 'react'
 import { Clock } from 'lucide-react'
-import { Label } from '@/components/ui/label'
+import { FieldLabel } from './FieldLabel'
 import { Button } from '@/components/ui/button'
 import { TimePicker } from '@/components/ui/time-picker'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -13,6 +13,7 @@ interface TimeFieldProps {
   value?: string
   onChange?: (value: string) => void
   readonly?: boolean
+  help?: string
 }
 
 export const TimeField: React.FC<TimeFieldProps> = ({
@@ -21,14 +22,23 @@ export const TimeField: React.FC<TimeFieldProps> = ({
   required = false,
   value,
   onChange,
-  readonly = false
+  readonly = false,
+  help,
 }) => {
+  if (readonly) {
+    return (
+      <div className="space-y-1.5">
+        <FieldLabel label={label} help={help} className="text-xs font-medium text-muted-foreground" />
+        <div className="text-sm py-2 min-h-[2.25rem] flex items-center">
+          {value || <span className="text-muted-foreground">—</span>}
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className="space-y-2">
-      <Label htmlFor={name}>
-        {label}
-        {required && <span className="text-destructive ms-1">*</span>}
-      </Label>
+    <div className="space-y-1.5">
+      <FieldLabel htmlFor={name} label={label} required={required} help={help} />
       <Popover>
         <PopoverTrigger asChild>
           <Button

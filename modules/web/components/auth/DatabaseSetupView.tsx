@@ -1,8 +1,8 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
@@ -11,16 +11,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Progress } from '@/components/ui/progress'
 import { cn } from '@/lib/utils'
-import { Loader2, Database, Building2, UserCog, Settings, Check, AlertCircle, CheckCircle } from 'lucide-react'
+import { Loader2, Building2, UserCog, Settings, Check, AlertCircle } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
+import { useAuth } from '@/core/AppContext'
 
-const dbSetupSchema = z.object({
-  dbHost: z.string().min(1, 'Database host is required'),
-  dbPort: z.number().min(1).max(65535).default(5432),
-  dbName: z.string().min(1, 'Database name is required'),
-  dbUser: z.string().min(1, 'Database user is required'),
-  dbPassword: z.string().min(1, 'Database password is required'),
+interface TimezoneOption { name: string; label: string; utcOffset: string; region: string }
+interface CurrencyOption { code: string; name: string; symbol: string; symbolPosition: string }
+interface LanguageOption { isoCode: string; name: string; nativeName: string; direction: string }
 
+const setupSchema = z.object({
   companyName: z.string().min(1, 'Company name is required'),
   companyCode: z.string().min(1, 'Company code is required'),
 
@@ -32,39 +31,32 @@ const dbSetupSchema = z.object({
 
   timezone: z.string().default('UTC'),
   currency: z.string().default('USD'),
-  language: z.string().default('en-US'),
+  language: z.string().default('en_US'),
 
   enableDemo: z.boolean().default(false),
   enableMultiTenant: z.boolean().default(true),
   enableAudit: z.boolean().default(true)
 })
 
-type DbSetupFormData = z.infer<typeof dbSetupSchema>
-
-interface DatabaseSetupViewProps {
-  onSetup: (data: DbSetupFormData) => Promise<void>
-  onTestConnection?: (data: Partial<DbSetupFormData>) => Promise<boolean>
-  onBack?: () => void
-}
+type SetupFormData = z.infer<typeof setupSchema>
 
 const STEPS = [
-  { icon: Database, label: 'base.setup.step_database' },
   { icon: Building2, label: 'base.setup.step_company' },
   { icon: UserCog, label: 'base.setup.step_admin' },
   { icon: Settings, label: 'base.setup.step_settings' },
 ]
 
-export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
-  onSetup,
-  onTestConnection,
-  onBack
-}) => {
+export const DatabaseSetupView: React.FC = () => {
   const [step, setStep] = useState(1)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [connectionStatus, setConnectionStatus] = useState<'untested' | 'testing' | 'success' | 'failed'>('untested')
+
+  const [timezones, setTimezones] = useState<TimezoneOption[]>([])
+  const [currencies, setCurrencies] = useState<CurrencyOption[]>([])
+  const [languages, setLanguages] = useState<LanguageOption[]>([])
 
   const { t } = useTranslation()
+  const { setupAdmin } = useAuth()
 
   const {
     register,
@@ -73,50 +65,39 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
     setValue,
     formState: { errors },
     trigger
-  } = useForm<DbSetupFormData>({
-    resolver: zodResolver(dbSetupSchema),
+  } = useForm<SetupFormData>({
+    resolver: zodResolver(setupSchema),
     defaultValues: {
-      dbHost: 'localhost',
-      dbPort: 5432,
       timezone: 'UTC',
       currency: 'USD',
-      language: 'en-US',
+      language: 'en_US',
       enableMultiTenant: true,
       enableAudit: true
     }
   })
 
-  const handleTestConnection = async () => {
-    const isValid = await trigger(['dbHost', 'dbPort', 'dbName', 'dbUser', 'dbPassword'])
-    if (!isValid) return
+  // Fetch reference data for dropdowns
+  useEffect(() => {
+    fetch('/api/auth/setup-data')
+      .then(res => res.ok ? res.json() : null)
+      .then(result => {
+        if (result?.data) {
+          if (result.data.timezones?.length) setTimezones(result.data.timezones)
+          if (result.data.currencies?.length) setCurrencies(result.data.currencies)
+          if (result.data.languages?.length) setLanguages(result.data.languages)
+        }
+      })
+      .catch(() => {})
+  }, [])
 
-    setConnectionStatus('testing')
-    const formData = watch()
-
-    try {
-      if (onTestConnection) {
-        const success = await onTestConnection({
-          dbHost: formData.dbHost,
-          dbPort: formData.dbPort,
-          dbName: formData.dbName,
-          dbUser: formData.dbUser,
-          dbPassword: formData.dbPassword
-        })
-        setConnectionStatus(success ? 'success' : 'failed')
-      }
-    } catch (err) {
-      setConnectionStatus('failed')
-    }
-  }
+  const totalSteps = STEPS.length
 
   const handleNextStep = async () => {
     let fieldsToValidate: any[] = []
 
     if (step === 1) {
-      fieldsToValidate = ['dbHost', 'dbPort', 'dbName', 'dbUser', 'dbPassword']
-    } else if (step === 2) {
       fieldsToValidate = ['companyName', 'companyCode']
-    } else if (step === 3) {
+    } else if (step === 2) {
       fieldsToValidate = ['adminEmail', 'adminUsername', 'adminPassword', 'adminFirstName', 'adminLastName']
     }
 
@@ -126,12 +107,12 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
     }
   }
 
-  const onSubmit = async (data: DbSetupFormData) => {
+  const onSubmit = async (data: SetupFormData) => {
     setIsLoading(true)
     setError(null)
 
     try {
-      await onSetup(data)
+      await setupAdmin(data)
     } catch (err: any) {
       setError(err.message || 'Setup failed. Please try again.')
     } finally {
@@ -139,7 +120,7 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
     }
   }
 
-  const progressValue = (step / 4) * 100
+  const progressValue = (step / totalSteps) * 100
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
@@ -147,7 +128,7 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
         {/* Logo & Title */}
         <div className="text-center space-y-2">
           <div className="w-14 h-14 bg-primary rounded-xl mx-auto flex items-center justify-center">
-            <span className="text-primary-foreground text-2xl font-bold">T</span>
+            <span className="text-primary-foreground text-2xl font-bold">B</span>
           </div>
           <h1 className="text-2xl font-bold">{t('base.setup.title')}</h1>
           <p className="text-muted-foreground text-sm">{t('base.setup.description')}</p>
@@ -195,69 +176,8 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                 </Alert>
               )}
 
-              {/* Step 1: Database */}
+              {/* Step 1: Company */}
               {step === 1 && (
-                <div className="space-y-4">
-                  <CardHeader className="p-0 pb-4">
-                    <CardTitle className="text-lg">{t('base.setup.db_connection')}</CardTitle>
-                  </CardHeader>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>{t('base.setup.db_host')}</Label>
-                      <Input {...register('dbHost')} className={cn(errors.dbHost && "border-destructive")} />
-                      {errors.dbHost && <p className="text-[0.8rem] text-destructive">{errors.dbHost.message}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label>{t('base.setup.db_port')}</Label>
-                      <Input {...register('dbPort', { valueAsNumber: true })} type="number" className={cn(errors.dbPort && "border-destructive")} />
-                      {errors.dbPort && <p className="text-[0.8rem] text-destructive">{errors.dbPort.message}</p>}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label>{t('base.setup.db_name')}</Label>
-                    <Input {...register('dbName')} className={cn(errors.dbName && "border-destructive")} />
-                    {errors.dbName && <p className="text-[0.8rem] text-destructive">{errors.dbName.message}</p>}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>{t('base.setup.db_user')}</Label>
-                      <Input {...register('dbUser')} className={cn(errors.dbUser && "border-destructive")} />
-                      {errors.dbUser && <p className="text-[0.8rem] text-destructive">{errors.dbUser.message}</p>}
-                    </div>
-                    <div className="space-y-2">
-                      <Label>{t('base.setup.db_password')}</Label>
-                      <Input {...register('dbPassword')} type="password" className={cn(errors.dbPassword && "border-destructive")} />
-                      {errors.dbPassword && <p className="text-[0.8rem] text-destructive">{errors.dbPassword.message}</p>}
-                    </div>
-                  </div>
-
-                  {onTestConnection && (
-                    <Button type="button" variant="outline" className="w-full" onClick={handleTestConnection} disabled={connectionStatus === 'testing'}>
-                      {connectionStatus === 'testing' && <Loader2 className="h-4 w-4 animate-spin" />}
-                      {connectionStatus === 'testing' ? t('base.msg.loading') : t('base.action.test_connection')}
-                    </Button>
-                  )}
-
-                  {connectionStatus === 'success' && (
-                    <Alert variant="success">
-                      <CheckCircle className="h-4 w-4" />
-                      <AlertDescription>{t('base.msg.connection_success')}</AlertDescription>
-                    </Alert>
-                  )}
-                  {connectionStatus === 'failed' && (
-                    <Alert variant="destructive">
-                      <AlertCircle className="h-4 w-4" />
-                      <AlertDescription>{t('base.msg.connection_failed')}</AlertDescription>
-                    </Alert>
-                  )}
-                </div>
-              )}
-
-              {/* Step 2: Company */}
-              {step === 2 && (
                 <div className="space-y-4">
                   <CardHeader className="p-0 pb-4">
                     <CardTitle className="text-lg">{t('base.setup.company_info')}</CardTitle>
@@ -277,8 +197,8 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                 </div>
               )}
 
-              {/* Step 3: Admin */}
-              {step === 3 && (
+              {/* Step 2: Admin */}
+              {step === 2 && (
                 <div className="space-y-4">
                   <CardHeader className="p-0 pb-4">
                     <CardTitle className="text-lg">{t('base.setup.admin_account')}</CardTitle>
@@ -317,8 +237,8 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                 </div>
               )}
 
-              {/* Step 4: Settings */}
-              {step === 4 && (
+              {/* Step 3: Settings */}
+              {step === 3 && (
                 <div className="space-y-4">
                   <CardHeader className="p-0 pb-4">
                     <CardTitle className="text-lg">{t('base.setup.system_settings')}</CardTitle>
@@ -330,14 +250,13 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                       <Select defaultValue={watch('timezone')} onValueChange={(v) => setValue('timezone', v)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="UTC">UTC</SelectItem>
-                          <SelectItem value="America/New_York">Eastern Time</SelectItem>
-                          <SelectItem value="America/Chicago">Central Time</SelectItem>
-                          <SelectItem value="America/Denver">Mountain Time</SelectItem>
-                          <SelectItem value="America/Los_Angeles">Pacific Time</SelectItem>
-                          <SelectItem value="Europe/London">London</SelectItem>
-                          <SelectItem value="Europe/Paris">Paris</SelectItem>
-                          <SelectItem value="Asia/Tokyo">Tokyo</SelectItem>
+                          {timezones.length > 0 ? timezones.map((tz) => (
+                            <SelectItem key={tz.name} value={tz.name}>
+                              {tz.label || tz.name}
+                            </SelectItem>
+                          )) : (
+                            <SelectItem value="UTC">UTC</SelectItem>
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -347,11 +266,13 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                       <Select defaultValue={watch('currency')} onValueChange={(v) => setValue('currency', v)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="USD">USD - US Dollar</SelectItem>
-                          <SelectItem value="EUR">EUR - Euro</SelectItem>
-                          <SelectItem value="GBP">GBP - British Pound</SelectItem>
-                          <SelectItem value="JPY">JPY - Japanese Yen</SelectItem>
-                          <SelectItem value="CNY">CNY - Chinese Yuan</SelectItem>
+                          {currencies.length > 0 ? currencies.map((cur) => (
+                            <SelectItem key={cur.code} value={cur.code}>
+                              {cur.symbol} {cur.code} - {cur.name}
+                            </SelectItem>
+                          )) : (
+                            <SelectItem value="USD">USD - US Dollar</SelectItem>
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -361,11 +282,13 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                       <Select defaultValue={watch('language')} onValueChange={(v) => setValue('language', v)}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="en-US">English (US)</SelectItem>
-                          <SelectItem value="es-ES">Spanish</SelectItem>
-                          <SelectItem value="fr-FR">French</SelectItem>
-                          <SelectItem value="de-DE">German</SelectItem>
-                          <SelectItem value="zh-CN">Chinese</SelectItem>
+                          {languages.length > 0 ? languages.map((lang) => (
+                            <SelectItem key={lang.isoCode} value={lang.isoCode}>
+                              {lang.name} ({lang.nativeName})
+                            </SelectItem>
+                          )) : (
+                            <SelectItem value="en_US">English (US)</SelectItem>
+                          )}
                         </SelectContent>
                       </Select>
                     </div>
@@ -408,13 +331,9 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
                   <Button type="button" variant="outline" onClick={() => setStep(step - 1)}>
                     {t('base.action.previous')}
                   </Button>
-                ) : onBack ? (
-                  <Button type="button" variant="outline" onClick={onBack}>
-                    {t('base.action.back')}
-                  </Button>
                 ) : <div />}
 
-                {step < 4 ? (
+                {step < totalSteps ? (
                   <Button type="button" onClick={handleNextStep}>
                     {t('base.action.next')}
                   </Button>
@@ -430,7 +349,7 @@ export const DatabaseSetupView: React.FC<DatabaseSetupViewProps> = ({
         </Card>
 
         <p className="text-center text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} Tedred ERP
+          &copy; {new Date().getFullYear()} Buildlish
         </p>
       </div>
     </div>

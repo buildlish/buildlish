@@ -1,4 +1,3 @@
-export { appViews } from './app.views'
 export { companyViews } from './company.views'
 export { userViews } from './user.views'
 export { departmentViews } from './department.views'
@@ -24,8 +23,12 @@ export { paperSizeViews } from './papersize.views'
 export { reportFolderViews } from './reportfolder.views'
 export { importMappingViews } from './importmapping.views'
 export { reportTemplateViews } from './reporttemplate.views'
+export { webhookViews } from './webhook.views'
+export { webhookdeliveryViews } from './webhookdelivery.views'
+export { reportScheduleViews } from './reportschedule.views'
+export { reportDeliveryViews } from './reportdelivery.views'
+export { integrationViews } from './integration.views'
 
-import { appViews } from './app.views'
 import { companyViews } from './company.views'
 import { userViews } from './user.views'
 import { departmentViews } from './department.views'
@@ -51,9 +54,13 @@ import { paperSizeViews } from './papersize.views'
 import { reportFolderViews } from './reportfolder.views'
 import { importMappingViews } from './importmapping.views'
 import { reportTemplateViews } from './reporttemplate.views'
+import { webhookViews } from './webhook.views'
+import { webhookdeliveryViews } from './webhookdelivery.views'
+import { reportScheduleViews } from './reportschedule.views'
+import { reportDeliveryViews } from './reportdelivery.views'
+import { integrationViews } from './integration.views'
 
 export const allViews = [
-  ...appViews,
   ...companyViews,
   ...userViews,
   ...departmentViews,
@@ -79,4 +86,9 @@ export const allViews = [
   ...reportFolderViews,
   ...importMappingViews,
   ...reportTemplateViews,
+  ...webhookViews,
+  ...webhookdeliveryViews,
+  ...reportScheduleViews,
+  ...reportDeliveryViews,
+  ...integrationViews,
 ]

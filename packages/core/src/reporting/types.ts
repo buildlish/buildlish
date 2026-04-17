@@ -2,6 +2,8 @@
  * Reporting System Type Definitions
  */
 
+import type { DataSource } from './visual-types'
+
 export type AggregateFunction = 'sum' | 'avg' | 'count' | 'min' | 'max'
 
 export type ExportFormat = 'pdf' | 'xlsx' | 'csv'
@@ -16,6 +18,8 @@ export interface ReportColumn {
   aggregate?: AggregateFunction
   hidden?: boolean
   currencyField?: string
+  /** For multi-model: data source key (e.g. 'orders', 'customers'). Defaults to primary model. */
+  source?: string
 }
 
 export interface ReportFilter {
@@ -27,8 +31,22 @@ export interface ReportFilter {
   required?: boolean
 }
 
+/** Cross-model join definition */
+export interface JoinDefinition {
+  /** DataSource key to join */
+  source: string
+  type: 'inner' | 'left' | 'right'
+  /** Join condition: { left: 'primary.customerId', right: 'customers.id' } */
+  on: { left: string; right: string }
+}
+
 export interface ReportDefinition {
+  /** Primary model table name */
   model: string
+  /** Additional data sources for multi-model reports */
+  models?: DataSource[]
+  /** Cross-model joins */
+  joins?: JoinDefinition[]
   columns: ReportColumn[]
   filters?: ReportFilter[]
   groupBy?: string[]

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🛑 Stopping Tedred ERP Docker Environment..."
+echo "🛑 Stopping Buildlish Docker Environment..."
 
 # Stop all containers
 docker-compose down

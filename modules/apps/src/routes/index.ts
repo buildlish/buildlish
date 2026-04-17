@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express'
-import { ModuleModel } from '../models/Module.model'
-import type { ModuleInterface } from '../models/Module.model'
+import { ModuleModel } from '@buildlish/module-base'
+import type { ModuleInterface } from '@buildlish/module-base'
+import { ModuleLoader } from '@buildlish/core'
 import * as fs from 'fs'
 import * as path from 'path'
 
@@ -29,27 +30,43 @@ export function registerRoutes(app: Express): void {
     }
   })
 
+  // Reload all modules — discover new ones, upgrade existing ones
+  app.post('/api/modules/reload', async (req: Request, res: Response) => {
+    try {
+      const loader = ModuleLoader.getInstance()
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
+      }
+
+      const result = await loader.reloadModules()
+      res.json({
+        success: true,
+        message: `Reload complete: ${result.installed.length} installed, ${result.upgraded.length} upgraded, ${result.failed.length} failed`,
+        data: result
+      })
+    } catch (error) {
+      console.error('Error reloading modules:', error)
+      res.status(500).json({ success: false, error: 'Failed to reload modules' })
+    }
+  })
+
   // Install a module
   app.post('/api/modules/:code/install', async (req: Request, res: Response) => {
     try {
       const { code } = req.params
-      const module = await ModuleModel.findOne<ModuleInterface>({ code })
+      const loader = ModuleLoader.getInstance()
 
-      if (!module) {
-        return res.status(404).json({ success: false, error: 'Module not found' })
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
       }
 
-      if (module.status === 'installed') {
-        return res.status(400).json({ success: false, error: 'Module already installed' })
+      const result = await loader.installModule(code)
+
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.message })
       }
 
-      await ModuleModel.update(module.id!, {
-        status: 'installed',
-        installDate: new Date(),
-        isActive: true
-      })
-
-      res.json({ success: true, message: 'Module installed successfully' })
+      res.json({ success: true, message: result.message })
     } catch (error) {
       console.error('Error installing module:', error)
       res.status(500).json({ success: false, error: 'Failed to install module' })
@@ -82,7 +99,7 @@ export function registerRoutes(app: Express): void {
     }
   })
 
-  // Uninstall a module
+  // Uninstall a module — full cleanup: drop tables, remove data, deregister models
   app.post('/api/modules/:code/uninstall', async (req: Request, res: Response) => {
     try {
       const { code } = req.params
@@ -100,13 +117,18 @@ export function registerRoutes(app: Express): void {
         return res.status(400).json({ success: false, error: 'Module is not installed' })
       }
 
-      await ModuleModel.update(module.id!, {
-        status: 'available',
-        isActive: false,
-        installDate: null
-      })
+      const loader = ModuleLoader.getInstance()
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
+      }
 
-      res.json({ success: true, message: 'Module uninstalled successfully' })
+      const result = await loader.uninstallModule(code)
+
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.message })
+      }
+
+      res.json({ success: true, message: result.message })
     } catch (error) {
       console.error('Error uninstalling module:', error)
       res.status(500).json({ success: false, error: 'Failed to uninstall module' })
@@ -117,25 +139,19 @@ export function registerRoutes(app: Express): void {
   app.post('/api/modules/:code/upgrade', async (req: Request, res: Response) => {
     try {
       const { code } = req.params
-      const module = await ModuleModel.findOne<ModuleInterface>({ code })
+      const loader = ModuleLoader.getInstance()
 
-      if (!module) {
-        return res.status(404).json({ success: false, error: 'Module not found' })
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
       }
 
-      if (module.status !== 'installed' && module.status !== 'disabled') {
-        return res.status(400).json({ success: false, error: 'Module must be installed to upgrade' })
+      const result = await loader.upgradeModule(code)
+
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.message })
       }
 
-      await ModuleModel.update(module.id!, { status: 'updating' })
-
-      // Simulate upgrade process — in production this would run migration hooks
-      await ModuleModel.update(module.id!, {
-        status: 'installed',
-        updateDate: new Date()
-      })
-
-      res.json({ success: true, message: 'Module upgraded successfully' })
+      res.json({ success: true, message: result.message })
     } catch (error) {
       console.error('Error upgrading module:', error)
       res.status(500).json({ success: false, error: 'Failed to upgrade module' })

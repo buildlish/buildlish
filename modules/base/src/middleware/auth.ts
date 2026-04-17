@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express'
 import { AuthService } from '../services/AuthService'
-import { logger } from '@tedred/core'
+import { logger } from '@buildlish/core'
 
 // Extend Express Request interface
 declare global {

@@ -1,3 +1,4 @@
+import crypto from 'crypto'
 import { db } from '../../database/connection'
 import { logger } from '../../logger'
 import type { FieldDefinition, ModelSchema, ModelOptions } from './types'
@@ -5,35 +6,155 @@ import { SchemaBuilder } from './SchemaBuilder'
 
 /**
  * Manages all DDL operations: table creation, FK constraints, auto-migration, indexes, triggers.
+ *
+ * Per-table schema fingerprinting: on each startup, a SHA-256 hash of each model's schema
+ * is compared against the value stored in `_schema_versions`. Only tables whose schema
+ * actually changed get DDL sync — saving hundreds of DB queries on a normal restart.
+ * A fresh DDL sync only runs when models are added/changed or on the very first boot.
  */
 export class DDLManager {
   private static tablesCreated = new Set<string>()
   private static enumsCreated = new Set<string>()
-  private static debug = process.env.NODE_ENV === 'development' || process.env.TEDRED_DEBUG === 'true'
+  private static debug = process.env.NODE_ENV === 'development' || process.env.BUILDLISH_DEBUG === 'true'
+
+  /**
+   * Compute a deterministic fingerprint for a single model's schema.
+   */
+  private static computeModelFingerprint(model: any): string {
+    const tableName = model.getTableName()
+    const schema = model.schema || {}
+    const options = model.options || {}
+    const data = JSON.stringify({
+      t: tableName,
+      s: schema,
+      i: options.indexes,
+      tr: options.triggers,
+      ts: options.timestamps,
+      sd: options.softDelete,
+      p: options.paranoid,
+      u: options.underscored,
+      c: options.constraints,
+      mt: options.multiTenant,
+      sch: options.schema,
+    })
+    return crypto.createHash('sha256').update(data).digest('hex').slice(0, 16)
+  }
+
+  /** Cached per-table fingerprints loaded from DB (loaded once per process) */
+  private static storedFingerprints: Map<string, string> | null = null
+
+  /**
+   * Load all stored per-table fingerprints from the _schema_versions table.
+   */
+  private static async loadStoredFingerprints(): Promise<Map<string, string>> {
+    if (this.storedFingerprints) return this.storedFingerprints
+
+    this.storedFingerprints = new Map()
+    try {
+      await db.execute(`
+        CREATE TABLE IF NOT EXISTS _schema_versions (
+          table_name VARCHAR(100) PRIMARY KEY,
+          fingerprint VARCHAR(16) NOT NULL,
+          updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+      `)
+      const rows = await db.query(`SELECT table_name, fingerprint FROM _schema_versions`)
+      for (const row of rows.rows || []) {
+        this.storedFingerprints.set(row.table_name, row.fingerprint)
+      }
+    } catch {
+      // Table doesn't exist yet — first boot
+    }
+    return this.storedFingerprints
+  }
+
+  /**
+   * Save per-table fingerprints after DDL sync.
+   */
+  private static async saveFingerprints(fingerprints: Map<string, string>): Promise<void> {
+    try {
+      for (const [tableName, fp] of fingerprints) {
+        await db.execute(`
+          INSERT INTO _schema_versions (table_name, fingerprint, updated_at)
+          VALUES ($1, $2, CURRENT_TIMESTAMP)
+          ON CONFLICT (table_name) DO UPDATE SET fingerprint = $2, updated_at = CURRENT_TIMESTAMP
+        `, [tableName, fp])
+      }
+    } catch (err: any) {
+      logger.warn('Could not save schema fingerprints:', err.message)
+    }
+  }
 
   static async createAllTables(
     queue: Array<{ model: any; dependencies: string[] }>
   ): Promise<void> {
-    if (this.debug) {
-      logger.info('🚀 Starting automatic table creation with dependency resolution...')
+    // Filter out tables already processed in this session (from a previous call)
+    const newModels = queue.filter(({ model }) => !this.tablesCreated.has(model.getTableName()))
+    if (newModels.length === 0) {
+      logger.info(`⏭️  All ${queue.length} tables already processed this session, skipping`)
+      return
     }
 
-    // Sort models by dependencies (topological sort)
+    // ── Per-table fingerprint check ──
+    const stored = await this.loadStoredFingerprints()
+    const modelsNeedingDDL: Array<{ model: any; dependencies: string[] }> = []
+    const currentFingerprints = new Map<string, string>()
+
+    for (const entry of newModels) {
+      const tableName = entry.model.getTableName()
+      const fp = this.computeModelFingerprint(entry.model)
+      currentFingerprints.set(tableName, fp)
+
+      if (stored.get(tableName) === fp) {
+        // Schema unchanged for this table — skip DDL
+        this.tablesCreated.add(tableName)
+      } else {
+        modelsNeedingDDL.push(entry)
+      }
+    }
+
+    // Save fingerprints for unchanged tables (confirms they're in DB)
+    if (modelsNeedingDDL.length === 0) {
+      logger.info(`⚡ All ${newModels.length} table schemas unchanged — skipping DDL sync`)
+      // Ensure fingerprints are persisted (in case they were lost)
+      await this.saveFingerprints(currentFingerprints)
+      return
+    }
+
+    const unchangedCount = newModels.length - modelsNeedingDDL.length
+    if (unchangedCount > 0) {
+      logger.info(`⚡ ${unchangedCount} tables unchanged, ${modelsNeedingDDL.length} need DDL sync`)
+    }
+    logger.info(`🚀 Starting DDL sync for ${modelsNeedingDDL.length} tables: ${modelsNeedingDDL.map(m => m.model.getTableName()).join(', ')}`)
+
+    // Sort ALL models (including already-created) for dependency resolution
     const sortedModels = this.topologicalSort(queue)
+    const needsDDL = new Set(modelsNeedingDDL.map(m => m.model.getTableName()))
 
-    // Create tables in dependency order but without foreign key constraints
+    // Create tables in dependency order but only for changed ones
     for (const { model } of sortedModels) {
-      await this.createTableWithoutConstraints(model)
+      if (!needsDDL.has(model.getTableName())) continue
+      try {
+        await this.createTableWithoutConstraints(model)
+      } catch (err: any) {
+        logger.error(`DDL failed for ${model.getTableName()}: ${err.message}`)
+        // Remove from needsDDL so we don't try FK constraints for a failed table
+        needsDDL.delete(model.getTableName())
+        // Remove from fingerprints so it retries next boot
+        currentFingerprints.delete(model.getTableName())
+      }
     }
 
-    // Add foreign key constraints after all tables exist
+    // Add foreign key constraints for changed tables
     for (const { model } of sortedModels) {
+      if (!needsDDL.has(model.getTableName())) continue
       await this.addForeignKeyConstraints(model)
     }
 
-    if (this.debug) {
-      logger.info('✅ All tables created successfully with proper dependency handling')
-    }
+    // Save fingerprints for all successfully processed tables
+    await this.saveFingerprints(currentFingerprints)
+
+    logger.info(`✅ DDL sync complete for ${needsDDL.size} tables`)
   }
 
   static topologicalSort(
@@ -116,27 +237,29 @@ export class DDLManager {
         await this.ensureTimestampColumns(tableName, options)
         // Add any new schema columns that don't exist yet
         await this.ensureSchemaColumns(tableName, schema, modelClass)
-        this.tablesCreated.add(tableName)
-        return
+      } else {
+        // Build and execute CREATE TABLE (without foreign key constraints)
+        const sql = SchemaBuilder.buildCreateTableSQL(tableName, schema, options, false)
+
+        if (this.debug) {
+          logger.debug(`SQL for ${tableName}:\n${sql}`)
+        }
+
+        await db.execute(sql)
+
+        // Safety net: if CREATE TABLE IF NOT EXISTS was a no-op (stale table),
+        // ensure schema columns are synced before creating indexes
+        await this.ensureTimestampColumns(tableName, options)
+        await this.ensureSchemaColumns(tableName, schema, modelClass)
       }
 
-      // Build and execute CREATE TABLE (without foreign key constraints)
-      const sql = SchemaBuilder.buildCreateTableSQL(tableName, schema, options, false)
-
-      if (this.debug) {
-        logger.debug(`SQL for ${tableName}:\n${sql}`)
-      }
-
-      await db.execute(sql)
-
-      // Create indexes
+      // Always ensure indexes and triggers (idempotent via IF NOT EXISTS)
       if (options.indexes) {
         for (const index of options.indexes) {
           await this.createIndex(tableName, index)
         }
       }
 
-      // Create triggers
       if (options.triggers) {
         for (const trigger of options.triggers) {
           await this.createTrigger(tableName, trigger)
@@ -219,6 +342,35 @@ export class DDLManager {
     }
   }
 
+  /**
+   * Drop a single table with CASCADE (removes dependent FKs).
+   */
+  static async dropTable(tableName: string): Promise<void> {
+    try {
+      await db.execute(`DROP TABLE IF EXISTS "${tableName}" CASCADE`)
+      this.tablesCreated.delete(tableName)
+      logger.info(`Dropped table: ${tableName}`)
+    } catch (error: any) {
+      logger.error(`Failed to drop table ${tableName}: ${error.message}`)
+      throw error
+    }
+  }
+
+  /**
+   * Drop multiple tables for a module. Uses reverse order to handle FK dependencies.
+   */
+  static async dropTablesForModule(tableNames: string[]): Promise<void> {
+    // Drop in reverse order (children before parents)
+    const reversed = [...tableNames].reverse()
+
+    for (const tableName of reversed) {
+      const exists = await this.tableExists(tableName)
+      if (exists) {
+        await this.dropTable(tableName)
+      }
+    }
+  }
+
   static async tableExists(tableName: string): Promise<boolean> {
     const sql = `
       SELECT EXISTS (
@@ -249,6 +401,15 @@ export class DDLManager {
           } catch (error: any) {
             this.enumsCreated.add(enumName)
             logger.warn(`⚠️ Enum creation issue for ${enumName}: ${error.message}`)
+          }
+
+          // Sync enum values — add any new values that don't exist yet
+          try {
+            for (const val of definition.enum) {
+              await db.execute(`ALTER TYPE ${enumName} ADD VALUE IF NOT EXISTS '${val}'`)
+            }
+          } catch {
+            // IF NOT EXISTS not supported in older PG — ignore
           }
         }
       }
@@ -302,13 +463,18 @@ export class DDLManager {
   ): Promise<void> {
     try {
       const result = await db.query(`
-        SELECT column_name
+        SELECT column_name, data_type, udt_name
         FROM information_schema.columns
         WHERE table_name = $1
       `, [tableName])
 
-      const existingColumns = new Set(result.rows.map((row: any) => row.column_name))
+      const existingColumns = new Map<string, { data_type: string; udt_name: string }>()
+      for (const row of result.rows) {
+        existingColumns.set(row.column_name, { data_type: row.data_type, udt_name: row.udt_name })
+      }
+
       const columnsToAdd: string[] = []
+      const columnsToAlter: string[] = []
 
       const managedTimestampFields = new Set([
         'createdAt', 'updatedAt', 'createdBy', 'updatedBy',
@@ -326,9 +492,9 @@ export class DDLManager {
           ? field.replace(/[A-Z]/g, m => `_${m.toLowerCase()}`)
           : field
 
-        if (!existingColumns.has(columnName)) {
-          let colType = SchemaBuilder.getSQLType(tableName, field, definition)
+        const expectedType = SchemaBuilder.getSQLType(tableName, field, definition)
 
+        if (!existingColumns.has(columnName)) {
           // For enums, create the type first if needed
           if (definition.type === 'enum' && definition.enumName) {
             const enumValues = (definition.enum || []).map((v: string) => `'${v}'`).join(', ')
@@ -340,7 +506,7 @@ export class DDLManager {
             `).catch(() => {})
           }
 
-          let colSql = `ADD COLUMN IF NOT EXISTS ${columnName} ${colType}`
+          let colSql = `ADD COLUMN IF NOT EXISTS ${columnName} ${expectedType}`
 
           // Add default if specified
           if (definition.default !== undefined && definition.default !== '') {
@@ -357,6 +523,12 @@ export class DDLManager {
           }
 
           columnsToAdd.push(colSql)
+        } else if (definition.translate && expectedType === 'JSONB') {
+          // Auto-migrate translate fields from varchar/text to JSONB
+          const col = existingColumns.get(columnName)!
+          if (col.udt_name !== 'jsonb') {
+            columnsToAlter.push(columnName)
+          }
         }
       }
 
@@ -364,6 +536,24 @@ export class DDLManager {
         const alterSql = `ALTER TABLE ${tableName} ${columnsToAdd.join(', ')}`
         await db.execute(alterSql)
         logger.info(`✅ Added ${columnsToAdd.length} new column(s) to ${tableName}`)
+      }
+
+      // Migrate translatable columns from varchar/text → JSONB
+      for (const col of columnsToAlter) {
+        try {
+          await db.execute(`
+            ALTER TABLE ${tableName}
+            ALTER COLUMN ${col} TYPE JSONB
+            USING CASE
+              WHEN ${col} IS NULL THEN NULL
+              WHEN ${col}::text LIKE '{%' THEN ${col}::jsonb
+              ELSE jsonb_build_object('en_US', ${col})
+            END
+          `)
+          logger.info(`✅ Migrated ${tableName}.${col} from text → JSONB (translate)`)
+        } catch (err: any) {
+          logger.warn(`⚠️  Could not migrate ${tableName}.${col} to JSONB: ${err.message}`)
+        }
       }
     } catch (error: any) {
       logger.warn(`⚠️  Could not ensure schema columns for ${tableName}:`, error.message)

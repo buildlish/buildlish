@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { db } from '../database/connection'
+import { tenantDb as db } from '../database/tenantDb'
+import { config as appConfig } from '../config'
 import { TenantContext } from '../database/tenant'
 import { AuditLog } from '../database/audit'
 import { eventBus } from '../events'
@@ -16,6 +17,8 @@ import { HookRunner } from './base/HookRunner'
 import { FieldResolver } from './base/FieldResolver'
 import { RowTransformer } from './base/RowTransformer'
 import type { FieldDefinition, ModelMixin, ModelOptions, QueryOptions } from './base/types'
+import { DomainEngine } from '../domain/DomainEngine'
+import { ModelRegistry } from './registry'
 
 // Re-export types for backward compatibility
 export type { FieldType, FieldDefinition, ModelSchema, ModelMixin, ModelOptions, QueryOptions } from './base/types'
@@ -26,10 +29,36 @@ export abstract class BaseModel<_T = unknown> {
   static options: ModelOptions = {}
   protected static validationSchema: z.ZodSchema
 
+  /**
+   * Map camelCase schema field names to actual DB column names.
+   * Timestamp fields are always stored as snake_case by DDL (created_at, updated_at, etc.)
+   * even though schemas define them as createdAt, updatedAt, etc.
+   */
+  private static readonly TIMESTAMP_COLUMN_MAP: Record<string, string> = {
+    createdAt: 'created_at',
+    updatedAt: 'updated_at',
+    createdBy: 'created_by',
+    updatedBy: 'updated_by',
+    deletedAt: 'deleted_at',
+  }
+
+  static toColumnName(field: string): string {
+    // Timestamps have explicit snake_case mapping
+    if (this.TIMESTAMP_COLUMN_MAP[field]) return this.TIMESTAMP_COLUMN_MAP[field]
+    // PostgreSQL lowercases unquoted column names created from camelCase schema keys.
+    // e.g., schema key "nativeName" → DB column "nativename"
+    // But keys already in snake_case (e.g., "is_active") stay as-is.
+    return field.toLowerCase()
+  }
+
   // Workflow definition — override in subclasses to enable state machine validation
   static workflow?: WorkflowDefinition
 
-  // Server actions — override in subclasses to expose named business methods via API
+  // Server actions are now DB-driven via the Action model.
+  // Business logic methods stay as static methods (e.g., static async actionConfirm(ids, params))
+  // and are referenced by name from Action records.
+
+  // @deprecated — use Action model seeding instead of static actions
   static actions: Record<string, {
     label: string
     method: string
@@ -42,9 +71,16 @@ export abstract class BaseModel<_T = unknown> {
   // Onchange handlers — maps watched field names to static method names
   static onchange: Record<string, string> = {}
 
+  // View defaults — model-level configuration inherited by views.
+  // Views can override any of these. viewEnricher merges model defaults under view-level settings.
+  static viewDefaults?: {
+    list?: { limit?: number; orderBy?: string[]; search?: boolean; create?: boolean; edit?: boolean; delete?: boolean }
+    form?: { edit?: boolean; print?: boolean; delete?: boolean; duplicate?: boolean }
+  }
+
   private static models = new Map<string, typeof BaseModel>()
   private static tableCreationQueue: Array<{ model: typeof BaseModel; dependencies: string[] }> = []
-  private static debug = process.env.NODE_ENV === 'development' || process.env.TEDRED_DEBUG === 'true'
+  private static debug = process.env.NODE_ENV === 'development' || process.env.BUILDLISH_DEBUG === 'true'
 
   static getModelDependencies(modelClass: typeof BaseModel): string[] {
     const dependencies: string[] = []
@@ -84,6 +120,9 @@ export abstract class BaseModel<_T = unknown> {
     }
 
     this.models.set(tableName, modelClass)
+
+    // Apply any pending extensions from modules that loaded earlier
+    ModelRegistry.applyPendingExtensions(tableName)
 
     // Add to creation queue with dependencies
     const dependencies = this.getModelDependencies(modelClass)
@@ -166,7 +205,8 @@ export abstract class BaseModel<_T = unknown> {
       }
     }
 
-    if (this.options.multiTenant !== false) {
+    const strategy = appConfig.get('TENANT_STRATEGY')
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       record.tenant_id = tenantId
     }
 
@@ -206,11 +246,12 @@ export abstract class BaseModel<_T = unknown> {
 
     // Build INSERT query
     const fields = Object.keys(record)
+    const columns = fields.map(f => this.toColumnName(f))
     const values = Object.values(record)
     const placeholders = fields.map((_, i) => `$${i + 1}`).join(', ')
 
     const sql = `
-      INSERT INTO ${tableName} (${fields.join(', ')})
+      INSERT INTO ${tableName} (${columns.join(', ')})
       VALUES (${placeholders})
       RETURNING *
     `
@@ -261,7 +302,8 @@ export abstract class BaseModel<_T = unknown> {
     let sql = `SELECT * FROM ${tableName} WHERE id = $1`
     const params: any[] = [id]
 
-    if (this.options.multiTenant !== false) {
+    const strategy = appConfig.getTenantStrategy()
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       sql += ` AND tenant_id = $2`
       params.push(TenantContext.getTenantId())
     }
@@ -327,12 +369,14 @@ export abstract class BaseModel<_T = unknown> {
       sql += '*'
     }
 
-    sql += ` FROM ${tableName}`
+    sql += ` FROM "${tableName}"`
+    const joinClauses: string[] = []
 
     // Build WHERE clause
     const whereClauses: string[] = []
 
-    if (this.options.multiTenant !== false) {
+    const strategy = appConfig.get('TENANT_STRATEGY')
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       paramCount++
       whereClauses.push(`tenant_id = $${paramCount}`)
       params.push(TenantContext.getTenantId())
@@ -344,18 +388,38 @@ export abstract class BaseModel<_T = unknown> {
 
     if (options.where) {
       for (const [field, value] of Object.entries(options.where)) {
+        const col = this.toColumnName(field)
         paramCount++
         if (value === null) {
-          whereClauses.push(`${field} IS NULL`)
+          whereClauses.push(`${col} IS NULL`)
         } else if (Array.isArray(value)) {
           const placeholders = value.map((_, i) => `$${paramCount + i}`).join(', ')
-          whereClauses.push(`${field} IN (${placeholders})`)
+          whereClauses.push(`${col} IN (${placeholders})`)
           params.push(...value)
           paramCount += value.length - 1
         } else {
-          whereClauses.push(`${field} = $${paramCount}`)
+          whereClauses.push(`${col} = $${paramCount}`)
           params.push(value)
         }
+      }
+    }
+
+    // Domain expression: full operator support, boolean logic, JOINs
+    if (options.domain) {
+      const domainResult = DomainEngine.toSQL(
+        options.domain,
+        tableName,
+        this.buildDomainContext(),
+        paramCount,
+        (t: string) => ModelRegistry.get(t) as any
+      )
+      if (domainResult.where && domainResult.where !== '1=1') {
+        whereClauses.push(`(${domainResult.where})`)
+        params.push(...domainResult.params)
+        paramCount = domainResult.paramOffset
+      }
+      if (domainResult.joins.length > 0) {
+        joinClauses.push(...domainResult.joins)
       }
     }
 
@@ -384,6 +448,11 @@ export abstract class BaseModel<_T = unknown> {
       }
     }
 
+    // Inject JOINs (from domain dot-notation)
+    if (joinClauses.length > 0) {
+      sql += ' ' + joinClauses.join(' ')
+    }
+
     if (whereClauses.length > 0) {
       sql += ` WHERE ${whereClauses.join(' AND ')}`
     }
@@ -397,8 +466,9 @@ export abstract class BaseModel<_T = unknown> {
     if (options.having) {
       const havingClauses: string[] = []
       for (const [field, value] of Object.entries(options.having)) {
+        const col = this.toColumnName(field)
         paramCount++
-        havingClauses.push(`${field} = $${paramCount}`)
+        havingClauses.push(`${col} = $${paramCount}`)
         params.push(value)
       }
       sql += ` HAVING ${havingClauses.join(' AND ')}`
@@ -407,10 +477,29 @@ export abstract class BaseModel<_T = unknown> {
     // Add ORDER BY
     if (options.orderBy) {
       if (Array.isArray(options.orderBy)) {
-        sql += ` ORDER BY ${options.orderBy.join(', ')}`
+        const clauses = options.orderBy.map((item: any) => {
+          if (typeof item === 'string') {
+            // Support '-field' shorthand for DESC ordering (e.g. '-created_at')
+            if (item.startsWith('-')) return `${this.toColumnName(item.slice(1))} DESC`
+            return this.toColumnName(item)
+          }
+          if (item && typeof item === 'object' && item.field) {
+            const rawField = item.field.startsWith('-') ? item.field.slice(1) : item.field
+            const f = this.toColumnName(rawField)
+            const dir = item.field.startsWith('-') ? 'DESC' : (item.direction || 'ASC')
+            return `${f} ${dir.toUpperCase()}`
+          }
+          return String(item)
+        })
+        sql += ` ORDER BY ${clauses.join(', ')}`
       } else {
         const orderClauses = Object.entries(options.orderBy)
-          .map(([field, direction]) => `${field} ${direction.toUpperCase()}`)
+          .map(([field, direction]) => {
+            const rawField = field.startsWith('-') ? field.slice(1) : field
+            const f = this.toColumnName(rawField)
+            const dir = field.startsWith('-') ? 'DESC' : (direction as string)
+            return `${f} ${dir.toUpperCase()}`
+          })
         sql += ` ORDER BY ${orderClauses.join(', ')}`
       }
     }
@@ -468,6 +557,7 @@ export abstract class BaseModel<_T = unknown> {
     data = await FieldSecurity.filterWriteFields(data as any, this.schema) as Partial<T>
 
     const tableName = this.getTableName()
+    const strategy = appConfig.getTenantStrategy()
     const tenantId = TenantContext.getTenantId()
     const userId = TenantContext.getUserId()
 
@@ -551,23 +641,24 @@ export abstract class BaseModel<_T = unknown> {
     const values = Object.values(updateData)
     let paramCount = 2
 
-    if (this.options.multiTenant !== false) {
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       paramCount = 3
     }
 
     const setClauses = fields.map((field, i) => {
+      const col = this.toColumnName(field)
       if (translateMergeFields.includes(field)) {
         // Merge only the current locale into existing JSONB:
         // jsonb_set(COALESCE(field, '{}'), '{en_US}', to_jsonb($N::text))
-        return `${field} = jsonb_set(COALESCE(${field}, '{}'::jsonb), '{${locale}}', to_jsonb($${paramCount + i}::text))`
+        return `${col} = jsonb_set(COALESCE(${col}, '{}'::jsonb), '{${locale}}', to_jsonb($${paramCount + i}::text))`
       }
-      return `${field} = $${paramCount + i}`
+      return `${col} = $${paramCount + i}`
     }).join(', ')
 
     let sql = `UPDATE ${tableName} SET ${setClauses} WHERE id = $1`
     const params = [id]
 
-    if (this.options.multiTenant !== false) {
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       sql += ` AND tenant_id = $2`
       params.push(tenantId)
     }
@@ -646,7 +737,8 @@ export abstract class BaseModel<_T = unknown> {
 
       sql += ` WHERE id = $1`
 
-      if (this.options.multiTenant !== false) {
+      const strategy = appConfig.get('TENANT_STRATEGY')
+      if (strategy === 'row' && this.options.multiTenant !== false) {
         sql += ` AND tenant_id = $${params.length + 1}`
         params.push(tenantId)
       }
@@ -654,7 +746,8 @@ export abstract class BaseModel<_T = unknown> {
       // Hard delete
       sql = `DELETE FROM ${tableName} WHERE id = $1`
 
-      if (this.options.multiTenant !== false) {
+      const strategy = appConfig.get('TENANT_STRATEGY')
+      if (strategy === 'row' && this.options.multiTenant !== false) {
         sql += ` AND tenant_id = $2`
         params.push(tenantId)
       }
@@ -694,7 +787,7 @@ export abstract class BaseModel<_T = unknown> {
 
   // Additional query methods
 
-  static async count(where?: Record<string, any>): Promise<number> {
+  static async count(where?: Record<string, any>, domain?: import('../domain/types').Domain): Promise<number> {
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'read')
@@ -704,10 +797,12 @@ export abstract class BaseModel<_T = unknown> {
     const params: any[] = []
     let paramCount = 0
 
-    let sql = `SELECT COUNT(*) as count FROM ${tableName}`
+    let sql = `SELECT COUNT(*) as count FROM "${tableName}"`
+    const joinClauses: string[] = []
     const whereClauses: string[] = []
 
-    if (this.options.multiTenant !== false) {
+    const strategy = appConfig.get('TENANT_STRATEGY')
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       paramCount++
       whereClauses.push(`tenant_id = $${paramCount}`)
       params.push(TenantContext.getTenantId())
@@ -719,9 +814,29 @@ export abstract class BaseModel<_T = unknown> {
 
     if (where) {
       for (const [field, value] of Object.entries(where)) {
+        const col = this.toColumnName(field)
         paramCount++
-        whereClauses.push(`${field} = $${paramCount}`)
+        whereClauses.push(`${col} = $${paramCount}`)
         params.push(value)
+      }
+    }
+
+    // Domain expression support
+    if (domain) {
+      const domainResult = DomainEngine.toSQL(
+        domain,
+        tableName,
+        this.buildDomainContext(),
+        paramCount,
+        (t: string) => ModelRegistry.get(t) as any
+      )
+      if (domainResult.where && domainResult.where !== '1=1') {
+        whereClauses.push(`(${domainResult.where})`)
+        params.push(...domainResult.params)
+        paramCount = domainResult.paramOffset
+      }
+      if (domainResult.joins.length > 0) {
+        joinClauses.push(...domainResult.joins)
       }
     }
 
@@ -734,12 +849,167 @@ export abstract class BaseModel<_T = unknown> {
       }
     }
 
+    if (joinClauses.length > 0) {
+      sql += ' ' + joinClauses.join(' ')
+    }
+
     if (whereClauses.length > 0) {
       sql += ` WHERE ${whereClauses.join(' AND ')}`
     }
 
     const result = await db.getOne<{ count: string }>(sql, params)
     return parseInt(result?.count || '0')
+  }
+
+  /**
+   * Aggregate data with GROUP BY and measure functions (count, sum, avg, min, max).
+   * Respects ACL, multi-tenancy, soft delete, domain expressions, and record rules.
+   */
+  static async aggregate(options: {
+    groupBy?: string[]
+    measures: Array<{ field: string; fn: 'count' | 'sum' | 'avg' | 'min' | 'max'; alias?: string }>
+    domain?: import('../domain/types').Domain
+    where?: Record<string, any>
+    limit?: number
+    orderBy?: string
+  }): Promise<{ rows: any[]; total?: Record<string, any> }> {
+    if (this.options.acl !== false) {
+      AccessControl.enforce(this.getTableName(), 'read')
+    }
+
+    const tableName = this.getTableName()
+    const schema = (this as any).schema || {}
+    const VALID_FNS = new Set(['count', 'sum', 'avg', 'min', 'max'])
+
+    // Validate measures
+    for (const m of options.measures) {
+      if (!VALID_FNS.has(m.fn)) throw new ApiValidationError(`Invalid aggregate function: ${m.fn}`)
+      if (m.fn !== 'count' && !schema[m.field]) {
+        throw new ApiValidationError(`Unknown field: ${m.field}`)
+      }
+    }
+
+    // Validate groupBy fields
+    if (options.groupBy) {
+      for (const g of options.groupBy) {
+        if (!schema[g]) throw new ApiValidationError(`Unknown groupBy field: ${g}`)
+      }
+    }
+
+    // Build SELECT clause
+    const selectParts: string[] = []
+    if (options.groupBy && options.groupBy.length > 0) {
+      for (const g of options.groupBy) {
+        selectParts.push(`"${tableName}".${g}`)
+      }
+    }
+    for (const m of options.measures) {
+      const alias = m.alias || `${m.fn}_${m.field}`
+      if (m.fn === 'count') {
+        selectParts.push(`COUNT("${tableName}".${m.field}) AS "${alias}"`)
+      } else {
+        selectParts.push(`${m.fn.toUpperCase()}("${tableName}".${m.field}) AS "${alias}"`)
+      }
+    }
+
+    const params: any[] = []
+    let paramCount = 0
+    const joinClauses: string[] = []
+    const whereClauses: string[] = []
+
+    // Multi-tenancy
+    const strategy = appConfig.getTenantStrategy()
+    if (strategy === 'row' && this.options.multiTenant !== false) {
+      paramCount++
+      whereClauses.push(`"${tableName}".tenant_id = $${paramCount}`)
+      params.push(TenantContext.getTenantId())
+    }
+
+    // Soft delete
+    if (this.options.softDelete !== false || (this as any).options?.paranoid) {
+      whereClauses.push(`"${tableName}".deleted_at IS NULL`)
+    }
+
+    // Simple where
+    if (options.where) {
+      for (const [field, value] of Object.entries(options.where)) {
+        const col = this.toColumnName(field)
+        paramCount++
+        whereClauses.push(`"${tableName}".${col} = $${paramCount}`)
+        params.push(value)
+      }
+    }
+
+    // Domain expression
+    if (options.domain) {
+      const domainResult = DomainEngine.toSQL(
+        options.domain, tableName, this.buildDomainContext(), paramCount,
+        (t: string) => ModelRegistry.get(t) as any
+      )
+      if (domainResult.where && domainResult.where !== '1=1') {
+        whereClauses.push(`(${domainResult.where})`)
+        params.push(...domainResult.params)
+        paramCount = domainResult.paramOffset
+      }
+      if (domainResult.joins.length > 0) {
+        joinClauses.push(...domainResult.joins)
+      }
+    }
+
+    // Record rules
+    if (this.options.acl !== false) {
+      const rr = await RecordRuleEngine.evaluate(tableName, 'read', paramCount)
+      if (rr.whereClauses.length > 0) {
+        whereClauses.push(...rr.whereClauses)
+        params.push(...rr.params)
+      }
+    }
+
+    // Assemble SQL
+    let sql = `SELECT ${selectParts.join(', ')} FROM "${tableName}"`
+    if (joinClauses.length > 0) sql += ' ' + joinClauses.join(' ')
+    if (whereClauses.length > 0) sql += ` WHERE ${whereClauses.join(' AND ')}`
+
+    if (options.groupBy && options.groupBy.length > 0) {
+      sql += ` GROUP BY ${options.groupBy.map(g => `"${tableName}".${g}`).join(', ')}`
+    }
+
+    // Order by first measure desc by default
+    const firstMeasure = options.measures[0]!
+    const defaultAlias = firstMeasure.alias || `${firstMeasure.fn}_${firstMeasure.field}`
+    if (options.orderBy) {
+      const isDesc = options.orderBy.includes('desc')
+      if (options.orderBy.includes('label')) {
+        const groupField = options.groupBy?.[0]
+        if (groupField) sql += ` ORDER BY "${tableName}".${groupField} ${isDesc ? 'DESC' : 'ASC'}`
+      } else {
+        sql += ` ORDER BY "${defaultAlias}" ${isDesc ? 'DESC' : 'ASC'}`
+      }
+    } else if (options.groupBy && options.groupBy.length > 0) {
+      sql += ` ORDER BY "${defaultAlias}" DESC`
+    }
+
+    if (options.limit) sql += ` LIMIT ${Math.min(options.limit, 500)}`
+
+    const rows = await db.getMany<Record<string, any>>(sql, params)
+
+    // Grand totals (when groupBy is present)
+    let total: Record<string, any> | undefined
+    if (options.groupBy && options.groupBy.length > 0) {
+      const totalSelect = options.measures.map(m => {
+        const alias = m.alias || `${m.fn}_${m.field}`
+        if (m.fn === 'count') return `COUNT("${tableName}".${m.field}) AS "${alias}"`
+        return `${m.fn.toUpperCase()}("${tableName}".${m.field}) AS "${alias}"`
+      }).join(', ')
+
+      let totalSql = `SELECT ${totalSelect} FROM "${tableName}"`
+      if (joinClauses.length > 0) totalSql += ' ' + joinClauses.join(' ')
+      if (whereClauses.length > 0) totalSql += ` WHERE ${whereClauses.join(' AND ')}`
+
+      total = await db.getOne<Record<string, any>>(totalSql, params) ?? undefined
+    }
+
+    return { rows, total }
   }
 
   static async exists(where: Record<string, any>): Promise<boolean> {
@@ -762,7 +1032,8 @@ export abstract class BaseModel<_T = unknown> {
 
     let sql = `UPDATE ${tableName} SET deleted_at = NULL WHERE id = $1`
 
-    if (this.options.multiTenant !== false) {
+    const strategy = appConfig.getTenantStrategy()
+    if (strategy === 'row' && this.options.multiTenant !== false) {
       sql += ` AND tenant_id = $2`
       params.push(TenantContext.getTenantId())
     }
@@ -776,8 +1047,25 @@ export abstract class BaseModel<_T = unknown> {
     await db.execute(`TRUNCATE TABLE ${tableName} CASCADE`)
   }
 
-  // Server action execution
+  // Server action execution — now DB-driven via Action model
 
+  /**
+   * Call a static method on this model by name.
+   * Used by the dynamic action handler to dispatch server actions.
+   * Group/state checks are done by the handler before calling this.
+   */
+  static async callMethod(methodName: string, ids: string[], params?: Record<string, any>): Promise<any> {
+    const method = (this as any)[methodName]
+    if (typeof method !== 'function') {
+      throw new ApiValidationError(`Method not found on model: ${methodName}`)
+    }
+    return method.call(this, ids, params)
+  }
+
+  /**
+   * @deprecated Use DB-driven actions + callMethod() instead.
+   * Kept for backward compatibility during migration.
+   */
   static async executeAction(actionName: string, ids: string[], params?: Record<string, any>): Promise<any> {
     const actionDef = this.actions[actionName]
     if (!actionDef) {
@@ -808,5 +1096,20 @@ export abstract class BaseModel<_T = unknown> {
     }
 
     return method.call(this, ids, params)
+  }
+
+  /** Build domain context from the current tenant for variable resolution. */
+  private static buildDomainContext() {
+    const tenant = TenantContext.getCurrentTenant()
+    return {
+      userId: tenant?.userId,
+      companyId: tenant?.companyId,
+      departmentId: tenant?.departmentId,
+      branchId: tenant?.branchId,
+      tenantId: tenant?.tenantId,
+      groups: tenant?.groups,
+      locale: tenant?.locale,
+      now: new Date(),
+    }
   }
 }

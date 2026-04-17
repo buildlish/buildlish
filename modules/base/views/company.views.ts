@@ -4,6 +4,7 @@ export const companyViews = [
     definition: {
       id: 'company.list', name: 'Companies', type: 'list', model: 'Company',
       fields: {
+        logo: { type: 'text', widget: 'image', string: 'Logo' },
         code: { type: 'string', string: 'Code' },
         name: { type: 'string', string: 'Name' },
         type: { type: 'enum', string: 'Type' },
@@ -13,7 +14,7 @@ export const companyViews = [
         phone: { type: 'phone', string: 'Phone' },
         website: { type: 'url', string: 'Website' },
       },
-      search: true, create: true, edit: true, delete: true,
+      search: true, create: true, edit: true, delete: true, export: true,
       filters: [
         { id: 'active', name: 'Active', domain: [['status','=','active']], default: true },
         { id: 'inactive', name: 'Inactive', domain: [['status','=','inactive']] },
@@ -27,6 +28,7 @@ export const companyViews = [
     definition: {
       id: 'company.form', name: 'Company', type: 'form', model: 'Company', edit: true,
       fields: {
+        logo: { type: 'text', widget: 'image', string: 'Logo', size: 'lg' },
         code: { type: 'string', string: 'Code', required: true },
         name: { type: 'string', string: 'Company Name', required: true },
         legalName: { type: 'string', string: 'Legal Name' },
@@ -44,16 +46,17 @@ export const companyViews = [
         email: { type: 'email', string: 'Email' },
         phone: { type: 'phone', string: 'Phone' },
         fax: { type: 'string', string: 'Fax' },
-        defaultCurrency: { type: 'string', string: 'Default Currency' },
-        defaultLanguage: { type: 'string', string: 'Default Language' },
+        defaultCurrencyId: { type: 'many2one', string: 'Default Currency', relation: 'currencies' },
+        defaultLanguageId: { type: 'many2one', string: 'Default Language', relation: 'languages' },
         timezone: { type: 'string', string: 'Timezone' },
         foundedDate: { type: 'date', string: 'Founded Date' },
         incorporationDate: { type: 'date', string: 'Incorporation Date' },
+        languageIds: { type: 'many2many', widget: 'many2many_tags', string: 'Active Languages', relation: 'languages', displayField: 'name', secondaryField: 'isoCode', domain: [['status', '=', 'active']] },
         chatter: { widget: 'chatter' },
       },
       layout: {
         header: [
-          { columns: 2, fields: ['code', 'name', 'legalName', 'tradeName', 'type', 'status'] }
+          { columns: 2, fields: ['logo', 'code', 'name', 'legalName', 'tradeName', 'type', 'status'] }
         ],
         tabs: [
           { name: 'General', groups: [
@@ -63,9 +66,13 @@ export const companyViews = [
           { name: 'Contact', groups: [
             { columns: 2, fields: ['email', 'phone', 'fax', 'website'] },
           ]},
+          { name: 'Languages', groups: [
+            { string: 'Default', columns: 2, fields: ['defaultLanguageId'] },
+            { string: 'Active Languages', columns: 1, fields: ['languageIds'] },
+          ]},
           { name: 'Settings', groups: [
             { string: 'Legal', columns: 2, fields: ['registrationNumber', 'taxId', 'vatNumber'] },
-            { string: 'Defaults', columns: 2, fields: ['defaultCurrency', 'defaultLanguage', 'timezone'] },
+            { string: 'Defaults', columns: 2, fields: ['defaultCurrencyId', 'timezone'] },
           ]},
         ],
         footer: [

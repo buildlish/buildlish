@@ -39,23 +39,23 @@ export class AuthService {
   generateToken(payload: TokenPayload): string {
     return jwt.sign(payload, this.secret, {
       expiresIn: this.expiresIn as any,
-      issuer: 'tedred-erp',
-      audience: 'tedred-erp-api'
+      issuer: 'buildlish',
+      audience: 'buildlish-api'
     })
   }
 
   generateRefreshToken(userId: string): string {
     return jwt.sign({ userId, type: 'refresh' }, this.secret, {
       expiresIn: '30d',
-      issuer: 'tedred-erp'
+      issuer: 'buildlish'
     })
   }
 
   verifyToken(token: string): TokenPayload {
     try {
       const decoded = jwt.verify(token, this.secret, {
-        issuer: 'tedred-erp',
-        audience: 'tedred-erp-api'
+        issuer: 'buildlish',
+        audience: 'buildlish-api'
       }) as TokenPayload
 
       const validated = tokenPayloadSchema.parse(decoded)
@@ -68,7 +68,7 @@ export class AuthService {
   verifyRefreshToken(token: string): { userId: string } {
     try {
       const decoded = jwt.verify(token, this.secret, {
-        issuer: 'tedred-erp'
+        issuer: 'buildlish'
       }) as any
 
       if (decoded.type !== 'refresh') {

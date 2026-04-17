@@ -99,7 +99,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
   const handleFileSelect = useCallback(async (selectedFile: File) => {
     const ext = selectedFile.name.split('.').pop()?.toLowerCase()
     if (!ext || !['xlsx', 'csv'].includes(ext)) {
-      toast.error('Only .xlsx and .csv files are supported')
+      toast.error(t('base.import.invalid_format'))
       return
     }
 
@@ -137,7 +137,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
 
       setStep('map')
     } catch (error: any) {
-      toast.error(error.message || 'Failed to preview file')
+      toast.error(error.message || t('base.import.preview_failed'))
       setFile(null)
     } finally {
       setLoading(false)
@@ -214,11 +214,11 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
       setStep('result')
 
       if (json.data.imported > 0) {
-        toast.success(`${json.data.imported} records imported successfully`)
+        toast.success(t('base.import.import_success', { count: String(json.data.imported) }))
         onComplete?.()
       }
     } catch (error: any) {
-      toast.error(error.message || 'Import failed')
+      toast.error(error.message || t('base.import.import_failed'))
     } finally {
       setLoading(false)
     }
@@ -237,11 +237,11 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
     <div className="space-y-4">
       {/* Step indicator */}
       <div className="flex items-center gap-2 mb-4">
-        <StepBadge num={1} label="Upload" active={step === 'upload'} done={step !== 'upload'} />
+        <StepBadge num={1} label={t('base.import.upload')} active={step === 'upload'} done={step !== 'upload'} />
         <ArrowRight className="h-4 w-4 text-muted-foreground" />
-        <StepBadge num={2} label="Map Columns" active={step === 'map'} done={step === 'result'} />
+        <StepBadge num={2} label={t('base.import.map_columns')} active={step === 'map'} done={step === 'result'} />
         <ArrowRight className="h-4 w-4 text-muted-foreground" />
-        <StepBadge num={3} label="Results" active={step === 'result'} done={false} />
+        <StepBadge num={3} label={t('base.import.results')} active={step === 'result'} done={false} />
       </div>
 
       {/* Step 1: Upload */}
@@ -268,15 +268,15 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
               {loading ? (
                 <div className="space-y-3">
                   <Loader2 className="h-12 w-12 mx-auto text-primary animate-spin" />
-                  <p className="text-sm text-muted-foreground">Analyzing file...</p>
+                  <p className="text-sm text-muted-foreground">{t('base.import.analyzing')}</p>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <FileUp className="h-12 w-12 mx-auto text-muted-foreground/50" />
                   <div>
-                    <p className="font-medium">Drop your file here or click to browse</p>
+                    <p className="font-medium">{t('base.import.drop_hint')}</p>
                     <p className="text-sm text-muted-foreground mt-1">
-                      Supports Excel (.xlsx) and CSV (.csv) files
+                      {t('base.import.supported_formats')}
                     </p>
                   </div>
                 </div>
@@ -294,12 +294,12 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
             <div className="flex items-center gap-2">
               <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
               <span className="text-sm font-medium">{file?.name}</span>
-              <Badge variant="secondary">{preview.totalRows} rows</Badge>
-              <Badge variant="outline">{preview.headers.length} columns</Badge>
+              <Badge variant="secondary">{preview.totalRows}</Badge>
+              <Badge variant="outline">{preview.headers.length}</Badge>
             </div>
             <div className="flex items-center gap-2">
               <Badge variant={mappedCount > 0 ? 'default' : 'secondary'}>
-                {mappedCount} mapped
+                {t('base.import.mapped', { count: String(mappedCount) })}
               </Badge>
             </div>
           </div>
@@ -308,7 +308,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
           {missingRequired.length > 0 && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Missing required fields</AlertTitle>
+              <AlertTitle>{t('base.import.missing_required')}</AlertTitle>
               <AlertDescription>
                 {missingRequired.map(f => f.field).join(', ')}
               </AlertDescription>
@@ -321,10 +321,10 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[200px]">Source Column</TableHead>
-                    <TableHead>Target Field</TableHead>
-                    <TableHead className="w-[100px]">Type</TableHead>
-                    <TableHead className="w-[200px]">Sample Values</TableHead>
+                    <TableHead className="w-[200px]">{t('base.import.source_column')}</TableHead>
+                    <TableHead>{t('base.import.target_field')}</TableHead>
+                    <TableHead className="w-[100px]">{t('base.field.type')}</TableHead>
+                    <TableHead className="w-[200px]">{t('base.import.sample_values')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -349,7 +349,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="__skip__">
-                                <span className="text-muted-foreground">-- Skip --</span>
+                                <span className="text-muted-foreground">{t('base.import.skip')}</span>
                               </SelectItem>
                               {preview.modelFields.map(field => (
                                 <SelectItem key={field.field} value={field.field}>
@@ -383,7 +383,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
           {preview.sampleRows.length > 0 && mappedCount > 0 && (
             <Card>
               <CardContent className="pt-4">
-                <p className="text-sm font-medium mb-2">Preview (first {Math.min(preview.sampleRows.length, 3)} rows)</p>
+                <p className="text-sm font-medium mb-2">{t('base.import.preview_rows', { count: String(Math.min(preview.sampleRows.length, 3)) })}</p>
                 <div className="overflow-auto">
                   <Table>
                     <TableHeader>
@@ -417,7 +417,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
           <div className="flex items-center justify-between">
             <Button variant="outline" onClick={handleReset}>
               <ArrowLeft className="h-4 w-4" />
-              Back
+              {t('base.action.back')}
             </Button>
             <Button
               onClick={handleImport}
@@ -428,7 +428,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
               ) : (
                 <Upload className="h-4 w-4" />
               )}
-              Import {preview.totalRows} rows
+              {t('base.import.import_rows', { count: String(preview.totalRows) })}
             </Button>
           </div>
         </>
@@ -443,15 +443,15 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div>
                   <div className="text-2xl font-bold text-green-600">{result.imported}</div>
-                  <div className="text-sm text-muted-foreground">Imported</div>
+                  <div className="text-sm text-muted-foreground">{t('base.import.imported')}</div>
                 </div>
                 <div>
                   <div className="text-2xl font-bold text-yellow-600">{result.skipped}</div>
-                  <div className="text-sm text-muted-foreground">Skipped</div>
+                  <div className="text-sm text-muted-foreground">{t('base.import.skipped')}</div>
                 </div>
                 <div>
                   <div className="text-2xl font-bold text-red-600">{result.errors.length}</div>
-                  <div className="text-sm text-muted-foreground">Errors</div>
+                  <div className="text-sm text-muted-foreground">{t('base.import.errors')}</div>
                 </div>
               </div>
               <Progress
@@ -459,7 +459,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
                 className="mt-4"
               />
               <p className="text-xs text-muted-foreground text-center mt-2">
-                {result.imported} of {result.total} rows imported successfully
+                {t('base.import.success_count', { imported: String(result.imported), total: String(result.total) })}
               </p>
             </CardContent>
           </Card>
@@ -468,9 +468,9 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
           {result.imported > 0 && result.errors.length === 0 && (
             <Alert>
               <CheckCircle2 className="h-4 w-4 text-green-600" />
-              <AlertTitle>Import Successful</AlertTitle>
+              <AlertTitle>{t('base.import.success_title')}</AlertTitle>
               <AlertDescription>
-                All {result.imported} records were imported successfully.
+                {t('base.import.success_all', { count: String(result.imported) })}
               </AlertDescription>
             </Alert>
           )}
@@ -481,15 +481,15 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
               <CardContent className="pt-4">
                 <div className="flex items-center gap-2 mb-3">
                   <XCircle className="h-4 w-4 text-destructive" />
-                  <p className="text-sm font-medium">Errors ({result.errors.length})</p>
+                  <p className="text-sm font-medium">{t('base.import.errors_count', { count: String(result.errors.length) })}</p>
                 </div>
                 <div className="overflow-auto max-h-[300px]">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-[80px]">Row</TableHead>
-                        <TableHead className="w-[150px]">Field</TableHead>
-                        <TableHead>Message</TableHead>
+                        <TableHead className="w-[80px]">{t('base.import.row')}</TableHead>
+                        <TableHead className="w-[150px]">{t('base.import.field')}</TableHead>
+                        <TableHead>{t('base.import.message')}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -504,7 +504,7 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
                   </Table>
                   {result.errors.length > 50 && (
                     <p className="text-xs text-muted-foreground text-center py-2">
-                      ... and {result.errors.length - 50} more errors
+                      {t('base.import.more_errors', { count: String(result.errors.length - 50) })}
                     </p>
                   )}
                 </div>
@@ -515,11 +515,11 @@ export const ImportView: React.FC<ImportViewProps> = ({ model, token, onComplete
           {/* Actions */}
           <div className="flex items-center justify-between">
             <Button variant="outline" onClick={handleReset}>
-              Import Another File
+              {t('base.import.another_file')}
             </Button>
             {onClose && (
               <Button onClick={onClose}>
-                Done
+                {t('base.import.done')}
               </Button>
             )}
           </div>

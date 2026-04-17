@@ -1,4 +1,4 @@
-import { ModelRegistry, logger, websocketService, db } from '@tedred/core'
+import { ModelRegistry, logger, websocketService, db } from '@buildlish/core'
 
 export class MailService {
   static async postMessage(opts: {
@@ -135,7 +135,7 @@ export class MailService {
 
       if (followerIds.length === 0) return
 
-      const { NotificationService } = await import('@tedred/module-notification')
+      const { NotificationService } = await import('@buildlish/module-notification')
 
       await NotificationService.createForUsers(followerIds, {
         title: `New message on ${model}`,

@@ -1,4 +1,4 @@
--- Create database schema for Tedred ERP
+-- Create database schema for Buildlish
 -- This script creates the basic tables needed for authentication and tenant functionality
 
 -- Companies table (Master tenant table)
@@ -92,7 +92,7 @@ CREATE INDEX IF NOT EXISTS idx_companies_code ON companies(code);
 
 -- Insert default company
 INSERT INTO companies (code, name, email, status)
-VALUES ('DEFAULT', 'Tedred Technologies', 'info@tedred.com', 'active')
+VALUES ('DEFAULT', 'Buildlish Technologies', 'info@buildlish.com', 'active')
 ON CONFLICT (code) DO NOTHING;
 
 -- Get the company ID for the default company
@@ -118,7 +118,7 @@ BEGIN
     )
     VALUES (
         'admin',
-        'admin@tedred.com',
+        'admin@buildlish.com',
         '$2b$10$rQZ9J8yFwXkF5kYzqFqPNO8VfgZ/QJYwQW6YvY8kQ9wY5QJYwQW6Y', -- 'admin123'
         'System',
         'Administrator',
@@ -146,7 +146,7 @@ BEGIN
     )
     VALUES (
         'user',
-        'user@tedred.com',
+        'user@buildlish.com',
         '$2b$10$rQZ9J8yFwXkF5kYzqFqPNO8VfgZ/QJYwQW6YvY8kQ9wY5QJYwQW6Y', -- 'admin123'
         'Test',
         'User',

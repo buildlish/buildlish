@@ -2,11 +2,11 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
-    container_name: tedred-postgres
+    container_name: buildlish-postgres
     environment:
-      POSTGRES_DB: tedred_erp
-      POSTGRES_USER: tedred
-      POSTGRES_PASSWORD: tedred_secret_2024
+      POSTGRES_DB: buildlish
+      POSTGRES_USER: buildlish
+      POSTGRES_PASSWORD: buildlish_secret_2024
       PGDATA: /data/postgres
     volumes:
       - postgres_data:/data/postgres
@@ -14,10 +14,10 @@ services:
     ports:
       - "5432:5432"
     networks:
-      - tedred-network
+      - buildlish-network
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tedred"]
+      test: ["CMD-SHELL", "pg_isready -U buildlish"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -25,13 +25,13 @@ services:
   # Redis Cache
   redis:
     image: redis:7-alpine
-    container_name: tedred-redis
+    container_name: buildlish-redis
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     networks:
-      - tedred-network
+      - buildlish-network
     restart: unless-stopped
     command: redis-server --appendonly yes
     healthcheck:
@@ -43,17 +43,17 @@ services:
   # MinIO (S3-compatible storage)
   minio:
     image: minio/minio:latest
-    container_name: tedred-minio
+    container_name: buildlish-minio
     ports:
       - "9000:9000"
       - "9001:9001"
     environment:
-      MINIO_ROOT_USER: tedred_admin
-      MINIO_ROOT_PASSWORD: tedred_secret_2024
+      MINIO_ROOT_USER: buildlish_admin
+      MINIO_ROOT_PASSWORD: buildlish_secret_2024
     volumes:
       - minio_data:/data
     networks:
-      - tedred-network
+      - buildlish-network
     restart: unless-stopped
     command: server /data --console-address ":9001"
     healthcheck:
@@ -65,54 +65,54 @@ services:
   # Mailhog (Email testing)
   mailhog:
     image: mailhog/mailhog:latest
-    container_name: tedred-mailhog
+    container_name: buildlish-mailhog
     ports:
       - "1025:1025"  # SMTP
       - "8025:8025"  # Web UI
     networks:
-      - tedred-network
+      - buildlish-network
     restart: unless-stopped
 
   # PgAdmin (PostgreSQL GUI)
   pgadmin:
     image: dpage/pgadmin4:latest
-    container_name: tedred-pgadmin
+    container_name: buildlish-pgadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@tedred.com
+      PGADMIN_DEFAULT_EMAIL: admin@buildlish.com
       PGADMIN_DEFAULT_PASSWORD: admin
       PGADMIN_CONFIG_SERVER_MODE: 'False'
     ports:
       - "5050:80"
     networks:
-      - tedred-network
+      - buildlish-network
     restart: unless-stopped
     depends_on:
       - postgres
     volumes:
       - pgadmin_data:/var/lib/pgadmin
 
-  # Tedred ERP Application
+  # Buildlish Application
   app:
     build:
       context: .
       target: development
-    container_name: tedred-app
+    container_name: buildlish-app
     ports:
       - "3001:3000"
       - "5173:5173"
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://tedred:tedred_secret_2024@postgres:5432/tedred_erp
+      DATABASE_URL: postgresql://buildlish:buildlish_secret_2024@postgres:5432/buildlish
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: tedred_jwt_secret_key_2024_very_secure
-      SESSION_SECRET: tedred_session_secret_key_2024_very_secure
-      ENCRYPTION_KEY: tedred_encryption_key_2024_secure_32chars!
+      JWT_SECRET: buildlish_jwt_secret_key_2024_very_secure
+      SESSION_SECRET: buildlish_session_secret_key_2024_very_secure
+      ENCRYPTION_KEY: buildlish_encryption_key_2024_secure_32chars!
       SMTP_HOST: mailhog
       SMTP_PORT: 1025
       S3_ENDPOINT: http://minio:9000
-      S3_ACCESS_KEY: tedred_admin
-      S3_SECRET_KEY: tedred_secret_2024
-      S3_BUCKET: tedred-storage
+      S3_ACCESS_KEY: buildlish_admin
+      S3_SECRET_KEY: buildlish_secret_2024
+      S3_BUCKET: buildlish-storage
       ADDONS_PATH: /app/addons
     volumes:
       - ./:/app
@@ -120,7 +120,7 @@ services:
       - /app/.pnpm-store
       - ./addons:/app/addons
     networks:
-      - tedred-network
+      - buildlish-network
     restart: unless-stopped
     depends_on:
       postgres:
@@ -130,7 +130,7 @@ services:
     command: sh -c "pnpm install && pnpm dev"
 
 networks:
-  tedred-network:
+  buildlish-network:
     driver: bridge
 
 volumes:

@@ -1,6 +1,6 @@
 # Web Module
 
-The Web module provides a comprehensive view system for Tedred ERP with support for multiple view types and full customization.
+The Web module provides a comprehensive view system for Buildlish with support for multiple view types and full customization.
 
 ## View Types
 
@@ -94,14 +94,14 @@ const myView: ViewDefinition = {
 
 ### Registering a View
 ```typescript
-import { ViewRegistry } from '@tedred/module-web'
+import { ViewRegistry } from '@buildlish/module-web'
 
 ViewRegistry.registerView(myView)
 ```
 
 ### Custom Component
 ```typescript
-import { ViewRegistry } from '@tedred/module-web'
+import { ViewRegistry } from '@buildlish/module-web'
 
 const MyCustomListView = ({ view, data }) => {
   return <div>Custom view implementation</div>
@@ -112,7 +112,7 @@ ViewRegistry.registerComponent('list', MyCustomListView, priority: 10)
 
 ### Rendering Views
 ```typescript
-import { ViewRenderer } from '@tedred/module-web'
+import { ViewRenderer } from '@buildlish/module-web'
 
 // By view ID
 <ViewRenderer viewId="company.list" data={companies} />

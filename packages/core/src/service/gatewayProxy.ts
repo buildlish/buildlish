@@ -1,14 +1,19 @@
 import type { Request, Response, NextFunction } from 'express'
 import { ServiceRegistry } from './ServiceRegistry'
+import { CircuitBreaker } from './CircuitBreaker'
 import { TenantContext } from '../database/tenant'
 import { logger } from '../logger'
+import { randomUUID } from 'crypto'
 
 /**
- * Gateway proxy middleware.
+ * Gateway proxy middleware — the core routing engine.
  *
  * Intercepts `/api/v1/:model` requests. If the model belongs to a remote
- * service, the request is proxied to that service with X-* auth headers.
- * Otherwise, the request falls through to the local handler.
+ * service, the request is proxied with:
+ *   - X-* auth headers (pre-validated JWT context)
+ *   - X-Request-Id / X-Span-Id for distributed tracing
+ *   - Circuit breaker protection (fast-fail on unhealthy services)
+ *   - Adaptive timeouts based on rolling response-time average
  */
 export function gatewayProxy(internalSecret?: string) {
   const secret = internalSecret || process.env.INTERNAL_SECRET || ''
@@ -24,26 +29,33 @@ export function gatewayProxy(internalSecret?: string) {
     const baseUrl = ServiceRegistry.getBaseUrlForModel(tableName)
     if (!baseUrl) return next()
 
-    // Check service health
     const serviceCode = ServiceRegistry.getServiceForModel(tableName)!
-    const service = ServiceRegistry.getService(serviceCode)
-    if (service && service.status === 'unhealthy') {
+
+    // ── Circuit Breaker ──
+    if (!CircuitBreaker.canRequest(serviceCode)) {
+      const stats = CircuitBreaker.getStats(serviceCode)
       return res.status(503).json({
         success: false,
-        error: `Service "${serviceCode}" is unavailable`,
-        code: 'SERVICE_UNAVAILABLE',
+        error: `Service "${serviceCode}" circuit is ${stats.state}`,
+        code: 'CIRCUIT_OPEN',
       })
     }
 
-    // Build proxy URL — forward full path from /api/v1/...
-    const proxyPath = req.originalUrl
-    const targetUrl = `${baseUrl}${proxyPath}`
+    // ── Distributed Tracing ──
+    const traceId = (req.headers['x-request-id'] as string) || randomUUID()
+    const spanId = randomUUID().slice(0, 16)
+    res.setHeader('X-Request-Id', traceId)
+    res.setHeader('X-Span-Id', spanId)
 
-    // Build forwarded headers
+    // ── Build proxy request ──
+    const targetUrl = `${baseUrl}${req.originalUrl}`
     const tenant = TenantContext.getCurrentTenant()
     const headers: Record<string, string> = {
       'content-type': req.headers['content-type'] || 'application/json',
       'accept': 'application/json',
+      'x-request-id': traceId,
+      'x-span-id': spanId,
+      'x-forwarded-for': req.ip || req.socket.remoteAddress || '',
     }
 
     if (secret) headers['x-internal-secret'] = secret
@@ -56,9 +68,16 @@ export function gatewayProxy(internalSecret?: string) {
     if (tenant?.permissions) headers['x-permissions'] = JSON.stringify(tenant.permissions)
     if (tenant?.groups) headers['x-groups'] = JSON.stringify(tenant.groups)
 
+    // ── Adaptive timeout ──
+    const rawAvg = CircuitBreaker.getStats(serviceCode).avgResponseMs
+    const avgMs = Number.isFinite(rawAvg) ? rawAvg : 0
+    const timeoutMs = Math.max(5_000, Math.min(avgMs > 0 ? avgMs * 3 : 30_000, 60_000))
+
+    const startTime = Date.now()
+
     try {
       const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 30_000)
+      const timeout = setTimeout(() => controller.abort(), timeoutMs)
 
       const fetchOptions: RequestInit = {
         method: req.method,
@@ -66,22 +85,33 @@ export function gatewayProxy(internalSecret?: string) {
         signal: controller.signal,
       }
 
-      // Forward body for methods that have one
       if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.body) {
-        fetchOptions.body = JSON.stringify(req.body)
+        try {
+          fetchOptions.body = JSON.stringify(req.body)
+        } catch {
+          return res.status(400).json({ success: false, error: 'Request body is not serializable' })
+        }
       }
 
       const proxyRes = await fetch(targetUrl, fetchOptions)
       clearTimeout(timeout)
 
-      // Forward status and content-type
+      const responseMs = Date.now() - startTime
+
+      // Record in circuit breaker
+      if (proxyRes.ok || proxyRes.status < 500) {
+        CircuitBreaker.recordSuccess(serviceCode, responseMs)
+      } else {
+        CircuitBreaker.recordFailure(serviceCode)
+      }
+
+      // Forward response
       const contentType = proxyRes.headers.get('content-type') || ''
 
       if (contentType.includes('application/json')) {
         const data = await proxyRes.json()
         res.status(proxyRes.status).json(data)
       } else {
-        // Binary response (PDF, CSV, etc.)
         const buffer = Buffer.from(await proxyRes.arrayBuffer())
         const disposition = proxyRes.headers.get('content-disposition')
         if (disposition) res.setHeader('Content-Disposition', disposition)
@@ -89,20 +119,24 @@ export function gatewayProxy(internalSecret?: string) {
         res.status(proxyRes.status).send(buffer)
       }
     } catch (err: any) {
+      CircuitBreaker.recordFailure(serviceCode)
+
       if (err.name === 'AbortError') {
-        logger.error(`Proxy timeout for ${targetUrl}`)
+        logger.error(`[${traceId}] Proxy timeout for ${targetUrl} (${timeoutMs}ms)`)
         return res.status(504).json({
           success: false,
           error: 'Service request timed out',
           code: 'GATEWAY_TIMEOUT',
+          traceId,
         })
       }
 
-      logger.error(`Proxy error for ${targetUrl}: ${err.message}`)
+      logger.error(`[${traceId}] Proxy error for ${targetUrl}: ${err.message}`)
       res.status(502).json({
         success: false,
         error: 'Failed to reach service',
         code: 'BAD_GATEWAY',
+        traceId,
       })
     }
   }

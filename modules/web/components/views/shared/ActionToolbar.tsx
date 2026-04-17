@@ -1,4 +1,5 @@
 import React from 'react'
+import { DomainEngine } from '@/lib/domain'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -20,6 +21,7 @@ import {
   Send,
   Check,
   X,
+  XCircle,
   RefreshCw,
   FileText,
   Settings,
@@ -33,6 +35,10 @@ import {
   Unlock,
   Share2,
   Bell,
+  Rocket,
+  Trophy,
+  CalendarPlus,
+  Plug,
   type LucideIcon,
 } from 'lucide-react'
 import { RecordActions } from './RecordActions'
@@ -69,7 +75,12 @@ const ICON_MAP: Record<string, LucideIcon> = {
   unlock: Unlock,
   share: Share2,
   bell: Bell,
+  rocket: Rocket,
+  trophy: Trophy,
+  'x-circle': XCircle,
+  'calendar-plus': CalendarPlus,
   'more-horizontal': MoreHorizontal,
+  plug: Plug,
 }
 
 export function getActionIcon(iconName?: string): LucideIcon | null {
@@ -95,28 +106,10 @@ export interface ToolbarAction {
   domain?: any[]
 }
 
-/** Evaluate a single domain condition [field, op, value] against a record */
-function checkCondition(record: any, condition: any[]): boolean {
-  if (!Array.isArray(condition) || condition.length < 3) return true
-  const [field, operator, value] = condition
-  const fieldValue = record?.[field]
-  switch (String(operator).toLowerCase()) {
-    case '=': return fieldValue === value
-    case '!=': return fieldValue !== value
-    case 'in': return Array.isArray(value) && value.includes(fieldValue)
-    case 'not in': return Array.isArray(value) && !value.includes(fieldValue)
-    case '>': return fieldValue > value
-    case '<': return fieldValue < value
-    case '>=': return fieldValue >= value
-    case '<=': return fieldValue <= value
-    default: return true
-  }
-}
-
 /** Check if a toolbar action is visible for the current record based on its domain */
 function isToolbarActionVisible(record: any, action: ToolbarAction): boolean {
-  if (!action.domain || !Array.isArray(action.domain) || action.domain.length === 0) return true
-  return action.domain.every((cond) => checkCondition(record, cond))
+  if (!action.domain || (Array.isArray(action.domain) && action.domain.length === 0)) return true
+  return DomainEngine.evaluate(action.domain, record)
 }
 
 interface ActionToolbarProps {
@@ -166,7 +159,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   const secondaryActions = visibleActions.filter((a) => a.primary === false)
 
   const handleAction = (action: ToolbarAction) => {
-    if (action.confirm && !window.confirm(action.confirm)) return
+    if (action.confirm && !window.confirm(t(action.confirm))) return
 
     if (action.type === 'print' && onPrint) {
       onPrint()
@@ -203,7 +196,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
       {showPrint && onPrint && (
         <Button type="button" variant="outline" size={size} onClick={onPrint}>
           <Printer className="h-4 w-4" />
-          {t('base.action.print') || 'Print'}
+          {t('base.action.print')}
         </Button>
       )}
 
@@ -219,7 +212,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
             onClick={() => handleAction(action)}
           >
             {Icon && <Icon className="h-4 w-4" />}
-            {action.name}
+            {t(action.name)}
           </Button>
         )
       })}
@@ -230,7 +223,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
           <DropdownMenuTrigger asChild>
             <Button type="button" variant="outline" size={size}>
               <ChevronDown className="h-4 w-4" />
-              {t('base.action.more') || 'More'}
+              {t('base.action.more')}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
@@ -240,7 +233,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               return (
                 <DropdownMenuItem key={action.id} onClick={() => handleAction(action)}>
                   {Icon && <Icon className="h-4 w-4 me-2" />}
-                  {action.name}
+                  {t(action.name)}
                 </DropdownMenuItem>
               )
             })}
@@ -251,7 +244,7 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
               return (
                 <DropdownMenuItem key={action.id} onClick={() => handleAction(action)}>
                   {Icon && <Icon className="h-4 w-4 me-2" />}
-                  {action.name}
+                  {t(action.name)}
                 </DropdownMenuItem>
               )
             })}

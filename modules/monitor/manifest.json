@@ -1,0 +1,31 @@
+{
+  "name": "Monitor",
+  "code": "monitor",
+  "version": "1.0.0",
+  "description": "Website monitoring, uptime tracking, SEO auditing, keyword ranking, and performance analytics",
+  "category": "Marketing",
+  "system": false,
+  "moduleClass": "MonitorModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["cron", "queue", "notification"],
+  "menus_app": "base",
+  "models": [
+    "monitor_sites",
+    "monitor_checks",
+    "monitor_incidents",
+    "monitor_pages",
+    "monitor_keywords",
+    "monitor_backlinks",
+    "monitor_competitors",
+    "monitor_utm_links"
+  ],
+  "app": {
+    "name": "Monitor",
+    "icon": "activity",
+    "color": "#10b981",
+    "sequence": 17,
+    "category": "Marketing",
+    "description": "Website uptime, SEO audits, keyword tracking, and performance monitoring"
+  },
+  "data": ["data/sequences.ts"]
+}

@@ -1,20 +1,39 @@
 {
-  "name": "tedred-erp",
-  "version": "1.0.0",
+  "name": "buildlish",
+  "version": "0.1.0",
   "private": true,
-  "description": "Modern Modular ERP System",
-  "author": "Tedred Technologies",
-  "license": "PROPRIETARY",
+  "description": "Open-source modular business framework for building ERP, CRM, and business apps with TypeScript",
+  "author": "Buildlish Technologies",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/buildlish/buildlish.git"
+  },
+  "homepage": "https://buildlish.com",
+  "bugs": {
+    "url": "https://github.com/buildlish/buildlish/issues"
+  },
+  "keywords": [
+    "erp",
+    "crm",
+    "framework",
+    "typescript",
+    "react",
+    "modular",
+    "business-apps",
+    "low-code"
+  ],
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
   },
   "packageManager": "pnpm@8.15.0",
   "scripts": {
-    "dev": "turbo dev --filter=!@tedred/module-mobile --filter=!@tedred/module-website",
+    "dev": "turbo dev --filter=!@buildlish/cli --filter=!@buildlish/module-website --filter=!@buildlish/platform",
     "dev:mobile": "cd modules/mobile && npx expo start",
     "dev:website": "cd modules/website && pnpm dev",
-    "build": "turbo build",
+    "build": "cd modules/web && pnpm build",
+    "build:all": "turbo build",
     "start": "turbo start",
     "lint": "turbo lint",
     "type-check": "turbo type-check",
@@ -22,7 +41,11 @@
     "db:migrate": "turbo db:migrate",
     "db:push": "turbo db:push",
     "db:seed": "turbo db:seed",
-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "buildlish": "node --import tsx packages/cli/src/index.ts"
   },
   "devDependencies": {
     "@swc/cli": "^0.3.10",
@@ -30,10 +53,13 @@
     "@types/node": "^20.11.19",
     "@typescript-eslint/eslint-plugin": "^7.0.1",
     "@typescript-eslint/parser": "^7.0.1",
+    "@vitest/coverage-v8": "^4.1.2",
     "eslint": "^8.56.0",
     "prettier": "^3.2.5",
+    "tsx": "^4.21.0",
     "turbo": "^1.12.4",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "vitest": "^4.1.2"
   },
   "workspaces": [
     "packages/*",
@@ -41,7 +67,9 @@
     "services/*"
   ],
   "dependencies": {
+    "@hello-pangea/dnd": "^18.0.0",
     "bcryptjs": "^2.4.3",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.11.3"
   }
 }
