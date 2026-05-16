@@ -8,7 +8,7 @@
   "moduleClass": "FederationModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base"],
-  "models": [],
+  "models": ["saga_templates"],
   "app": {
     "icon": "network",
     "color": "#0ea5e9",

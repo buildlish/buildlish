@@ -288,6 +288,75 @@ export async function initializeWebModule(app: Application): Promise<void> {
     },
   );
 
+  // POST /api/v1/saga_templates/:id/run — execute a stored SagaTemplate.
+  // Body: { input?: Record<string, any>, traceId?: string }
+  // Records run count + last result back on the template row.
+  app.post(
+    "/api/v1/saga_templates/:id/run",
+    apiAuthenticate,
+    async (req: Request, res: Response) => {
+      try {
+        const SagaTemplateModel = ModelRegistry.getAllModels().get(
+          "saga_templates",
+        ) as any;
+        if (!SagaTemplateModel) {
+          return res.status(503).json({
+            success: false,
+            error: "saga_templates model not registered",
+          });
+        }
+
+        const template = await SagaTemplateModel.findById(req.params.id!);
+        if (!template) {
+          return res.status(404).json({
+            success: false,
+            error: `SagaTemplate "${req.params.id}" not found`,
+          });
+        }
+        if (template.isActive === false) {
+          return res.status(400).json({
+            success: false,
+            error: `SagaTemplate "${template.code}" is inactive`,
+          });
+        }
+
+        const definition = template.definition;
+        if (!definition?.name || !Array.isArray(definition.steps)) {
+          return res.status(400).json({
+            success: false,
+            error: "SagaTemplate.definition must be { name, steps: [...] }",
+          });
+        }
+
+        const input = { ...(template.defaultInput || {}), ...(req.body?.input || {}) };
+        const traceId = req.body?.traceId || (req.headers["x-request-id"] as string | undefined);
+
+        const result = await Saga.run(definition, input, { traceId });
+
+        // Update template stats
+        try {
+          await SagaTemplateModel.update(template.id, {
+            runCount: (template.runCount || 0) + 1,
+            successCount: (template.successCount || 0) + (result.success ? 1 : 0),
+            rollbackCount: (template.rollbackCount || 0) + (result.success ? 0 : 1),
+            lastRunAt: new Date().toISOString(),
+            lastSagaId: result.sagaId,
+          });
+        } catch {
+          // Stats update is best-effort
+        }
+
+        res.json({ success: true, data: result });
+      } catch (error: any) {
+        logger.error("Saga template run failed:", error);
+        res.status(500).json({
+          success: false,
+          error: error.message || "Saga template run failed",
+        });
+      }
+    },
+  );
+
   // ── Gateway proxy — intercepts /api/v1/:model for remote service models ──
   app.use(gatewayProxy(internalSecret));
 
