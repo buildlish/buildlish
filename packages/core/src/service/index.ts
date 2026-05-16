@@ -9,6 +9,8 @@ export { EventBus } from './EventBus'
 export type { BusEvent } from './EventBus'
 export { rateLimiter } from './RateLimiter'
 export type { RateLimitOptions } from './RateLimiter'
+export { RemoteService, RemoteServiceError } from './RemoteService'
+export type { RemoteCallOptions } from './RemoteService'
 export { Saga } from './Saga'
 export type {
   SagaContext,

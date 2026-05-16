@@ -19,6 +19,8 @@ import { RowTransformer } from './base/RowTransformer'
 import type { FieldDefinition, ModelMixin, ModelOptions, QueryOptions } from './base/types'
 import { DomainEngine } from '../domain/DomainEngine'
 import { ModelRegistry } from './registry'
+import { ServiceRegistry } from '../service/ServiceRegistry'
+import { RemoteService } from '../service/RemoteService'
 
 // Re-export types for backward compatibility
 export type { FieldType, FieldDefinition, ModelSchema, ModelMixin, ModelOptions, QueryOptions } from './base/types'
@@ -141,6 +143,25 @@ export abstract class BaseModel<_T = unknown> {
     return this.options?.tableName || this.name.toLowerCase()
   }
 
+  /**
+   * If this model is registered as belonging to a remote microservice in
+   * ServiceRegistry, returns the service code. Otherwise undefined and
+   * callers proceed with the normal local DB pipeline.
+   *
+   * Used by all CRUD methods (create/findById/findAll/update/delete/
+   * count/findOne) to transparently proxy reads & writes to the owning
+   * service. The remote service runs the full ACL / hook / validation
+   * pipeline so we don't duplicate any of that here.
+   */
+  static getRemoteServiceCode(): string | undefined {
+    return ServiceRegistry.getServiceForModel(this.getTableName())
+  }
+
+  /** Build the standard REST endpoint for this model on its remote service */
+  protected static _remotePath(suffix = ''): string {
+    return `/api/v1/${this.getTableName()}${suffix}`
+  }
+
   static async createTable(modelClass: typeof BaseModel) {
     await DDLManager.createTableWithoutConstraints(modelClass)
     await DDLManager.addForeignKeyConstraints(modelClass)
@@ -166,6 +187,12 @@ export abstract class BaseModel<_T = unknown> {
   // CRUD Operations
 
   static async create<T>(data: Partial<T>): Promise<T> {
+    // Remote routing — proxy to owning service when this model lives elsewhere
+    const remote = this.getRemoteServiceCode()
+    if (remote) {
+      return RemoteService.post<T>(remote, this._remotePath(), data)
+    }
+
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'create')
@@ -286,6 +313,17 @@ export abstract class BaseModel<_T = unknown> {
   }
 
   static async findById<T>(id: string, options: QueryOptions = {}): Promise<T | null> {
+    // Remote routing — proxy to owning service when this model lives elsewhere
+    const remote = this.getRemoteServiceCode()
+    if (remote) {
+      try {
+        return await RemoteService.json<T | null>(remote, 'GET', this._remotePath(`/${id}`))
+      } catch (err: any) {
+        if (err?.status === 404) return null
+        throw err
+      }
+    }
+
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'read')
@@ -338,6 +376,25 @@ export abstract class BaseModel<_T = unknown> {
   }
 
   static async findAll<T>(options: QueryOptions = {}): Promise<T[]> {
+    // Remote routing — proxy to owning service when this model lives elsewhere
+    const remote = this.getRemoteServiceCode()
+    if (remote) {
+      // POST /search handles the full QueryOptions payload (where, domain,
+      // orderBy, limit, offset, select, etc.) without query-string limits.
+      const res = await RemoteService.json<T[] | { data: T[] } | { rows: T[] }>(
+        remote,
+        'POST',
+        this._remotePath('/search'),
+        options,
+      )
+      if (Array.isArray(res)) return res
+      if (res && typeof res === 'object') {
+        if (Array.isArray((res as any).data)) return (res as any).data
+        if (Array.isArray((res as any).rows)) return (res as any).rows
+      }
+      return []
+    }
+
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'list')
@@ -548,6 +605,17 @@ export abstract class BaseModel<_T = unknown> {
   }
 
   static async update<T>(id: string, data: Partial<T>): Promise<T | null> {
+    // Remote routing — proxy to owning service when this model lives elsewhere
+    const remote = this.getRemoteServiceCode()
+    if (remote) {
+      try {
+        return await RemoteService.json<T | null>(remote, 'PUT', this._remotePath(`/${id}`), data)
+      } catch (err: any) {
+        if (err?.status === 404) return null
+        throw err
+      }
+    }
+
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'update')
@@ -708,6 +776,19 @@ export abstract class BaseModel<_T = unknown> {
   }
 
   static async delete(id: string, force = false): Promise<boolean> {
+    // Remote routing — proxy to owning service when this model lives elsewhere
+    const remote = this.getRemoteServiceCode()
+    if (remote) {
+      const suffix = force ? `/${id}?force=true` : `/${id}`
+      try {
+        await RemoteService.json(remote, 'DELETE', this._remotePath(suffix))
+        return true
+      } catch (err: any) {
+        if (err?.status === 404) return false
+        throw err
+      }
+    }
+
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'delete')
@@ -788,6 +869,18 @@ export abstract class BaseModel<_T = unknown> {
   // Additional query methods
 
   static async count(where?: Record<string, any>, domain?: import('../domain/types').Domain): Promise<number> {
+    // Remote routing — proxy to owning service when this model lives elsewhere
+    const remote = this.getRemoteServiceCode()
+    if (remote) {
+      const res = await RemoteService.json<{ count: number } | number>(
+        remote,
+        'POST',
+        this._remotePath('/count'),
+        { where, domain },
+      )
+      return typeof res === 'number' ? res : (res?.count ?? 0)
+    }
+
     // ACL check
     if (this.options.acl !== false) {
       AccessControl.enforce(this.getTableName(), 'read')
