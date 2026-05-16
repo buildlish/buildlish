@@ -36,7 +36,9 @@ import "@/lib/pageRegistry";
 import { bootstrapComponentRegistry } from "@/core/bootstrap";
 import { ComponentRegistry } from "@/core/ComponentRegistry";
 import { TranslationProvider } from "@/lib/TranslationContext";
-import { AppProvider, useAuth } from "@/core/AppContext";
+import { AppProvider, useAuth, useToken } from "@/core/AppContext";
+import { useCustomizationStore } from "@/stores/customization";
+import { CustomizationPanel } from "@/components/customization";
 
 // ── TanStack Query client ──
 const queryClient = new QueryClient({
@@ -83,6 +85,21 @@ function LocaleInitializer() {
   React.useEffect(() => {
     applyDirection();
   }, [applyDirection]);
+  return null;
+}
+
+/**
+ * Loads persisted UI customizations from the backend and applies them to
+ * the live ComponentRegistry as soon as the user is authenticated.
+ * Customizations are scoped per tenant / role / user, so we need a token.
+ */
+function CustomizationInitializer() {
+  const token = useToken();
+  const load = useCustomizationStore((s) => s.load);
+  const loaded = useCustomizationStore((s) => s.loaded);
+  React.useEffect(() => {
+    if (token && !loaded) load(token);
+  }, [token, loaded, load]);
   return null;
 }
 
@@ -190,7 +207,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <RadixDirectionProvider>
           <TranslationProvider>
             <AppProvider>
+              <CustomizationInitializer />
               <AppRouter />
+              <CustomizationPanel />
             </AppProvider>
             <Toaster />
           </TranslationProvider>

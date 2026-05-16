@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { brandThemesList } from "./brandThemes";
 
 export type Theme = "light" | "dark" | "system";
 
@@ -256,6 +257,9 @@ const defaultDarkTheme: FullTheme = {
 export const presetThemes: FullTheme[] = [
   defaultLightTheme,
   defaultDarkTheme,
+  // Brand-grade design systems (Linear, Stripe, Vercel, Notion, Apple, Cursor, Arc, Enterprise)
+  ...brandThemesList,
+  // Color-variation themes (Ocean, Forest, Sunset, Royal, Rose, Midnight)
   {
     name: "Ocean",
     isDefault: false,

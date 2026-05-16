@@ -1,5 +1,6 @@
 import React, { useMemo, ComponentType, Component } from 'react'
 import { ComponentRegistry, type ResolveContext } from './ComponentRegistry'
+import { PropsOverrideRegistry } from './customization/PropsOverrideRegistry'
 
 // ── Error Boundary ────────────────────────────────────────────────────
 
@@ -46,19 +47,26 @@ function withStudioBoundary<P>(
   key: string,
   context?: ResolveContext,
 ): ComponentType<P> {
-  const Wrapped: React.FC<P> = (props) => (
-    <ComponentErrorBoundary componentKey={key}>
-      <div
-        data-studio-id={`component:${key}${context?.model ? `:${context.model}` : ''}`}
-        data-studio-type="component"
-        data-component-key={key}
-        data-model={context?.model || undefined}
-        data-view-type={context?.viewType || undefined}
-      >
-        <Comp {...(props as any)} />
-      </div>
-    </ComponentErrorBoundary>
-  )
+  const Wrapped: React.FC<P> = (props) => {
+    // Merge any props-override registered via the customization manifest.
+    // Scoped overrides win over global overrides; explicit props always
+    // win over registered overrides.
+    const overrideProps = PropsOverrideRegistry.resolve(key, context?.model)
+    const mergedProps = { ...overrideProps, ...(props as any) }
+    return (
+      <ComponentErrorBoundary componentKey={key}>
+        <div
+          data-studio-id={`component:${key}${context?.model ? `:${context.model}` : ''}`}
+          data-studio-type="component"
+          data-component-key={key}
+          data-model={context?.model || undefined}
+          data-view-type={context?.viewType || undefined}
+        >
+          <Comp {...mergedProps} />
+        </div>
+      </ComponentErrorBoundary>
+    )
+  }
   Wrapped.displayName = `Studio(${Comp.displayName || Comp.name || key})`
   return Wrapped as ComponentType<P>
 }
