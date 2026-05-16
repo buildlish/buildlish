@@ -2,6 +2,7 @@ import { logger } from '../logger'
 import { cache } from '../cache/redis'
 import { ServiceRegistry } from './ServiceRegistry'
 import { randomUUID } from 'crypto'
+import { withSpan } from '../observability'
 
 /**
  * Saga — distributed transactions with compensation.
@@ -174,6 +175,20 @@ export class Saga {
     input: Record<string, any> = {},
     options: { traceId?: string; internalSecret?: string } = {},
   ): Promise<SagaResult> {
+    return withSpan(`saga:${definition.name}`, async (span) => {
+      span.setAttributes({
+        'buildlish.saga.name': definition.name,
+        'buildlish.saga.step_count': definition.steps.length,
+      })
+      return Saga._runUntraced(definition, input, options)
+    })
+  }
+
+  private static async _runUntraced(
+    definition: SagaDefinition,
+    input: Record<string, any>,
+    options: { traceId?: string; internalSecret?: string },
+  ): Promise<SagaResult> {
     const sagaId = randomUUID()
     const traceId = options.traceId || randomUUID()
     const startedAt = new Date().toISOString()
@@ -283,23 +298,37 @@ export class Saga {
 // ─── Step execution ─────────────────────────────────────────
 
 async function runStepWithRetry(step: SagaStep, ctx: SagaContext, internalSecret: string): Promise<any> {
-  const maxRetries = step.maxRetries ?? 0
-  const backoff = step.backoffMs ?? 200
-  let lastErr: any
+  return withSpan(`saga.step:${step.name}`, async (span) => {
+    span.setAttributes({
+      'buildlish.saga.step': step.name,
+      'buildlish.saga.step_kind': step.forward.kind,
+      ...(step.forward.kind === 'remote'
+        ? { 'buildlish.saga.target_service': step.forward.service }
+        : step.forward.kind === 'local'
+        ? { 'buildlish.saga.target_model': step.forward.model }
+        : {}),
+    })
 
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      return await runOp(step.forward, ctx, internalSecret)
-    } catch (err: any) {
-      lastErr = err
-      if (attempt < maxRetries) {
-        const wait = backoff * Math.pow(2, attempt)
-        await sleep(wait)
-        logger.warn(`[saga] retry ${attempt + 1}/${maxRetries} for "${step.name}" after ${wait}ms — ${err.message}`)
+    const maxRetries = step.maxRetries ?? 0
+    const backoff = step.backoffMs ?? 200
+    let lastErr: any
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const result = await runOp(step.forward, ctx, internalSecret)
+        if (attempt > 0) span.setAttribute('buildlish.saga.retries', attempt)
+        return result
+      } catch (err: any) {
+        lastErr = err
+        if (attempt < maxRetries) {
+          const wait = backoff * Math.pow(2, attempt)
+          await sleep(wait)
+          logger.warn(`[saga] retry ${attempt + 1}/${maxRetries} for "${step.name}" after ${wait}ms — ${err.message}`)
+        }
       }
     }
-  }
-  throw lastErr
+    throw lastErr
+  })
 }
 
 async function runCompensations(

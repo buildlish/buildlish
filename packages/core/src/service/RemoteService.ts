@@ -3,6 +3,7 @@ import { CircuitBreaker } from './CircuitBreaker'
 import { TenantContext } from '../database/tenant'
 import { logger } from '../logger'
 import { randomUUID } from 'crypto'
+import { injectTraceContext, withSpan, SpanStatusCode } from '../observability'
 
 /**
  * RemoteService — typed HTTP client for service-to-service calls.
@@ -101,6 +102,9 @@ export class RemoteService {
     if (tenant?.branchId)     headers['x-branch-id']     = tenant.branchId
     if (tenant?.permissions)  headers['x-permissions']   = JSON.stringify(tenant.permissions)
     if (tenant?.groups)       headers['x-groups']        = JSON.stringify(tenant.groups)
+    // Inject W3C traceparent / tracestate so the receiving service can
+    // continue the trace as a child span of this caller.
+    injectTraceContext(headers)
     return { ...headers, ...(options?.headers || {}) }
   }
 
@@ -114,6 +118,25 @@ export class RemoteService {
     path: string,
     body?: any,
     options: RemoteCallOptions = {},
+  ): Promise<Response> {
+    return withSpan(`remote ${method} ${serviceCode}`, async (span) => {
+      span.setAttributes({
+        'rpc.system': 'http',
+        'peer.service': serviceCode,
+        'http.method': method,
+        'http.route': path,
+      })
+      return this._doFetch(serviceCode, method, path, body, options, span)
+    })
+  }
+
+  private static async _doFetch(
+    serviceCode: string,
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    path: string,
+    body: any | undefined,
+    options: RemoteCallOptions,
+    span: import('@opentelemetry/api').Span,
   ): Promise<Response> {
     if (!CircuitBreaker.canRequest(serviceCode)) {
       const stats = CircuitBreaker.getStats(serviceCode)
@@ -142,10 +165,15 @@ export class RemoteService {
       const res = await fetch(url, init)
       const responseMs = Date.now() - startTime
 
+      span.setAttribute('http.url', url)
+      span.setAttribute('http.status_code', res.status)
+      span.setAttribute('http.duration_ms', responseMs)
+
       if (res.ok || res.status < 500) {
         CircuitBreaker.recordSuccess(serviceCode, responseMs)
       } else {
         CircuitBreaker.recordFailure(serviceCode)
+        span.setStatus({ code: SpanStatusCode.ERROR, message: `HTTP ${res.status}` })
       }
 
       return res

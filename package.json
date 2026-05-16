@@ -48,6 +48,8 @@
     "buildlish": "node --import tsx packages/cli/src/index.ts"
   },
   "devDependencies": {
+    "@opentelemetry/api": "^1.9.1",
+    "@opentelemetry/sdk-trace-base": "^2.7.1",
     "@swc/cli": "^0.3.10",
     "@swc/core": "^1.4.2",
     "@types/node": "^20.11.19",

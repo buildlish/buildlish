@@ -1,3 +1,15 @@
+import { initTracing } from '@buildlish/core'
+
+// Initialize OpenTelemetry BEFORE any other side-effectful imports so the
+// auto-instrumentations can patch HTTP / Express / DB clients. If
+// OTEL_EXPORTER_OTLP_ENDPOINT is unset the SDK runs as a no-op.
+initTracing({
+  serviceName: process.env.OTEL_SERVICE_NAME || 'buildlish-gateway',
+  attributes: {
+    'deployment.environment': process.env.NODE_ENV || 'development',
+  },
+})
+
 import http from 'http'
 import net from 'net'
 import path from 'path'
@@ -7,7 +19,7 @@ import helmet from 'helmet'
 import morgan from 'morgan'
 import compression from 'compression'
 import { authRoutes, databaseRoutes, oauth2Routes, tenantRoutes } from '@buildlish/module-base'
-import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint } from '@buildlish/core'
+import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint, extractTraceContext } from '@buildlish/core'
 
 const app = express()
 const preferredPort = parseInt(config.get('PORT') || '3000')
@@ -58,6 +70,13 @@ app.use(cors({
   },
   credentials: true
 }))
+
+// Extract upstream W3C trace context before anything else so downstream
+// spans (DB queries, model calls, sagas, proxied service calls) link
+// as children of the original caller's trace.
+app.use((req, _res, next) => {
+  extractTraceContext(req.headers as any, () => next())
+})
 
 // Request context (correlation IDs for all logs)
 app.use(requestContextMiddleware('gateway'))

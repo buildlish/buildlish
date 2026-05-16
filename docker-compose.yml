@@ -73,6 +73,27 @@ services:
       - buildlish-network
     restart: unless-stopped
 
+  # Jaeger — distributed tracing UI for OpenTelemetry exports
+  # See OTEL_EXPORTER_OTLP_ENDPOINT in app env below.
+  # Open http://localhost:16686 to browse traces.
+  jaeger:
+    image: jaegertracing/all-in-one:1.62
+    container_name: buildlish-jaeger
+    ports:
+      - "16686:16686"  # Jaeger UI
+      - "4318:4318"    # OTLP HTTP receiver (used by app)
+      - "4317:4317"    # OTLP gRPC receiver
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    networks:
+      - buildlish-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --spider -q http://localhost:16686 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   # PgAdmin (PostgreSQL GUI)
   pgadmin:
     image: dpage/pgadmin4:latest
@@ -114,6 +135,9 @@ services:
       S3_SECRET_KEY: buildlish_secret_2024
       S3_BUCKET: buildlish-storage
       ADDONS_PATH: /app/addons
+      # OpenTelemetry — auto-export traces to Jaeger
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4318
+      OTEL_SERVICE_NAME: buildlish-gateway
     volumes:
       - ./:/app
       - /app/node_modules

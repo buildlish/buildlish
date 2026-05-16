@@ -4,6 +4,7 @@ import { CircuitBreaker } from './CircuitBreaker'
 import { TenantContext } from '../database/tenant'
 import { logger } from '../logger'
 import { randomUUID } from 'crypto'
+import { injectTraceContext, extractTraceContext } from '../observability'
 
 /**
  * Gateway proxy middleware — the core routing engine.
@@ -26,6 +27,19 @@ export function gatewayProxy(internalSecret?: string) {
     const tableName = match[1]!
     if (ServiceRegistry.isLocalModel(tableName)) return next()
 
+    // Enter the upstream caller's trace context (W3C traceparent) so any
+    // span created by this proxy hop links as a child of the original.
+    return extractTraceContext(req.headers as any, () => doProxy(req, res, next, secret, tableName))
+  }
+}
+
+async function doProxy(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  secret: string,
+  tableName: string,
+): Promise<any> {
     const baseUrl = ServiceRegistry.getBaseUrlForModel(tableName)
     if (!baseUrl) return next()
 
@@ -67,6 +81,10 @@ export function gatewayProxy(internalSecret?: string) {
     if (tenant?.branchId) headers['x-branch-id'] = tenant.branchId
     if (tenant?.permissions) headers['x-permissions'] = JSON.stringify(tenant.permissions)
     if (tenant?.groups) headers['x-groups'] = JSON.stringify(tenant.groups)
+
+    // Propagate W3C trace context (traceparent + tracestate) to the
+    // downstream service so it continues this trace as a child span.
+    injectTraceContext(headers)
 
     // ── Adaptive timeout ──
     const rawAvg = CircuitBreaker.getStats(serviceCode).avgResponseMs
@@ -139,5 +157,4 @@ export function gatewayProxy(internalSecret?: string) {
         traceId,
       })
     }
-  }
 }

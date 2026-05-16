@@ -7,6 +7,7 @@ import { ApiRouter } from '../api/ApiRouter'
 import { internalAuthMiddleware } from './internalAuth'
 import { logger } from '../logger'
 import { requestContextMiddleware } from '../api/middleware/requestContext'
+import { initTracing, extractTraceContext } from '../observability'
 import type { ServiceManifest } from './ServiceRegistry'
 import fs from 'fs'
 import path from 'path'
@@ -54,6 +55,16 @@ export async function createStandaloneService(options: StandaloneServiceOptions)
 
   logger.info(`Starting standalone service: ${manifest.code} (${manifest.language})`)
 
+  // 1a. Initialize tracing so every request becomes a span linked to the
+  //     caller's trace. Idempotent — safe if the parent has already inited.
+  initTracing({
+    serviceName: process.env.OTEL_SERVICE_NAME || manifest.code,
+    attributes: {
+      'service.version': manifest.version,
+      'deployment.environment': process.env.NODE_ENV || 'development',
+    },
+  })
+
   // 2. Register models in local ModelRegistry
   //    @Model decorator auto-registers via BaseModel.register(this) in static block.
   //    We ensure ModelRegistry (separate map) is also populated for API routing.
@@ -68,6 +79,11 @@ export async function createStandaloneService(options: StandaloneServiceOptions)
   // 3. Create Express app
   const app = express()
   app.use(cors())
+  // Extract W3C trace context from inbound requests so spans created by
+  // handlers / model calls / sagas link as children of the gateway's span.
+  app.use((req, _res, next) => {
+    extractTraceContext(req.headers as any, () => next())
+  })
   app.use(requestContextMiddleware(manifest.code))
   app.use(express.json({ limit: '2mb' }))
   app.use(express.urlencoded({ extended: true, limit: '2mb' }))

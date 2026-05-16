@@ -28,6 +28,7 @@ export * from './graphql'
 export * from './service'
 export * from './view'
 export { metricsMiddleware, metricsEndpoint } from './metrics'
+export * from './observability'
 
 // Context Engine — cross-module relationship graph and context providers
 export { ContextGraph, ContextProviderRegistry, ContextCache } from './context'
