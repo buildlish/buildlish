@@ -148,6 +148,15 @@ importers:
         specifier: ^5.3.3
         version: 5.9.3
 
+  modules/contacts:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      express:
+        specifier: ^4.18.2
+        version: 4.22.1
+
   modules/cron:
     dependencies:
       '@buildlish/core':
@@ -175,6 +184,21 @@ importers:
       '@buildlish/core':
         specifier: workspace:*
         version: link:../../packages/core
+
+  modules/invoicing:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-contacts':
+        specifier: workspace:*
+        version: link:../contacts
+      '@buildlish/module-products':
+        specifier: workspace:*
+        version: link:../products
+      express:
+        specifier: ^4.18.2
+        version: 4.22.1
 
   modules/mail:
     dependencies:
@@ -265,6 +289,15 @@ importers:
       '@types/nodemailer':
         specifier: ^6.4.17
         version: 6.4.23
+
+  modules/products:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      express:
+        specifier: ^4.18.2
+        version: 4.22.1
 
   modules/queue:
     dependencies:

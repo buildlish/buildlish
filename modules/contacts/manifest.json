@@ -1,0 +1,20 @@
+{
+  "name": "Contacts",
+  "code": "contacts",
+  "version": "1.0.0",
+  "description": "Universal contact management — people, companies, customers, vendors, leads. The foundation for sales, invoicing, and any module that talks to humans.",
+  "category": "Business",
+  "system": false,
+  "moduleClass": "ContactsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["contacts", "contact_categories", "contact_tags"],
+  "app": {
+    "icon": "users",
+    "color": "#0ea5e9",
+    "sequence": 10,
+    "category": "Business",
+    "description": "Manage people, companies, customers, vendors, leads"
+  },
+  "data": ["data/categories.ts"]
+}

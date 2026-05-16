@@ -1,0 +1,19 @@
+{
+  "name": "Invoicing",
+  "code": "invoicing",
+  "version": "1.0.0",
+  "description": "Universal invoicing — invoices, credit notes, payments. Works for any business that bills customers or pays vendors. Pulls contacts and products from their respective modules.",
+  "category": "Business",
+  "system": false,
+  "moduleClass": "InvoicingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "products"],
+  "models": ["invoices", "invoice_lines", "payments"],
+  "app": {
+    "icon": "file-text",
+    "color": "#7c3aed",
+    "sequence": 30,
+    "category": "Business",
+    "description": "Customer invoices, vendor bills, and payments"
+  }
+}
