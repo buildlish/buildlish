@@ -11,6 +11,17 @@ export { rateLimiter } from './RateLimiter'
 export type { RateLimitOptions } from './RateLimiter'
 export { RemoteService, RemoteServiceError } from './RemoteService'
 export type { RemoteCallOptions } from './RemoteService'
+export {
+  createGrpcServer,
+  getGrpcClient,
+  closeGrpcClients,
+  GrpcRemoteService,
+} from './grpc'
+export type {
+  GrpcServerOptions,
+  CreateGrpcServerResult,
+  GrpcInvokeOptions,
+} from './grpc'
 export { Saga } from './Saga'
 export type {
   SagaContext,

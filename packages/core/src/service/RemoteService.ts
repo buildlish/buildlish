@@ -207,6 +207,27 @@ export class RemoteService {
     body?: any,
     options: RemoteCallOptions = {},
   ): Promise<T> {
+    // Transport selection — if the manifest declares gRPC, route through
+    // the gRPC client instead. The REST path → table/op mapping mirrors
+    // the routes BaseModel uses, keeping HTTP and gRPC functionally
+    // equivalent at the call site.
+    const manifest = ServiceRegistry.getService(serviceCode)?.manifest as any
+    if (manifest?.transport === 'grpc' && !options.baseUrl) {
+      const mapped = mapRestToGrpc(method, path, body)
+      if (mapped) {
+        const { GrpcRemoteService } = await import('./grpc/GrpcRemoteService.js')
+        return GrpcRemoteService.invoke<T>(
+          serviceCode,
+          mapped.table,
+          mapped.op,
+          mapped.payload,
+          { internalSecret: options.internalSecret },
+        )
+      }
+      // Fall through to HTTP for paths that don't fit the standard
+      // model REST shape (custom endpoints, attachments, etc.).
+    }
+
     const res = await this.fetch(serviceCode, method, path, body, options)
 
     let parsed: any = null
@@ -252,4 +273,53 @@ export class RemoteService {
   static delete<T = any>(serviceCode: string, path: string, options?: RemoteCallOptions): Promise<T> {
     return this.json<T>(serviceCode, 'DELETE', path, undefined, options)
   }
+}
+
+// ─── REST → gRPC mapping ────────────────────────────────────
+
+/**
+ * Maps the standard model-REST shape used by BaseModel:
+ *   GET    /api/v1/{table}/{id}        → { table, op:'findById', payload:{ id } }
+ *   POST   /api/v1/{table}/search      → { table, op:'findAll',  payload: body }
+ *   POST   /api/v1/{table}/count       → { table, op:'count',    payload: body }
+ *   POST   /api/v1/{table}             → { table, op:'create',   payload: body }
+ *   PUT    /api/v1/{table}/{id}        → { table, op:'update',   payload:{ id, data: body } }
+ *   DELETE /api/v1/{table}/{id}[?force]→ { table, op:'delete',   payload:{ id, force } }
+ *
+ * Returns null when the path doesn't match — caller falls through to HTTP.
+ */
+function mapRestToGrpc(
+  method: string,
+  path: string,
+  body: any,
+): { table: string; op: string; payload: any } | null {
+  // Strip query string first
+  const [pathOnly, qs = ''] = path.split('?')
+  if (!pathOnly) return null
+
+  const m = pathOnly.match(/^\/api\/v1\/([a-z_]+)(?:\/(.+))?$/)
+  if (!m) return null
+  const table = m[1]!
+  const tail = m[2] // may be '<id>' or 'search' or 'count' or '<id>'
+
+  if (method === 'GET' && tail && !tail.includes('/')) {
+    return { table, op: 'findById', payload: { id: tail } }
+  }
+  if (method === 'POST' && tail === 'search') {
+    return { table, op: 'findAll', payload: body ?? {} }
+  }
+  if (method === 'POST' && tail === 'count') {
+    return { table, op: 'count', payload: body ?? {} }
+  }
+  if (method === 'POST' && !tail) {
+    return { table, op: 'create', payload: body }
+  }
+  if (method === 'PUT' && tail && !tail.includes('/')) {
+    return { table, op: 'update', payload: { id: tail, data: body } }
+  }
+  if (method === 'DELETE' && tail) {
+    const force = /(?:^|&)force=true(?:&|$)/.test(qs)
+    return { table, op: 'delete', payload: { id: tail, force } }
+  }
+  return null
 }

@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+// Buildlish Gateway — generic RPC service for cross-service model calls.
+//
+// Rather than generating a typed RPC per (model × op) combo (which would
+// require codegen for every user-defined module), the gateway exposes a
+// single Invoke RPC. The payload is JSON-encoded inside the protobuf so
+// we still get HTTP/2 multiplexing, framing, and metadata propagation
+// for distributed tracing — without forcing every module author to
+// maintain `.proto` files for their models.
+//
+// This matches the HTTP REST shape exactly:
+//   findById     → op="findById",  payload={ id }
+//   findAll      → op="findAll",   payload={ options }
+//   create       → op="create",    payload=data
+//   update       → op="update",    payload={ id, data }
+//   delete       → op="delete",    payload={ id, force? }
+//   count        → op="count",     payload={ where?, domain? }
+//   action       → op="action",    payload={ method, ids, params? }
+
+package buildlish;
+
+service Gateway {
+  rpc Invoke(InvokeRequest) returns (InvokeResponse);
+}
+
+message InvokeRequest {
+  // Target model's table name (e.g. "crm_leads")
+  string table = 1;
+
+  // Operation name (findById | findAll | create | update | delete |
+  // count | findOne | action | <custom static method>)
+  string op = 2;
+
+  // JSON-encoded payload — shape depends on op. UTF-8 string.
+  string payload_json = 3;
+
+  // Auth + tenant context — mirrors the X-* HTTP headers used by the
+  // existing gatewayProxy. The server promotes these into TenantContext
+  // before executing the call.
+  map<string, string> context = 4;
+
+  // Optional W3C traceparent / tracestate, mirrored via grpc metadata
+  // by GrpcClient — kept here too so the protobuf is self-contained
+  // for replay / debugging scenarios.
+  string traceparent = 5;
+}
+
+message InvokeResponse {
+  bool success = 1;
+  // JSON-encoded result on success
+  string data_json = 2;
+  // Error message on failure
+  string error = 3;
+  // HTTP-equivalent status code so the client can map to its own
+  // exception classes (404 → null, 5xx → retry/circuit-break)
+  int32 status = 4;
+}

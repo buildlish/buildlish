@@ -27,6 +27,18 @@ export interface ServiceManifest {
   databaseUrl?: string
   /** Database mode: 'shared' (default) | 'dedicated' | 'replica' */
   databaseMode?: 'shared' | 'dedicated' | 'replica'
+
+  /** Optional gRPC port on the same host as baseUrl. When set together
+   *  with transport === 'grpc', cross-service calls are routed through
+   *  the gRPC transport instead of HTTP. */
+  grpcPort?: number
+
+  /** Fully-qualified gRPC endpoint (host:port). Overrides grpcPort. */
+  grpcEndpoint?: string
+
+  /** Preferred transport for outbound calls to this service. Default
+   *  'http' — opt in to gRPC per-service. */
+  transport?: 'http' | 'grpc'
 }
 
 export interface ServiceEntry {

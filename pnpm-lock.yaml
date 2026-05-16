@@ -679,6 +679,12 @@ importers:
       '@aws-sdk/client-s3':
         specifier: ^3.1004.0
         version: 3.1004.0
+      '@grpc/grpc-js':
+        specifier: ^1.14.3
+        version: 1.14.3
+      '@grpc/proto-loader':
+        specifier: ^0.8.1
+        version: 0.8.1
       '@opentelemetry/api':
         specifier: ^1.9.1
         version: 1.9.1
