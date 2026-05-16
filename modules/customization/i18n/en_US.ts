@@ -1,0 +1,16 @@
+export const en_US = {
+  'customization.menu.customizations': 'Customizations',
+  'customization.field.name': 'Name',
+  'customization.field.description': 'Description',
+  'customization.field.priority': 'Priority',
+  'customization.field.active': 'Active',
+  'customization.field.scope_user': 'User',
+  'customization.field.scope_role': 'Role',
+  'customization.field.scope_company': 'Company',
+  'customization.field.scope_module': 'Module',
+  'customization.field.operations': 'Operations',
+  'customization.field.source': 'Source',
+  'customization.tab.scope': 'Scope',
+  'customization.tab.operations': 'Operations',
+  'customization.tab.metadata': 'Metadata',
+}

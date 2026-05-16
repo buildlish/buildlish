@@ -1,0 +1,19 @@
+{
+  "name": "UI Customization",
+  "code": "customization",
+  "version": "1.0.0",
+  "description": "No-code UI customization manifests — replace, extend, restyle, inject, or hide any component per tenant / role / user / module / company",
+  "category": "Administration",
+  "system": false,
+  "moduleClass": "CustomizationModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["customization_manifests"],
+  "app": {
+    "icon": "sparkles",
+    "color": "#a855f7",
+    "sequence": 95,
+    "category": "Administration",
+    "description": "Manage UI customization manifests applied to ComponentRegistry"
+  }
+}

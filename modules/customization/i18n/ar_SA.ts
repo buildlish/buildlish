@@ -1,0 +1,16 @@
+export const ar_SA = {
+  'customization.menu.customizations': 'التخصيصات',
+  'customization.field.name': 'الاسم',
+  'customization.field.description': 'الوصف',
+  'customization.field.priority': 'الأولوية',
+  'customization.field.active': 'نشط',
+  'customization.field.scope_user': 'المستخدم',
+  'customization.field.scope_role': 'الدور',
+  'customization.field.scope_company': 'الشركة',
+  'customization.field.scope_module': 'الوحدة',
+  'customization.field.operations': 'العمليات',
+  'customization.field.source': 'المصدر',
+  'customization.tab.scope': 'النطاق',
+  'customization.tab.operations': 'العمليات',
+  'customization.tab.metadata': 'البيانات الوصفية',
+}

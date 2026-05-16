@@ -17,5 +17,5 @@
     "category": "Tools",
     "description": "Build modules with AI — Co-Pilot analysis, MCP integration, workflow templates, and reverse-engineering"
   },
-  "data": ["data/providers.ts", "data/default_providers.ts", "data/approval_templates.ts"]
+  "data": ["data/providers.ts", "data/default_providers.ts"]
 }
