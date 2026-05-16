@@ -1,0 +1,19 @@
+{
+  "name": "Federation",
+  "code": "federation",
+  "version": "1.0.0",
+  "description": "Admin UI for distributed module federation — service registry, health, saga execution history, route map",
+  "category": "Administration",
+  "system": false,
+  "moduleClass": "FederationModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [],
+  "app": {
+    "icon": "network",
+    "color": "#0ea5e9",
+    "sequence": 96,
+    "category": "Administration",
+    "description": "Distributed service registry, health, saga history"
+  }
+}

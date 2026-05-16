@@ -248,6 +248,46 @@ export async function initializeWebModule(app: Application): Promise<void> {
   // Start periodic health checks for remote services
   ServiceRegistry.startHealthChecks();
 
+  // ── Public federation read endpoints (auth-protected via apiAuthenticate) ──
+  // Frontends use these to render the federation admin dashboard.
+  // POST/DELETE remain on /internal/services/* and require the internal secret.
+  const { apiAuthenticate, Saga } = await import("@buildlish/core");
+
+  // GET /api/v1/services — list registered services + health
+  app.get(
+    "/api/v1/services",
+    apiAuthenticate,
+    async (_req: Request, res: Response) => {
+      res.json({ success: true, data: ServiceRegistry.getSummary() });
+    },
+  );
+
+  // GET /api/v1/sagas — list recent saga executions (last 50 by default)
+  app.get(
+    "/api/v1/sagas",
+    apiAuthenticate,
+    async (req: Request, res: Response) => {
+      const limit = Math.max(1, Math.min(200, Number(req.query.limit) || 50));
+      const sagas = await Saga.list(limit);
+      res.json({ success: true, data: sagas });
+    },
+  );
+
+  // GET /api/v1/sagas/:id — read a single saga's full state + step history
+  app.get(
+    "/api/v1/sagas/:id",
+    apiAuthenticate,
+    async (req: Request, res: Response) => {
+      const saga = await Saga.get(req.params.id!);
+      if (!saga) {
+        return res
+          .status(404)
+          .json({ success: false, error: `Saga "${req.params.id}" not found` });
+      }
+      res.json({ success: true, data: saga });
+    },
+  );
+
   // ── Gateway proxy — intercepts /api/v1/:model for remote service models ──
   app.use(gatewayProxy(internalSecret));
 
