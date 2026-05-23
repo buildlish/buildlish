@@ -84,7 +84,7 @@ export const contactViews = [
         currencyId:  { type: 'many2one', string: 'Currency', reference: 'currencies' },
         creditLimit: { type: 'decimal',  string: 'Credit limit' },
         discountPercent: { type: 'decimal', string: 'Discount %' },
-        tags:        { type: 'json',     string: 'Tags' },
+        tags:        { type: 'tags',     string: 'Tags', help: 'Press Enter to add a tag' },
         notes:       { type: 'text',     string: 'Notes' },
         avatar:      { type: 'url',      string: 'Avatar URL' },
         color:       { type: 'color',    string: 'Colour' },

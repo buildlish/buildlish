@@ -45,7 +45,7 @@ export const productViews = [
         description:   { type: 'text',     string: 'Description' },
         categoryId:    { type: 'many2one', string: 'Category', reference: 'product_categories' },
         brand:         { type: 'string',   string: 'Brand' },
-        tags:          { type: 'json',     string: 'Tags' },
+        tags:          { type: 'tags',     string: 'Tags', help: 'Press Enter to add a tag' },
         uomId:         { type: 'many2one', string: 'Unit', reference: 'uoms' },
         weight:        { type: 'decimal',  string: 'Weight' },
         volume:        { type: 'decimal',  string: 'Volume' },

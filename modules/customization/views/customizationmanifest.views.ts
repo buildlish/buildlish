@@ -61,7 +61,7 @@ export const customizationManifestViews = [
         scopeRoleId:     { type: 'many2one', string: 'Role',         reference: 'roles' },
         scopeCompanyId:  { type: 'many2one', string: 'Company',      reference: 'companies' },
         scopeModuleCode: { type: 'string',   string: 'Module code' },
-        tags:            { type: 'json',     string: 'Tags' },
+        tags:            { type: 'tags',     string: 'Tags', help: 'Press Enter to add a tag' },
         operations:      { type: 'json',     string: 'Operations',   help: 'JSON array of CustomizationOp entries' },
       },
       layout: {

@@ -52,7 +52,7 @@ export const sagaTemplateViews = [
         description:  { type: 'text',    string: 'Description' },
         isActive:     { type: 'boolean', string: 'Active' },
         source:       { type: 'enum',    string: 'Source' },
-        tags:         { type: 'json',    string: 'Tags' },
+        tags:         { type: 'tags',    string: 'Tags', help: 'Press Enter to add a tag' },
         definition:   { type: 'json',    string: 'Definition',
                        help: '{ name, steps: [{ name, forward, compensate?, maxRetries?, backoffMs? }] }' },
         defaultInput: { type: 'json',    string: 'Default input' },
