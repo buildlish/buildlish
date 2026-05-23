@@ -1,8 +1,0 @@
-export { Nav } from './Nav'
-export { HeroBadge } from './HeroBadge'
-export { HeroHeadline } from './HeroHeadline'
-export { Stats } from './Stats'
-export { Features } from './Features'
-export { Playground } from './Playground'
-export { CTA } from './CTA'
-export { Footer } from './Footer'
