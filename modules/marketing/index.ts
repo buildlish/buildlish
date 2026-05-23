@@ -18,6 +18,20 @@ export class MarketingModule {
       const { BaseModel } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
+      // One-time migration — marketing_templates.companyId used to be
+      // NOT NULL but is now optional (null = platform-default template
+      // shared across companies). `createTable IF NOT EXISTS` doesn't
+      // alter columns on existing tables, so drop the constraint here
+      // defensively. Safe to run on every boot — the DROP NOT NULL
+      // is a no-op once already dropped, and the catch swallows the
+      // error on databases where the column never had the constraint.
+      try {
+        const { db } = await import('@buildlish/core')
+        await db.query('ALTER TABLE marketing_templates ALTER COLUMN companyid DROP NOT NULL')
+      } catch {
+        // Column was already nullable, or table doesn't exist yet.
+      }
+
       this.initialized = true
       logger.info('Marketing module initialized')
     } catch (error) {

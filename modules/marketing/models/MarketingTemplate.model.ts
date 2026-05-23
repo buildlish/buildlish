@@ -45,7 +45,10 @@ export class MarketingTemplate extends BaseModel {
       default: 'draft',
       required: true
     },
-    companyId: { type: 'uuid', ref: 'companies', required: true },
+    // Optional — null = platform-default template shared across all
+    // companies under this tenant. Companies can override by creating
+    // their own copy with a companyId set.
+    companyId: { type: 'uuid', ref: 'companies' },
     metadata: { type: 'jsonb' },
   }
 
