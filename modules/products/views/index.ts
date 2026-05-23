@@ -2,12 +2,15 @@ import { productViews } from './product.views'
 
 // Helper to mass-produce minimal list+form view definitions for the
 // remaining catalog models so we don't duplicate 100 lines apiece.
-const auto = (id: string, model: string, cols: Record<string, any>) => [
+// Sort defaults to the model's `name` if it has one (most do), else by
+// `sequence`, else by id — never assume a column exists.
+const auto = (id: string, model: string, cols: Record<string, any>, opts?: { orderBy?: string[] }) => [
   {
     id: `${id}.list`, name: id, model, type: 'list', module: 'products', is_default: true,
     definition: {
       id: `${id}.list`, name: id, type: 'list', model,
-      search: true, create: true, edit: true, delete: true, orderBy: ['name'],
+      search: true, create: true, edit: true, delete: true,
+      orderBy: opts?.orderBy ?? (cols.name ? ['name'] : cols.sequence ? ['sequence'] : ['id']),
       fields: cols,
     },
   },
@@ -59,7 +62,7 @@ const pricelistItemViews = auto('pricelist_item', 'PricelistItem', {
   value:       { type: 'decimal',  string: 'Value' },
   validFrom:   { type: 'date',     string: 'Valid from' },
   validTo:     { type: 'date',     string: 'Valid to' },
-})
+}, { orderBy: ['pricelistId', '-minQuantity'] })
 
 export const allViews = [
   ...productViews,

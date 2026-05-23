@@ -58,7 +58,6 @@ export const campaignViews = [
         fromName: { type: 'string', string: 'From Name' },
         fromEmail: { type: 'string', string: 'From Email' },
         replyTo: { type: 'string', string: 'Reply To' },
-        campaignId: { type: 'string', string: 'Campaign ID' },
         utmSource: { type: 'string', string: 'UTM Source' },
         utmMedium: { type: 'string', string: 'UTM Medium' },
         utmCampaign: { type: 'string', string: 'UTM Campaign' },
@@ -85,7 +84,10 @@ export const campaignViews = [
           },
           {
             name: 'Audience',
-            groups: [{ columns: 1, fields: ['campaignId'] }],
+            // Audience selection is managed via the marketing_campaign_audiences
+            // join table — surface that as a one2many here when the view-side
+            // relation widget is wired up. Empty group for now keeps the tab.
+            groups: [{ columns: 1, fields: [] }],
           },
           {
             name: 'UTM',

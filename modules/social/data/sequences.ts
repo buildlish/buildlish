@@ -7,8 +7,8 @@ export default {
       name: 'Social Post',
       code: 'social.post',
       prefix: 'POST',
-      padding: 6,
-      nextNumber: 1,
+      paddingLength: 6,
+      currentValue: 0,
     },
   ],
 }

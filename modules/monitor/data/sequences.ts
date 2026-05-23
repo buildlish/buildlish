@@ -7,8 +7,8 @@ export default {
       name: 'Monitor Incident',
       code: 'monitor.incident',
       prefix: 'INC',
-      padding: 6,
-      nextNumber: 1,
+      paddingLength: 6,
+      currentValue: 0,
     },
   ],
 }
