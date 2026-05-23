@@ -69,7 +69,10 @@ export class User extends BaseModel {
       type: 'enum',
       enumName: 'user_status_enum',
       enum: ['active', 'inactive', 'suspended', 'pending', 'blocked'],
-      default: 'pending'
+      // Matches Company / Branch / Department conventions — new users
+      // can sign in immediately. Tenants that want a manual approval
+      // flow override on create or via workflow (status='pending').
+      default: 'active',
     },
 
     type: {

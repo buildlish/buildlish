@@ -32,11 +32,15 @@ import {
   FileText,
   CalendarDays,
   User,
-  Link2,
   ExternalLink,
+  Image as ImageIcon,
+  File as FileIcon,
+  StickyNote,
+  Check,
 } from 'lucide-react'
 import { cn, modelToEndpoint } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n'
+import { Textarea } from '@/components/ui/textarea'
 import { toast } from 'sonner'
 
 interface FormSidebarProps {
@@ -131,10 +135,15 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [activities, setActivities] = useState<ActivityItem[]>([])
   const [assignees, setAssignees] = useState<any[]>([])
+  const [notes, setNotes] = useState('')
+  const [noteDraft, setNoteDraft] = useState('')
+  const [noteEditing, setNoteEditing] = useState(false)
+  const [noteSaving, setNoteSaving] = useState(false)
   const [sectionsOpen, setSectionsOpen] = useState({
     details: true,
     assignees: true,
     tags: true,
+    notes: true,
     attachments: true,
     activity: true,
   })
@@ -155,7 +164,36 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
     if (record?.assignees) {
       setAssignees(Array.isArray(record.assignees) ? record.assignees : [])
     }
+    // Notes — model may name the column "notes", "note", or "description"
+    const raw = record?.notes ?? record?.note ?? ''
+    const initial = typeof raw === 'string' ? raw : ''
+    setNotes(initial)
+    setNoteDraft(initial)
+    setNoteEditing(false)
   }, [open, recordId, record])
+
+  const handleSaveNote = async () => {
+    setNoteSaving(true)
+    try {
+      const endpoint = modelToEndpoint(model)
+      const res = await fetch(`/api/data/${endpoint}/${recordId}`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes: noteDraft }),
+      })
+      if (res.ok) {
+        setNotes(noteDraft)
+        setNoteEditing(false)
+        toast.success(t('base.sidebar.save_note') || 'Saved')
+      } else {
+        toast.error('Failed to save note')
+      }
+    } catch {
+      toast.error('Failed to save note')
+    } finally {
+      setNoteSaving(false)
+    }
+  }
 
   const fetchAttachments = async () => {
     try {
@@ -312,13 +350,9 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
                     <span className="font-medium">{createdBy.displayName || createdBy.name || createdBy.email}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground flex items-center gap-1.5">
-                    <Link2 className="h-3 w-3" />
-                    ID
-                  </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">{recordId.slice(0, 12)}...</span>
-                </div>
+                {/* Record id intentionally hidden from end users — it's
+                    surfaced in the dev panel's record inspector for
+                    debugging, not here. */}
               </div>
             </CollapsibleContent>
           </Collapsible>
@@ -425,6 +459,67 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
             </CollapsibleContent>
           </Collapsible>
 
+          {/* ── Notes ──────────────────────────────── */}
+          <Collapsible open={sectionsOpen.notes} onOpenChange={() => toggleSection('notes')}>
+            <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-2.5 hover:bg-muted/50 transition-colors">
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <StickyNote className="h-3.5 w-3.5" />
+                {t('base.sidebar.notes') || 'Notes'}
+              </span>
+              <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', sectionsOpen.notes && 'rotate-180')} />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="px-4 pb-3 space-y-2">
+                {noteEditing ? (
+                  <>
+                    <Textarea
+                      value={noteDraft}
+                      onChange={(e) => setNoteDraft(e.target.value)}
+                      placeholder={t('base.sidebar.add_note') || 'Add a note…'}
+                      className="text-xs min-h-[80px] resize-y"
+                      autoFocus
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={handleSaveNote}
+                        disabled={noteSaving || noteDraft === notes}
+                      >
+                        <Check className="h-3 w-3 mr-1" />
+                        {t('base.sidebar.save_note') || 'Save'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 text-xs"
+                        onClick={() => { setNoteDraft(notes); setNoteEditing(false) }}
+                      >
+                        <X className="h-3 w-3 mr-1" />
+                        Cancel
+                      </Button>
+                    </div>
+                  </>
+                ) : notes ? (
+                  <button
+                    onClick={() => setNoteEditing(true)}
+                    className="w-full text-start text-xs whitespace-pre-wrap rounded-md bg-muted/40 hover:bg-muted/60 p-2.5 transition-colors"
+                  >
+                    {notes}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => setNoteEditing(true)}
+                    className="w-full text-start text-xs text-muted-foreground italic hover:text-foreground transition-colors py-1.5 flex items-center gap-1.5"
+                  >
+                    <Plus className="h-3 w-3" />
+                    {t('base.sidebar.add_note') || 'Add a note…'}
+                  </button>
+                )}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+
           {/* ── Attachments ──────────────────────────────── */}
           <Collapsible open={sectionsOpen.attachments} onOpenChange={() => toggleSection('attachments')}>
             <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-2.5 hover:bg-muted/50 transition-colors">
@@ -439,28 +534,59 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
             </CollapsibleTrigger>
             <CollapsibleContent>
               <div className="px-4 pb-3 space-y-1.5">
-                {attachments.map((att) => (
-                  <div key={att.id} className="flex items-center gap-2 py-1 group">
-                    <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs truncate">{att.filename || att.name}</p>
-                      <p className="text-[10px] text-muted-foreground">{formatFileSize(att.size)}</p>
+                {attachments.map((att) => {
+                  const isImage = att.mimeType?.startsWith('image/')
+                  const Icon = isImage ? ImageIcon : att.mimeType?.includes('pdf') || att.mimeType?.includes('document') ? FileText : FileIcon
+                  return (
+                    <div key={att.id} className="flex items-center gap-2 py-1 group">
+                      <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs truncate">{att.filename || att.name}</p>
+                        <p className="text-[10px] text-muted-foreground">{formatFileSize(att.size)}</p>
+                      </div>
+                      <button
+                        className="opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={() => window.open(`/api/v1/attachments/${att.id}/download`, '_blank')}
+                      >
+                        <ExternalLink className="h-3 w-3 text-muted-foreground" />
+                      </button>
                     </div>
-                    <button
-                      className="opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={() => window.open(`/api/v1/attachments/${att.id}/download`, '_blank')}
-                    >
-                      <ExternalLink className="h-3 w-3 text-muted-foreground" />
-                    </button>
-                  </div>
-                ))}
-                <label className="cursor-pointer">
-                  <input type="file" className="hidden" multiple onChange={handleFileUpload} />
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors py-1">
-                    <Plus className="h-3 w-3" />
-                    {t('base.sidebar.add_attachment') || 'Add attachment'}
-                  </div>
-                </label>
+                  )
+                })}
+
+                {/* Type-aware upload buttons — three labelled inputs so the
+                    user sees what kinds of files they can attach instead of
+                    a generic "+ Add attachment" prompt. accept= constrains
+                    the native file picker; multiple lets people batch. */}
+                <div className="grid grid-cols-3 gap-1.5 pt-1">
+                  <label className="cursor-pointer">
+                    <input type="file" className="hidden" multiple accept="image/*" onChange={handleFileUpload} />
+                    <div className="flex flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary/5 transition-colors py-2 text-muted-foreground hover:text-foreground">
+                      <ImageIcon className="h-4 w-4" />
+                      <span className="text-[10px]">{t('base.sidebar.upload_image') || 'Image'}</span>
+                    </div>
+                  </label>
+                  <label className="cursor-pointer">
+                    <input
+                      type="file"
+                      className="hidden"
+                      multiple
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.md,application/pdf,application/msword"
+                      onChange={handleFileUpload}
+                    />
+                    <div className="flex flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary/5 transition-colors py-2 text-muted-foreground hover:text-foreground">
+                      <FileText className="h-4 w-4" />
+                      <span className="text-[10px]">{t('base.sidebar.upload_document') || 'Document'}</span>
+                    </div>
+                  </label>
+                  <label className="cursor-pointer">
+                    <input type="file" className="hidden" multiple onChange={handleFileUpload} />
+                    <div className="flex flex-col items-center justify-center gap-1 rounded-md border border-dashed border-border hover:border-primary hover:bg-primary/5 transition-colors py-2 text-muted-foreground hover:text-foreground">
+                      <FileIcon className="h-4 w-4" />
+                      <span className="text-[10px]">{t('base.sidebar.upload_any') || 'Any file'}</span>
+                    </div>
+                  </label>
+                </div>
               </div>
             </CollapsibleContent>
           </Collapsible>
