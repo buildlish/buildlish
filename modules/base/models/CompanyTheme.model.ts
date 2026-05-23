@@ -25,7 +25,12 @@ export class CompanyTheme extends BaseModel {
 
     // Identity
     name: { type: 'string', required: true, length: 100 },
-    companyId: { type: 'uuid', required: true, reference: { table: 'companies', field: 'id', onDelete: 'CASCADE' } },
+    // Optional — null = platform-default theme available to every
+    // company under the tenant. Companies can override by creating
+    // their own theme record with companyId set. Active filtering
+    // (deactivateOtherThemes) is scoped per-company so a company's
+    // active theme never collides with the platform default.
+    companyId: { type: 'uuid', reference: { table: 'companies', field: 'id', onDelete: 'CASCADE' } },
     isActive: { type: 'boolean', default: false },
 
     // Mode

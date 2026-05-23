@@ -27,6 +27,17 @@ export class BaseModule {
       const { BaseModel, db } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
+      // One-time migration — company_themes.companyId used to be NOT NULL
+      // but is now optional (null = platform-default theme available to
+      // every company under the tenant). createTable IF NOT EXISTS does
+      // not alter existing columns, so drop the constraint defensively.
+      // try/catch makes this safe to re-run on every boot.
+      try {
+        await db.query('ALTER TABLE company_themes ALTER COLUMN companyid DROP NOT NULL')
+      } catch {
+        // Column already nullable, or table not yet created.
+      }
+
       // Migrate all app_id FKs from old 'apps' table to 'modules' table
       try {
         const fkCheck = await db.query(`
