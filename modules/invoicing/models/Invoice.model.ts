@@ -45,8 +45,10 @@ export class Invoice extends BaseModel {
                  reference: { table: 'contacts', field: 'id', onDelete: 'RESTRICT' },
                  help: 'Customer for customer_*, vendor for vendor_*' },
 
-    // ── Dates ──
-    issueDate: { type: 'date', default: 'CURRENT_DATE' },
+    // ── Dates ── (no DB-level default — issueDate is set by the
+    // module when posting; the DDL builder quotes string defaults
+    // and PostgreSQL won't accept the literal 'CURRENT_DATE')
+    issueDate: { type: 'date' },
     dueDate:   { type: 'date' },
     postedAt:  { type: 'timestamptz' },
 

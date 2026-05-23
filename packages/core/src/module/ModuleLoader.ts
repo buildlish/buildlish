@@ -633,6 +633,28 @@ export class ModuleLoader {
       const ModuleModel = ModelRegistry.getAllModels().get('modules')
       if (!ModuleModel) return
 
+      // The `modules` table is multi-tenant — but this sync happens at
+      // boot, before any request has set TenantContext, so every INSERT
+      // would fail with a NOT NULL violation on tenant_id and any
+      // newly-discovered module would silently get filtered out.
+      //
+      // Resolve the platform tenant from real data, no hardcoded UUIDs:
+      //   1. Reuse the tenant of any module row already in the DB —
+      //      this is the tenant under which the system was originally
+      //      installed and is the source of truth for platform metadata.
+      //   2. Fall back to the env DEFAULT_TENANT_ID (set by the operator).
+      //   3. If neither is present we have nothing safe to attach —
+      //      skip the sync and log a warning so the operator knows
+      //      to either complete admin setup or set DEFAULT_TENANT_ID.
+      const platformTenantId = await this.resolvePlatformTenantId(ModuleModel)
+      if (!platformTenantId) {
+        logger.warn(
+          'Skipping module sync: no platform tenant found. ' +
+          'Complete admin setup first, or set DEFAULT_TENANT_ID in .env.',
+        )
+        return
+      }
+
       for (const m of manifests) {
         try {
           const existing: any[] = await ModuleModel.findAll({
@@ -641,6 +663,10 @@ export class ModuleLoader {
           })
 
           const data: Record<string, any> = {
+            // Use snake_case here — the multi-tenant column on the
+            // modules table is `tenant_id`, and BaseModel.create only
+            // lowercases keys, it doesn't snake-case-convert them.
+            tenant_id: platformTenantId,
             name: m.app?.name || m.name,
             code: m.code,
             version: m.version,
@@ -689,6 +715,34 @@ export class ModuleLoader {
     } catch {
       // Module table may not exist yet
     }
+  }
+
+  /**
+   * Resolve the tenant id under which platform metadata (the `modules`
+   * registry) lives. Tries real data first — an existing row in the
+   * modules table — then the operator-supplied DEFAULT_TENANT_ID env
+   * var. Returns undefined when neither is available.
+   */
+  private async resolvePlatformTenantId(ModuleModel: any): Promise<string | undefined> {
+    // 1. Mirror whatever tenant existing module rows already use.
+    try {
+      const existing: any[] = await ModuleModel.findAll({ limit: 1 })
+      const tenantId = existing[0]?.tenantId || existing[0]?.tenant_id
+      if (tenantId) return tenantId
+    } catch {
+      // Table may be empty or query may fail — fall through.
+    }
+
+    // 2. Operator-supplied default tenant from environment.
+    try {
+      const { config: appConfig } = await import('../config/index.js')
+      const fromEnv = appConfig.get('DEFAULT_TENANT_ID')
+      if (fromEnv) return fromEnv
+    } catch {
+      // Config not loaded yet — fall through.
+    }
+
+    return undefined
   }
 
   // ── Validation ──
