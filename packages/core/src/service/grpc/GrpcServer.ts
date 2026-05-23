@@ -74,14 +74,48 @@ export async function createGrpcServer(
   // an explicit server.start() call. We rely on the new behavior.
   logger.info(`gRPC server listening on ${host}:${boundPort}`)
 
+  setLocalGrpcServer({ host, port: boundPort })
+
   return {
     server,
     port: boundPort,
-    shutdown: () =>
-      new Promise<void>((resolve) =>
+    shutdown: () => {
+      clearLocalGrpcServer()
+      return new Promise<void>((resolve) =>
         server.tryShutdown(() => resolve()),
-      ),
+      )
+    },
   }
+}
+
+// ─── Local server registry (for in-process callers like the dev panel) ───
+
+interface LocalServerInfo {
+  host: string
+  port: number
+}
+
+let localServer: LocalServerInfo | null = null
+
+function setLocalGrpcServer(info: LocalServerInfo): void {
+  localServer = info
+}
+
+function clearLocalGrpcServer(): void {
+  localServer = null
+}
+
+/**
+ * Returns the host:port of the gRPC server running in this process, or
+ * null if none. Use this from in-process clients (e.g. the dev panel's
+ * gRPC proxy) so they always hit the actual bound port — important when
+ * the preferred port was busy and the OS picked a different one.
+ */
+export function getLocalGrpcEndpoint(): string | null {
+  if (!localServer) return null
+  // Connect via loopback regardless of bind host (0.0.0.0 means "all").
+  const host = localServer.host === '0.0.0.0' ? '127.0.0.1' : localServer.host
+  return `${host}:${localServer.port}`
 }
 
 // ─── Handler ───────────────────────────────────────────────

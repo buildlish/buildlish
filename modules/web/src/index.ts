@@ -8,6 +8,10 @@ import {
   enrichViewDefinition,
   executeGraphQL,
   getSchemaSDL,
+  eventBus,
+  getGrpcClient,
+  getLocalGrpcEndpoint,
+  onServerError,
   ServiceRegistry,
   gatewayProxy,
   ViewMerger,
@@ -2731,6 +2735,93 @@ export async function initializeWebModule(app: Application): Promise<void> {
       // Combine all into endpoints object keyed by API type
       const endpoints = restEndpoints;
 
+      // SOAP info — per-model auto-generated CRUD service
+      const className = ModelClass.name;
+      const soap = {
+        wsdlUrl: `/soap/${tableName}?wsdl`,
+        endpoint: `/soap/${tableName}`,
+        operations: [
+          { name: `List${className}`, description: "List records (limit, offset)" },
+          { name: `Get${className}`, description: "Get record by ID" },
+          { name: `Create${className}`, description: "Create a new record" },
+          { name: `Update${className}`, description: "Update record by ID" },
+          { name: `Delete${className}`, description: "Delete record by ID" },
+          { name: `Count${className}`, description: "Count total records" },
+        ],
+        sampleEnvelope: `<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <Count${className}/>
+  </soap:Body>
+</soap:Envelope>`,
+      };
+
+      // gRPC info — federation transport (generic Invoke, not per-model)
+      const grpcEndpoint = getLocalGrpcEndpoint();
+      const grpcLivePort = grpcEndpoint ? grpcEndpoint.split(":").pop() : undefined;
+      const grpc = {
+        service: "buildlish.Gateway",
+        rpc: "Invoke",
+        protoPath:
+          "packages/core/src/service/grpc/proto/gateway.proto",
+        defaultPort: grpcLivePort || process.env.GRPC_PORT || "50051",
+        running: !!grpcEndpoint,
+        operations: [
+          { op: "findById", payload: '{ "id": "..." }' },
+          { op: "findAll", payload: '{ "options": { "limit": 50 } }' },
+          { op: "create", payload: '{ ...record }' },
+          { op: "update", payload: '{ "id": "...", "data": {...} }' },
+          { op: "delete", payload: '{ "id": "..." }' },
+          { op: "count", payload: '{ "where": {...} }' },
+          { op: "action", payload: '{ "method": "...", "ids": [...] }' },
+        ],
+        sampleCall: `// grpcurl example
+grpcurl -d '{ "table": "${tableName}", "op": "findAll", "payload_json": "{\\"options\\":{\\"limit\\":5}}" }' \\
+  -H "X-Tenant-Id: <tid>" localhost:${process.env.GRPC_PORT || "50051"} buildlish.Gateway/Invoke`,
+      };
+
+      // Webhook info — events this model emits + signature scheme
+      const webhook = {
+        eventBus: "events",
+        modelEvents: [
+          { event: `${tableName}:created`, description: "Emitted after a record is created" },
+          { event: `${tableName}:updated`, description: "Emitted after a record is updated" },
+          { event: `${tableName}:deleted`, description: "Emitted after a record is deleted" },
+        ],
+        signatureHeader: "X-Webhook-Signature",
+        signatureFormat: "t=<unixSeconds>,v1=<hex hmac-sha256 of `${t}.${body}`>",
+        manageUrl: "/api/v1/webhook_subscriptions",
+        subscribeHint:
+          'Create a WebhookSubscription with events: ["' +
+          tableName +
+          ':*"] or specific events above.',
+      };
+
+      // WebRTC info — server-side signaling for peer-to-peer media/data
+      const webrtc = {
+        namespace: "/webrtc",
+        transport: "Socket.IO",
+        clientEvents: [
+          { name: "join", payload: "{ roomId, displayName?, metadata? }", direction: "client → server" },
+          { name: "leave", payload: "{ roomId }", direction: "client → server" },
+          { name: "signal", payload: "{ roomId, to, kind, payload }", direction: "client → server" },
+        ],
+        serverEvents: [
+          { name: "peer-joined", payload: "{ roomId, peer }", direction: "server → client" },
+          { name: "peer-left", payload: "{ roomId, peerId }", direction: "server → client" },
+          { name: "signal", payload: "{ roomId, from, kind, payload }", direction: "server → client" },
+        ],
+        iceServersEnv: "WEBRTC_ICE_SERVERS",
+        sampleClient: `import { io } from 'socket.io-client'
+
+const socket = io('/webrtc', { auth: { token } })
+socket.emit('join', { roomId: 'demo' }, ({ peers, iceServers, selfPeerId }) => {
+  // For each peer create RTCPeerConnection and exchange SDP/ICE via 'signal'
+})
+socket.on('peer-joined', ({ peer }) => { /* offer */ })
+socket.on('signal', ({ from, kind, payload }) => { /* answer / addIceCandidate */ })`,
+      };
+
       // Workflow info
       const workflow = ModelClass.workflow
         ? {
@@ -2772,6 +2863,10 @@ export async function initializeWebModule(app: Application): Promise<void> {
           endpoints,
           webEndpoints,
           graphqlSchema,
+          soap,
+          grpc,
+          webhook,
+          webrtc,
           workflow,
           actions,
           onchange,
@@ -2813,6 +2908,144 @@ export async function initializeWebModule(app: Application): Promise<void> {
     } catch (error: any) {
       logger.error("GraphQL schema generation failed:", error);
       res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // ── Dev Mode: gRPC Invoke proxy ──
+  // Browsers can't speak HTTP/2 + protobuf directly. This route forwards
+  // through the buildlish gRPC client to the local Gateway service so the
+  // API Testing panel can exercise the same opt-in transport that
+  // federation uses across services.
+  router.post("/api/dev/grpc/invoke", async (req: Request, res: Response) => {
+    try {
+      const { table, op, payload } = req.body as {
+        table?: string;
+        op?: string;
+        payload?: any;
+      };
+      if (!table || !op) {
+        return res
+          .status(400)
+          .json({ success: false, error: "table and op are required" });
+      }
+      const endpoint = getLocalGrpcEndpoint();
+      if (!endpoint) {
+        return res.status(503).json({
+          success: false,
+          error: "gRPC server is not running in this process — set GRPC_ENABLED=true or NODE_ENV=development and restart the gateway.",
+        });
+      }
+      const client = getGrpcClient(endpoint);
+      const tenant = TenantContext.getCurrentTenant?.();
+      const context: Record<string, string> = {};
+      if (tenant?.tenantId) context["x-tenant-id"] = tenant.tenantId;
+      if (tenant?.userId) context["x-user-id"] = tenant.userId;
+      // gRPC server enforces internal_secret if INTERNAL_SECRET is set.
+      // The dev panel is loop-back to the same process, so we forward it.
+      if (process.env.INTERNAL_SECRET) {
+        context.internal_secret = process.env.INTERNAL_SECRET;
+      }
+      const reply: any = await new Promise((resolve, reject) => {
+        client.Invoke(
+          {
+            table,
+            op,
+            payload_json: JSON.stringify(payload ?? {}),
+            context,
+            traceparent: (req.headers["traceparent"] as string) || "",
+          },
+          (err: any, response: any) => (err ? reject(err) : resolve(response)),
+        );
+      });
+      let parsed: any = reply?.data_json;
+      try {
+        parsed = JSON.parse(reply?.data_json || "null");
+      } catch {}
+      res.json({
+        success: !!reply?.success,
+        status: reply?.status ?? (reply?.success ? 200 : 500),
+        data: parsed,
+        error: reply?.error || undefined,
+      });
+    } catch (error: any) {
+      logger.error("gRPC invoke failed:", error);
+      res
+        .status(500)
+        .json({ success: false, error: error?.message || "gRPC call failed (server may be off — set GRPC_PORT and start the gRPC server)" });
+    }
+  });
+
+  // ── Dev Mode: Server error stream (SSE) ──
+  // The frontend Error Debugger subscribes to this and surfaces every
+  // logger.error() call (including caught DB errors, failed cron runs,
+  // saga step failures, etc.) live in the floating panel. JWT is
+  // passed as a query param because EventSource can't set headers.
+  router.get("/api/dev/errors/stream", (req: Request, res: Response) => {
+    // Dev-only — stack traces leak internals.
+    if (process.env.NODE_ENV === "production" && process.env.DEV_ERROR_STREAM !== "true") {
+      return res.status(404).end();
+    }
+    // Token check (EventSource can't send Authorization header — token comes via query).
+    const token = (req.query.token as string) || "";
+    if (!token) return res.status(401).end();
+    try {
+      const jwt = require("jsonwebtoken");
+      jwt.verify(token, config.get("JWT_SECRET"));
+    } catch {
+      return res.status(401).end();
+    }
+
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("X-Accel-Buffering", "no");
+    res.flushHeaders?.();
+    res.write(`: connected\n\n`);
+
+    const send = (event: any) => {
+      try {
+        res.write(`data: ${JSON.stringify(event)}\n\n`);
+      } catch {
+        // Stream is dead — cleanup handled by close handler
+      }
+    };
+
+    const unsubscribe = onServerError(send);
+    const heartbeat = setInterval(() => {
+      try { res.write(`: ping\n\n`); } catch {}
+    }, 25_000);
+
+    req.on("close", () => {
+      clearInterval(heartbeat);
+      unsubscribe();
+    });
+  });
+
+  // ── Dev Mode: Webhook test publisher ──
+  // Publishes an event on the in-process bus for the current tenant.
+  // Matching WebhookSubscription rows fire signed HTTP POSTs and the
+  // results land in webhook_deliveries.
+  router.post("/api/dev/webhook/publish", async (req: Request, res: Response) => {
+    try {
+      const { event, data } = req.body as { event?: string; data?: any };
+      if (!event || typeof event !== "string") {
+        return res
+          .status(400)
+          .json({ success: false, error: "event name is required" });
+      }
+      const tenant = TenantContext.getCurrentTenant?.();
+      await eventBus.publish(event, data ?? {}, {
+        tenantId: tenant?.tenantId,
+        userId: tenant?.userId,
+      });
+      res.json({
+        success: true,
+        published: { event, tenantId: tenant?.tenantId, at: new Date().toISOString() },
+        hint: "Check webhook_deliveries for any subscription matches.",
+      });
+    } catch (error: any) {
+      logger.error("Webhook publish failed:", error);
+      res.status(500).json({ success: false, error: error?.message || "Publish failed" });
     }
   });
 

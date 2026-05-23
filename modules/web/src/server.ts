@@ -19,7 +19,7 @@ import helmet from 'helmet'
 import morgan from 'morgan'
 import compression from 'compression'
 import { authRoutes, databaseRoutes, oauth2Routes, tenantRoutes } from '@buildlish/module-base'
-import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint, extractTraceContext } from '@buildlish/core'
+import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint, extractTraceContext, initWebRtcSignaling, mountSoapServer, createGrpcServer, mountJsonRpcServer } from '@buildlish/core'
 
 const app = express()
 const preferredPort = parseInt(config.get('PORT') || '3000')
@@ -193,13 +193,60 @@ async function startServer() {
     logger.info(`HTTP server listening on port ${port} (loading modules...)`)
 
     // Initialize WebSocket early
-    websocketService.initialize(server)
+    const io = websocketService.initialize(server)
+
+    // WebRTC signaling on /webrtc namespace — peer-to-peer media/data
+    // (server only relays SDP offer/answer + ICE candidates).
+    initWebRtcSignaling(io)
 
     // Auto-discover and load all modules
     const loader = ModuleLoader.getInstance({
       modulesPath: path.join(projectRoot, 'modules'),
     })
     await loader.loadAll(app)
+
+    // SOAP 1.1 service per registered model. Mounted after modules so
+    // every model is in the registry. GET /soap/{table}?wsdl returns the
+    // auto-generated WSDL; POST /soap/{table} accepts a SOAP envelope.
+    const { apiAuthenticate: soapAuth } = await import('@buildlish/core')
+    app.use('/soap', soapAuth)
+    mountSoapServer(app)
+
+    // JSON-RPC 2.0 single-endpoint API with Odoo-style model.* methods
+    // (search, read, create, write, unlink, execute, search_count,
+    // fields_get) over every registered model. Supports batched
+    // requests and notifications per spec.
+    app.use('/api/jsonrpc', soapAuth)
+    mountJsonRpcServer(app)
+
+    // gRPC server — opt-in transport for cross-service federation.
+    // Starts when GRPC_PORT is set OR in development so the Dev Panel's
+    // gRPC tester has something to talk to. Set GRPC_ENABLED=false to
+    // force it off in development. If the preferred port is busy (common
+    // when a stale dev process is still holding it) we fall back to an
+    // OS-assigned port — the dev proxy looks up the actual bound port
+    // via getLocalGrpcEndpoint() so callers don't need to know it.
+    const grpcEnabled = process.env.GRPC_ENABLED !== 'false'
+      && (!!process.env.GRPC_PORT || process.env.NODE_ENV !== 'production')
+    if (grpcEnabled) {
+      const preferredPort = parseInt(process.env.GRPC_PORT || '50051', 10)
+      try {
+        const { port: boundPort } = await createGrpcServer({ port: preferredPort })
+        logger.info(`🔌 gRPC server listening on port ${boundPort}`)
+      } catch (err: any) {
+        const msg = String(err?.message || err)
+        if (/EADDRINUSE|address already in use/i.test(msg)) {
+          try {
+            const { port: boundPort } = await createGrpcServer({ port: 0 })
+            logger.warn(`Preferred gRPC port ${preferredPort} was busy — bound on OS-assigned port ${boundPort} instead`)
+          } catch (err2: any) {
+            logger.warn(`gRPC server failed to start: ${err2?.message || err2} — gRPC dev tab will be unavailable`)
+          }
+        } else {
+          logger.warn(`gRPC server failed to start: ${msg} — gRPC dev tab will be unavailable`)
+        }
+      }
+    }
 
     // Mark server as ready — the early setup-status guard will now pass through
     serverReady = true

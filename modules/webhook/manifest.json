@@ -1,0 +1,20 @@
+{
+  "name": "Webhook",
+  "code": "webhook",
+  "version": "1.0.0",
+  "description": "Outbound webhook subscriptions — HMAC-signed delivery with retry and dead-letter audit",
+  "category": "Technical",
+  "system": false,
+  "moduleClass": "WebhookModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["queue"],
+  "menus_app": "base",
+  "models": ["webhook_subscriptions", "webhook_deliveries"],
+  "app": {
+    "icon": "webhook",
+    "color": "#f97316",
+    "sequence": 36,
+    "category": "Technical",
+    "description": "Subscribe external systems to platform events with HMAC-signed, retry-backed delivery"
+  }
+}

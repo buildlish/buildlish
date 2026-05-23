@@ -12,7 +12,7 @@
  * the existing HTTP transport is used. Tracing + circuit breaking
  * + tenant context propagation are identical to HTTP.
  */
-export { createGrpcServer } from './GrpcServer'
+export { createGrpcServer, getLocalGrpcEndpoint } from './GrpcServer'
 export type { GrpcServerOptions, CreateGrpcServerResult } from './GrpcServer'
 export { getGrpcClient, closeGrpcClients } from './GrpcClient'
 export { GrpcRemoteService } from './GrpcRemoteService'

@@ -118,6 +118,18 @@ class Logger {
     } else {
       this.logger.error(message, error)
     }
+    // Broadcast to anyone listening (e.g. the dev Error Debugger SSE stream).
+    try {
+      emitErrorEvent({
+        timestamp: new Date().toISOString(),
+        message,
+        stack: error instanceof Error ? error.stack : (error?.stack || undefined),
+        error: error instanceof Error ? error.message : (typeof error === 'string' ? error : undefined),
+        extra: error instanceof Error ? undefined : (typeof error === 'object' ? error : undefined),
+      })
+    } catch {
+      // Never let the error bus break logging.
+    }
   }
 
   warn(message: string, meta?: any) {
@@ -143,3 +155,44 @@ class Logger {
 
 export const logger = new Logger()
 export { Logger }
+
+// ── Server-side error bus (for the dev Error Debugger SSE stream) ──
+
+import { EventEmitter } from 'events'
+
+export interface ServerErrorEvent {
+  timestamp: string
+  message: string
+  error?: string
+  stack?: string
+  source?: { file?: string; line?: number; column?: number }
+  sql?: { query?: string; params?: any[]; code?: string }
+  request?: { method?: string; url?: string }
+  extra?: any
+}
+
+const errorEmitter = new EventEmitter()
+errorEmitter.setMaxListeners(0)
+
+function emitErrorEvent(event: ServerErrorEvent): void {
+  errorEmitter.emit('error', event)
+}
+
+/**
+ * Subscribe to every logger.error() call across the process. Returns
+ * an unsubscribe function. Use for live dev tooling (the Error Debugger
+ * SSE stream), audit pipelines, or test assertions — NOT as a primary
+ * error-handling channel.
+ */
+export function onServerError(handler: (event: ServerErrorEvent) => void): () => void {
+  errorEmitter.on('error', handler)
+  return () => errorEmitter.off('error', handler)
+}
+
+/**
+ * Manually push an entry to the server error bus (e.g. from an Express
+ * error middleware that captured request context the logger didn't see).
+ */
+export function reportServerError(event: ServerErrorEvent): void {
+  emitErrorEvent(event)
+}

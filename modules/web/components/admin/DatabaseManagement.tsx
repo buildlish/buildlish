@@ -65,6 +65,11 @@ import {
   LogOut,
   RefreshCw,
   User,
+  FileCode2,
+  Cable,
+  Webhook as WebhookIcon,
+  Video,
+  ExternalLink,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n'
@@ -1642,7 +1647,7 @@ function parseGqlSchema(sdl: string): { name: string; fields: string[] }[] {
 
 function ApiTestingPanel({ token }: { token: string }) {
   const { t } = useTranslation()
-  const [protocol, setProtocol] = useState<'rest' | 'graphql' | 'websocket' | 'jsonrpc' | 'batch' | 'sse' | 'oauth2' | 'auth'>('rest')
+  const [protocol, setProtocol] = useState<'rest' | 'graphql' | 'websocket' | 'jsonrpc' | 'batch' | 'sse' | 'oauth2' | 'auth' | 'soap' | 'grpc' | 'webhook' | 'webrtc'>('rest')
 
   // ── Shared auth state ──
   const [authMode, setAuthMode] = useState<'bearer' | 'none'>('bearer')
@@ -1695,6 +1700,26 @@ function ApiTestingPanel({ token }: { token: string }) {
   const [sseConnected, setSseConnected] = useState(false)
   const [sseLog, setSseLog] = useState<{ event: string; data: string; ts: number }[]>([])
   const sseRef = useRef<EventSource | null>(null)
+
+  // ── SOAP state ──
+  const [soapTable, setSoapTable] = useState('companies')
+  const [soapOperation, setSoapOperation] = useState('List')
+  const [soapParams, setSoapParams] = useState('{}')
+
+  // ── gRPC state ──
+  const [grpcTable, setGrpcTable] = useState('companies')
+  const [grpcOp, setGrpcOp] = useState('findAll')
+  const [grpcPayload, setGrpcPayload] = useState('{ "options": { "limit": 5 } }')
+
+  // ── Webhook state ──
+  const [whEvent, setWhEvent] = useState('test:event')
+  const [whPayload, setWhPayload] = useState('{ "hello": "world" }')
+
+  // ── WebRTC state ──
+  const [rtcRoom, setRtcRoom] = useState('demo-room')
+  const [rtcConnected, setRtcConnected] = useState(false)
+  const [rtcLog, setRtcLog] = useState<{ dir: 'in' | 'out' | 'sys'; msg: string; ts: number }[]>([])
+  const rtcRef = useRef<any>(null)
 
   // ── OAuth2 state ──
   const [oauth2ClientId, setOauth2ClientId] = useState('')
@@ -1847,6 +1872,125 @@ function ApiTestingPanel({ token }: { token: string }) {
       body: payload,
     }, `RPC ${rpcMethod}`, 'JSON-RPC')
   }, [rpcMethod, rpcParams, authMode, authToken])
+
+  // ── SOAP execute ──
+  const escapeXml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
+
+  const executeSoap = useCallback(async () => {
+    if (!soapTable.trim() || !soapOperation.trim()) return
+    let parsed: any = {}
+    if (soapParams.trim()) {
+      try { parsed = JSON.parse(soapParams) } catch { setError('Invalid JSON in params'); return }
+    }
+    // Build a SOAP 1.1 envelope from the JSON params
+    const opName = `${soapOperation}${soapTable.charAt(0).toUpperCase() + soapTable.slice(1)}`
+    const innerXml = Object.entries(parsed).map(([k, v]) => {
+      if (v === null || v === undefined) return ''
+      if (typeof v === 'object') {
+        const inner = Object.entries(v).map(([kk, vv]) => `      <${kk}>${escapeXml(String(vv))}</${kk}>`).join('\n')
+        return `    <${k}>\n${inner}\n    </${k}>`
+      }
+      return `    <${k}>${escapeXml(String(v))}</${k}>`
+    }).filter(Boolean).join('\n')
+    const envelope = `<?xml version="1.0" encoding="UTF-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <${opName}>
+${innerXml}
+    </${opName}>
+  </soap:Body>
+</soap:Envelope>`
+    await executeRequest(`/soap/${soapTable}`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'text/xml' },
+      body: envelope,
+    }, `SOAP ${opName}`, 'SOAP')
+  }, [soapTable, soapOperation, soapParams, authMode, authToken])
+
+  // ── gRPC execute (proxied through dev backend since browsers can't speak gRPC directly) ──
+  const executeGrpc = useCallback(async () => {
+    if (!grpcTable.trim() || !grpcOp.trim()) return
+    let parsed: any = {}
+    if (grpcPayload.trim()) {
+      try { parsed = JSON.parse(grpcPayload) } catch { setError('Invalid JSON in payload'); return }
+    }
+    await executeRequest('/api/dev/grpc/invoke', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ table: grpcTable, op: grpcOp, payload: parsed }),
+    }, `gRPC ${grpcOp}(${grpcTable})`, 'gRPC')
+  }, [grpcTable, grpcOp, grpcPayload, authMode, authToken])
+
+  // ── Webhook test publish ──
+  const executeWebhook = useCallback(async () => {
+    if (!whEvent.trim()) return
+    let parsed: any = {}
+    if (whPayload.trim()) {
+      try { parsed = JSON.parse(whPayload) } catch { setError('Invalid JSON in payload'); return }
+    }
+    await executeRequest('/api/dev/webhook/publish', {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event: whEvent, data: parsed }),
+    }, `Publish ${whEvent}`, 'Webhook')
+  }, [whEvent, whPayload, authMode, authToken])
+
+  // ── WebRTC signaling ──
+  const rtcConnect = async () => {
+    if (rtcRef.current) return
+    try {
+      const { io } = await import('socket.io-client')
+      const socket = io('/webrtc', { auth: { token: authToken }, transports: ['websocket'] })
+      rtcRef.current = socket
+      setRtcLog((prev) => [...prev, { dir: 'sys', msg: `Connecting to /webrtc as room "${rtcRoom}"...`, ts: Date.now() }])
+      socket.on('connect', () => {
+        setRtcConnected(true)
+        setRtcLog((prev) => [...prev, { dir: 'sys', msg: `Connected (socketId=${socket.id})`, ts: Date.now() }])
+        socket.emit('join', { roomId: rtcRoom }, (res: any) => {
+          setRtcLog((prev) => [...prev, { dir: 'in', msg: `join ack: ${JSON.stringify(res)}`, ts: Date.now() }])
+        })
+      })
+      socket.on('disconnect', (reason: string) => {
+        setRtcConnected(false)
+        rtcRef.current = null
+        setRtcLog((prev) => [...prev, { dir: 'sys', msg: `Disconnected (${reason})`, ts: Date.now() }])
+      })
+      socket.on('connect_error', (err: any) => {
+        setRtcLog((prev) => [...prev, { dir: 'sys', msg: `Connect error: ${err?.message || err}`, ts: Date.now() }])
+      })
+      socket.on('peer-joined', (data: any) => {
+        setRtcLog((prev) => [...prev, { dir: 'in', msg: `peer-joined: ${JSON.stringify(data)}`, ts: Date.now() }])
+      })
+      socket.on('peer-left', (data: any) => {
+        setRtcLog((prev) => [...prev, { dir: 'in', msg: `peer-left: ${JSON.stringify(data)}`, ts: Date.now() }])
+      })
+      socket.on('signal', (data: any) => {
+        setRtcLog((prev) => [...prev, { dir: 'in', msg: `signal: ${JSON.stringify(data)}`, ts: Date.now() }])
+      })
+    } catch (err: any) {
+      setRtcLog((prev) => [...prev, { dir: 'sys', msg: `Error: ${err.message}`, ts: Date.now() }])
+    }
+  }
+
+  const rtcDisconnect = () => {
+    if (!rtcRef.current) return
+    try { rtcRef.current.emit('leave', { roomId: rtcRoom }) } catch {}
+    rtcRef.current.disconnect()
+    rtcRef.current = null
+    setRtcConnected(false)
+  }
+
+  const rtcSendOffer = () => {
+    if (!rtcRef.current) return
+    const payload = { roomId: rtcRoom, to: 'broadcast', kind: 'offer', payload: { sdp: '<demo SDP offer>' } }
+    rtcRef.current.emit('signal', payload)
+    setRtcLog((prev) => [...prev, { dir: 'out', msg: `signal sent: ${JSON.stringify(payload)}`, ts: Date.now() }])
+  }
+
+  useEffect(() => () => {
+    if (rtcRef.current) { try { rtcRef.current.disconnect() } catch {} }
+  }, [])
 
   // ── Batch API execute ──
   const executeBatch = useCallback(async () => {
@@ -2073,6 +2217,9 @@ function ApiTestingPanel({ token }: { token: string }) {
       else if (protocol === 'oauth2') executeOAuth2Token()
       else if (protocol === 'websocket') wsSend()
       else if (protocol === 'auth') authLogin()
+      else if (protocol === 'soap') executeSoap()
+      else if (protocol === 'grpc') executeGrpc()
+      else if (protocol === 'webhook') executeWebhook()
     }
   }
 
@@ -2098,7 +2245,11 @@ function ApiTestingPanel({ token }: { token: string }) {
   const PROTOCOL_TABS = [
     { key: 'rest' as const, label: 'REST', icon: <Globe className="h-3.5 w-3.5" /> },
     { key: 'graphql' as const, label: 'GraphQL', icon: <Code className="h-3.5 w-3.5" /> },
+    { key: 'soap' as const, label: 'SOAP', icon: <FileCode2 className="h-3.5 w-3.5" /> },
+    { key: 'grpc' as const, label: 'gRPC', icon: <Cable className="h-3.5 w-3.5" /> },
     { key: 'websocket' as const, label: 'WebSocket', icon: <Radio className="h-3.5 w-3.5" /> },
+    { key: 'webrtc' as const, label: 'WebRTC', icon: <Video className="h-3.5 w-3.5" /> },
+    { key: 'webhook' as const, label: 'Webhook', icon: <WebhookIcon className="h-3.5 w-3.5" /> },
     { key: 'jsonrpc' as const, label: 'JSON-RPC', icon: <Braces className="h-3.5 w-3.5" /> },
     { key: 'batch' as const, label: 'Batch', icon: <Layers className="h-3.5 w-3.5" /> },
     { key: 'sse' as const, label: 'SSE', icon: <Podcast className="h-3.5 w-3.5" /> },
@@ -2467,6 +2618,127 @@ function ApiTestingPanel({ token }: { token: string }) {
             </div>
           </div>
         )}
+
+        {/* SOAP sidebar */}
+        {protocol === 'soap' && (
+          <div className="flex-1 lg:overflow-y-auto space-y-2 pe-0.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Operations</h4>
+            {['List', 'Get', 'Create', 'Update', 'Delete', 'Count'].map((op) => (
+              <div key={op} className="flex items-center gap-1.5 px-2 py-1 text-[11px] border rounded bg-muted/20">
+                <MethodBadge method="POST" />
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono truncate block">{op}{soapTable.charAt(0).toUpperCase() + soapTable.slice(1)}</span>
+                  <span className="text-[10px] text-muted-foreground">/soap/{soapTable}</span>
+                </div>
+              </div>
+            ))}
+            <div className="mt-2 space-y-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Info</h4>
+              <div className="px-2.5 py-1.5 text-[10px] text-muted-foreground border rounded bg-muted/20 space-y-1">
+                <p>SOAP 1.1, text/xml</p>
+                <p>Auto-generated WSDL per model</p>
+                <p>Auth: same Bearer token as REST</p>
+                <a href={`/soap/${soapTable}?wsdl`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">View WSDL <ExternalLink className="h-3 w-3" /></a>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* gRPC sidebar */}
+        {protocol === 'grpc' && (
+          <div className="flex-1 lg:overflow-y-auto space-y-2 pe-0.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Invoke ops</h4>
+            {['findById', 'findAll', 'create', 'update', 'delete', 'count', 'action'].map((op) => (
+              <div key={op} className="flex items-center gap-1.5 px-2 py-1 text-[11px] border rounded bg-muted/20">
+                <span className="font-mono w-2 h-2 rounded-full bg-amber-500/60 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono truncate block">{op}</span>
+                  <span className="text-[10px] text-muted-foreground">buildlish.Gateway/Invoke</span>
+                </div>
+              </div>
+            ))}
+            <div className="mt-2 space-y-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Info</h4>
+              <div className="px-2.5 py-1.5 text-[10px] text-muted-foreground border rounded bg-muted/20 space-y-1">
+                <p>HTTP/2, protobuf framing</p>
+                <p>Generic Invoke RPC with JSON payload</p>
+                <p>Default port: 50051 (env <span className="font-mono">GRPC_PORT</span>)</p>
+                <p>Used internally for cross-service federation</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* WebRTC sidebar */}
+        {protocol === 'webrtc' && (
+          <div className="flex-1 lg:overflow-y-auto space-y-2 pe-0.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Client → Server</h4>
+            {[
+              { name: 'join', payload: '{ roomId, displayName? }' },
+              { name: 'leave', payload: '{ roomId }' },
+              { name: 'signal', payload: '{ roomId, to, kind, payload }' },
+            ].map((ev) => (
+              <div key={ev.name} className="flex items-center gap-1.5 px-2 py-1 text-[11px] border rounded bg-muted/20">
+                <span className="font-mono w-2 h-2 rounded-full bg-blue-500/60 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono truncate block">{ev.name}</span>
+                  <span className="text-[10px] text-muted-foreground font-mono">{ev.payload}</span>
+                </div>
+              </div>
+            ))}
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mt-2">Server → Client</h4>
+            {[
+              { name: 'peer-joined', payload: '{ roomId, peer }' },
+              { name: 'peer-left', payload: '{ roomId, peerId }' },
+              { name: 'signal', payload: '{ roomId, from, kind, payload }' },
+            ].map((ev) => (
+              <div key={ev.name} className="flex items-center gap-1.5 px-2 py-1 text-[11px] border rounded bg-muted/20">
+                <span className="font-mono w-2 h-2 rounded-full bg-emerald-500/60 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono truncate block">{ev.name}</span>
+                  <span className="text-[10px] text-muted-foreground font-mono">{ev.payload}</span>
+                </div>
+              </div>
+            ))}
+            <div className="mt-2 space-y-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Info</h4>
+              <div className="px-2.5 py-1.5 text-[10px] text-muted-foreground border rounded bg-muted/20 space-y-1">
+                <p>Namespace: /webrtc (Socket.IO)</p>
+                <p>ICE servers via <span className="font-mono">WEBRTC_ICE_SERVERS</span></p>
+                <p>Server only relays SDP + ICE — media is P2P</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Webhook sidebar */}
+        {protocol === 'webhook' && (
+          <div className="flex-1 lg:overflow-y-auto space-y-2 pe-0.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Endpoints</h4>
+            {[
+              { method: 'GET', path: '/api/v1/webhook_subscriptions', desc: 'List subscriptions' },
+              { method: 'POST', path: '/api/v1/webhook_subscriptions', desc: 'Create subscription' },
+              { method: 'GET', path: '/api/v1/webhook_deliveries', desc: 'Delivery audit log' },
+              { method: 'POST', path: '/api/dev/webhook/publish', desc: 'Test publish (this panel)' },
+            ].map((ep) => (
+              <div key={ep.path} className="flex items-center gap-1.5 px-2 py-1 text-[11px] border rounded bg-muted/20">
+                <MethodBadge method={ep.method} />
+                <div className="min-w-0 flex-1">
+                  <span className="font-mono truncate block">{ep.path}</span>
+                  <span className="text-[10px] text-muted-foreground">{ep.desc}</span>
+                </div>
+              </div>
+            ))}
+            <div className="mt-2 space-y-1.5">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Signature</h4>
+              <div className="px-2.5 py-1.5 text-[10px] text-muted-foreground border rounded bg-muted/20 space-y-1">
+                <p>Header: <span className="font-mono">X-Webhook-Signature</span></p>
+                <p className="font-mono break-all">t=&lt;ts&gt;,v1=&lt;hex hmac-sha256&gt;</p>
+                <p>Payload signed: <span className="font-mono">{'`${t}.${body}`'}</span></p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Right: Protocol tabs + builder + response */}
@@ -2633,6 +2905,185 @@ function ApiTestingPanel({ token }: { token: string }) {
               {wsLog.length > 0 && (
                 <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setWsLog([])}>Clear log</Button>
               )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── SOAP Builder ── */}
+        {protocol === 'soap' && (
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <AuthConfigBar />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileCode2 className="h-4 w-4 text-indigo-500" />
+                  <span className="text-sm font-medium">SOAP 1.1</span>
+                  <span className="text-xs text-muted-foreground font-mono">POST /soap/{soapTable}</span>
+                </div>
+                <Button onClick={executeSoap} disabled={loading || !soapTable.trim()} size="sm" className="h-8 gap-1.5 px-4">
+                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  Execute
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Model (table)</h4>
+                  <Input value={soapTable} onChange={(e) => setSoapTable(e.target.value)} placeholder="companies" className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Operation</h4>
+                  <Select value={soapOperation} onValueChange={setSoapOperation}>
+                    <SelectTrigger className="h-8 text-xs font-mono"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {['List', 'Get', 'Create', 'Update', 'Delete', 'Count'].map((op) => (
+                        <SelectItem key={op} value={op} className="text-xs font-mono">{op}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Params (JSON → XML)</h4>
+                  <a href={`/soap/${soapTable}?wsdl`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline">
+                    View WSDL <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+                <textarea value={soapParams} onChange={(e) => setSoapParams(e.target.value)} className="w-full h-28 font-mono text-xs bg-muted/50 border rounded-lg p-3 resize-y focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground" placeholder='{ "id": "...", "record": {...} }' spellCheck={false} />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                JSON fields are wrapped into the operation envelope. For nested types (e.g. <span className="font-mono">record</span>), use a JSON object.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── gRPC Builder ── */}
+        {protocol === 'grpc' && (
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <AuthConfigBar />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Cable className="h-4 w-4 text-amber-500" />
+                  <span className="text-sm font-medium">gRPC (buildlish.Gateway/Invoke)</span>
+                  <span className="text-xs text-muted-foreground font-mono">POST /api/dev/grpc/invoke</span>
+                </div>
+                <Button onClick={executeGrpc} disabled={loading || !grpcTable.trim()} size="sm" className="h-8 gap-1.5 px-4">
+                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                  Execute
+                </Button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Table</h4>
+                  <Input value={grpcTable} onChange={(e) => setGrpcTable(e.target.value)} placeholder="companies" className="h-8 text-xs font-mono" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Op</h4>
+                  <Select value={grpcOp} onValueChange={setGrpcOp}>
+                    <SelectTrigger className="h-8 text-xs font-mono"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      {['findById', 'findAll', 'create', 'update', 'delete', 'count', 'action'].map((op) => (
+                        <SelectItem key={op} value={op} className="text-xs font-mono">{op}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Payload (JSON)</h4>
+                <textarea value={grpcPayload} onChange={(e) => setGrpcPayload(e.target.value)} className="w-full h-28 font-mono text-xs bg-muted/50 border rounded-lg p-3 resize-y focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground" placeholder='{ "options": { "limit": 5 } }' spellCheck={false} />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Browsers can't speak gRPC directly. Requests go via a dev proxy that forwards over <span className="font-mono">@grpc/grpc-js</span> to the local gRPC server.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── WebRTC Signaling Builder ── */}
+        {protocol === 'webrtc' && (
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <div className="flex gap-2">
+                <Input value={rtcRoom} onChange={(e) => setRtcRoom(e.target.value)} placeholder="room-id" className="flex-1 h-9 font-mono text-xs" disabled={rtcConnected} />
+                {rtcConnected ? (
+                  <Button onClick={rtcDisconnect} variant="destructive" size="sm" className="h-9 gap-1.5 px-4">
+                    <XCircle className="h-3.5 w-3.5" /> Leave
+                  </Button>
+                ) : (
+                  <Button onClick={rtcConnect} size="sm" className="h-9 gap-1.5 px-4">
+                    <Video className="h-3.5 w-3.5" /> Join
+                  </Button>
+                )}
+              </div>
+              {rtcConnected && (
+                <div className="flex gap-2">
+                  <Button onClick={rtcSendOffer} size="sm" variant="outline" className="h-8 gap-1 px-3 text-xs">
+                    <Send className="h-3 w-3" /> Send test signal
+                  </Button>
+                </div>
+              )}
+              <div className="flex items-center gap-2 text-xs">
+                <span className={cn('h-2 w-2 rounded-full', rtcConnected ? 'bg-emerald-500' : 'bg-muted-foreground/30')} />
+                <span className="text-muted-foreground">{rtcConnected ? `In room "${rtcRoom}"` : 'Not connected'}</span>
+                <span className="text-muted-foreground ms-auto font-mono">/webrtc namespace</span>
+              </div>
+              <div className="bg-muted/30 border rounded-lg max-h-[300px] overflow-auto">
+                {rtcLog.length === 0 ? (
+                  <p className="text-xs text-muted-foreground text-center py-6">Join a room to start exchanging signaling messages.</p>
+                ) : (
+                  <div className="divide-y">
+                    {rtcLog.map((entry, i) => (
+                      <div key={i} className="flex items-start gap-2 px-3 py-1.5 text-xs">
+                        <span className={cn('shrink-0 font-mono font-bold', entry.dir === 'in' ? 'text-emerald-500' : entry.dir === 'out' ? 'text-blue-500' : 'text-muted-foreground')}>
+                          {entry.dir === 'in' ? '<<<' : entry.dir === 'out' ? '>>>' : '---'}
+                        </span>
+                        <span className="font-mono break-all flex-1">{entry.msg}</span>
+                        <span className="text-muted-foreground shrink-0 text-[10px]">{new Date(entry.ts).toLocaleTimeString()}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {rtcLog.length > 0 && (
+                <Button variant="ghost" size="sm" className="h-6 text-xs" onClick={() => setRtcLog([])}>Clear log</Button>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Signaling-only — actual media is peer-to-peer. Server relays <span className="font-mono">offer</span> / <span className="font-mono">answer</span> / <span className="font-mono">ice-candidate</span> messages between joined peers.
+              </p>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Webhook Builder ── */}
+        {protocol === 'webhook' && (
+          <Card>
+            <CardContent className="p-4 space-y-3">
+              <AuthConfigBar />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <WebhookIcon className="h-4 w-4 text-orange-500" />
+                  <span className="text-sm font-medium">Webhook Test Publisher</span>
+                  <span className="text-xs text-muted-foreground font-mono">POST /api/dev/webhook/publish</span>
+                </div>
+                <Button onClick={executeWebhook} disabled={loading || !whEvent.trim()} size="sm" className="h-8 gap-1.5 px-4">
+                  {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                  Publish
+                </Button>
+              </div>
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Event name</h4>
+                <Input value={whEvent} onChange={(e) => setWhEvent(e.target.value)} placeholder="invoice:paid" className="h-8 text-xs font-mono" />
+              </div>
+              <div>
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">Payload (JSON)</h4>
+                <textarea value={whPayload} onChange={(e) => setWhPayload(e.target.value)} className="w-full h-28 font-mono text-xs bg-muted/50 border rounded-lg p-3 resize-y focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground" placeholder='{ "id": "..." }' spellCheck={false} />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Publishes an event on the internal bus for the current tenant. Any matching <span className="font-mono">WebhookSubscription</span> fires an HMAC-signed POST. Inspect results in the <span className="font-mono">webhook_deliveries</span> table.
+              </p>
             </CardContent>
           </Card>
         )}

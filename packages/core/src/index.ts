@@ -29,6 +29,10 @@ export * from './service'
 export * from './view'
 export { metricsMiddleware, metricsEndpoint } from './metrics'
 export * from './observability'
+export * from './webhooks'
+export * from './webrtc'
+export * from './soap'
+export * from './jsonrpc'
 
 // Context Engine — cross-module relationship graph and context providers
 export { ContextGraph, ContextProviderRegistry, ContextCache } from './context'

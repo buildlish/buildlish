@@ -1,9 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" translate="no">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- Disable browser translation extensions (Google Translate / Edge / etc.):
+         they mutate the DOM out from under React and cause "Failed to execute
+         'removeChild' / 'insertBefore' on 'Node'" reconciliation crashes. -->
+    <meta name="google" content="notranslate" />
     <meta name="theme-color" content="#4338e0" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f1118" media="(prefers-color-scheme: dark)" />
     <title>Buildlish</title>
@@ -15,10 +19,263 @@
 
     <!-- Calendar CSS — lazy loaded to avoid blocking render -->
     <link href="https://cdn.jsdelivr.net/npm/react-big-calendar@1.8.5/lib/css/react-big-calendar.css" rel="stylesheet" media="print" onload="this.media='all'" />
+
+    <!--
+      Critical pre-React UI states — inlined so they paint before any
+      JS executes. Once main.tsx mounts the React tree it calls
+      window.__BL_READY() and the loader fades out. The connection
+      banners stay outside #root and are toggled by the tiny inline
+      script below; React can take them over later if needed.
+    -->
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bl-bg: #f7f7f9;
+        --bl-fg: #0f1118;
+        --bl-muted: #64748b;
+        --bl-primary: #4338e0;
+        --bl-card: #ffffff;
+        --bl-border: rgba(15, 17, 24, 0.08);
+        --bl-warn-bg: #fef3c7;
+        --bl-warn-fg: #92400e;
+        --bl-error-bg: #fee2e2;
+        --bl-error-fg: #991b1b;
+        --bl-ok-bg: #dcfce7;
+        --bl-ok-fg: #166534;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bl-bg: #0f1118;
+          --bl-fg: #e6e7eb;
+          --bl-muted: #94a3b8;
+          --bl-primary: #818cf8;
+          --bl-card: #161823;
+          --bl-border: rgba(255, 255, 255, 0.08);
+          --bl-warn-bg: #422006;
+          --bl-warn-fg: #fbbf24;
+          --bl-error-bg: #450a0a;
+          --bl-error-fg: #fca5a5;
+          --bl-ok-bg: #052e16;
+          --bl-ok-fg: #4ade80;
+        }
+      }
+      html, body { margin: 0; padding: 0; height: 100%; background: var(--bl-bg); color: var(--bl-fg); font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+
+      /* ── Loading state — shown until React mounts ── */
+      #bl-loader {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 16px;
+        background: var(--bl-bg);
+        z-index: 9999;
+        transition: opacity 220ms ease-out;
+      }
+      #bl-loader.bl-fade-out { opacity: 0; pointer-events: none; }
+      .bl-spinner {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        border: 3px solid var(--bl-border);
+        border-top-color: var(--bl-primary);
+        animation: bl-spin 700ms linear infinite;
+      }
+      @keyframes bl-spin { to { transform: rotate(360deg); } }
+      .bl-loader-text {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--bl-muted);
+        letter-spacing: 0.01em;
+      }
+      .bl-loader-slow {
+        font-size: 12px;
+        color: var(--bl-muted);
+        opacity: 0;
+        transition: opacity 300ms ease-out;
+        max-width: 320px;
+        text-align: center;
+        line-height: 1.5;
+      }
+      .bl-loader-slow.bl-show { opacity: 0.9; }
+
+      /* ── Connection banners (offline / restored / slow) ── */
+      .bl-status {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%) translateY(120%);
+        max-width: calc(100vw - 32px);
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 13px;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.12), 0 0 0 1px var(--bl-border);
+        z-index: 10000;
+        transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease-out;
+        opacity: 0;
+      }
+      .bl-status.bl-show { transform: translateX(-50%) translateY(0); opacity: 1; }
+      .bl-status[data-kind="offline"]  { background: var(--bl-error-bg); color: var(--bl-error-fg); }
+      .bl-status[data-kind="restored"] { background: var(--bl-ok-bg);    color: var(--bl-ok-fg); }
+      .bl-status[data-kind="slow"]     { background: var(--bl-warn-bg);  color: var(--bl-warn-fg); }
+      .bl-status-dot {
+        width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+        background: currentColor; opacity: 0.9;
+      }
+      .bl-status[data-kind="offline"] .bl-status-dot,
+      .bl-status[data-kind="slow"] .bl-status-dot { animation: bl-pulse 1.6s ease-in-out infinite; }
+      @keyframes bl-pulse { 50% { opacity: 0.3; } }
+
+      /* ── Fatal fallback — auto-shown if React doesn't render in 20s ── */
+      #bl-fatal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: var(--bl-bg);
+        z-index: 9998;
+      }
+      #bl-fatal.bl-show { display: flex; }
+      .bl-fatal-card {
+        max-width: 420px;
+        padding: 24px;
+        background: var(--bl-card);
+        border: 1px solid var(--bl-border);
+        border-radius: 12px;
+        text-align: center;
+      }
+      .bl-fatal-title { font-size: 17px; font-weight: 600; margin: 0 0 6px; }
+      .bl-fatal-msg   { font-size: 13px; color: var(--bl-muted); margin: 0 0 16px; line-height: 1.5; }
+      .bl-fatal-btn {
+        padding: 8px 18px;
+        background: var(--bl-primary);
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        font-weight: 500;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .bl-fatal-btn:hover { opacity: 0.9; }
+
+      @media (prefers-reduced-motion: reduce) {
+        .bl-spinner { animation-duration: 1.4s; }
+        .bl-status, #bl-loader { transition: none; }
+        .bl-status[data-kind="offline"] .bl-status-dot,
+        .bl-status[data-kind="slow"] .bl-status-dot { animation: none; }
+      }
+    </style>
   </head>
   <body>
-    <a href="#root" class="skip-link">Skip to content</a>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Pre-React loading state — replaced when main.tsx mounts -->
+      <div id="bl-loader" role="status" aria-live="polite">
+        <div class="bl-spinner" aria-hidden="true"></div>
+        <div class="bl-loader-text">Loading Buildlish…</div>
+        <div id="bl-loader-slow" class="bl-loader-slow">
+          Still loading — slow network detected. Hold tight.
+        </div>
+      </div>
+    </div>
+
+    <!-- Connection banners -->
+    <div id="bl-banner-offline"  class="bl-status" data-kind="offline"  role="alert"  aria-live="assertive">
+      <span class="bl-status-dot" aria-hidden="true"></span>
+      <span>You're offline — some features won't work until you reconnect.</span>
+    </div>
+    <div id="bl-banner-restored" class="bl-status" data-kind="restored" role="status" aria-live="polite">
+      <span class="bl-status-dot" aria-hidden="true"></span>
+      <span>Connection restored.</span>
+    </div>
+    <div id="bl-banner-slow"     class="bl-status" data-kind="slow"     role="status" aria-live="polite">
+      <span class="bl-status-dot" aria-hidden="true"></span>
+      <span>Slow connection — content may take longer to load.</span>
+    </div>
+
+    <!-- Fatal-mount fallback -->
+    <div id="bl-fatal" role="alertdialog" aria-labelledby="bl-fatal-title">
+      <div class="bl-fatal-card">
+        <p id="bl-fatal-title" class="bl-fatal-title">Couldn't load the app</p>
+        <p class="bl-fatal-msg">
+          The Buildlish interface didn't start. Check your connection and reload.
+          If this keeps happening, your gateway may be down.
+        </p>
+        <button class="bl-fatal-btn" onclick="location.reload()">Reload</button>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        // ── Loader lifecycle — React calls window.__BL_READY() once mounted
+        var loader = document.getElementById('bl-loader');
+        var slow   = document.getElementById('bl-loader-slow');
+        var slowTimer  = setTimeout(function () { if (slow) slow.classList.add('bl-show'); }, 4000);
+        var fatalTimer = setTimeout(function () {
+          if (loader && !loader.classList.contains('bl-fade-out')) {
+            document.getElementById('bl-fatal').classList.add('bl-show');
+          }
+        }, 20000);
+
+        window.__BL_READY = function () {
+          clearTimeout(slowTimer);
+          clearTimeout(fatalTimer);
+          if (!loader) return;
+          // React's createRoot().render() clears #root's children on the
+          // first render, which detaches the loader. Use .remove() (no-op
+          // when already detached) and swallow any race-condition error
+          // so a benign cleanup never bubbles up as a fatal app error.
+          loader.classList.add('bl-fade-out');
+          setTimeout(function () {
+            try { if (loader && loader.isConnected) loader.remove(); } catch (e) { /* already gone */ }
+            loader = null;
+          }, 260);
+        };
+
+        // ── Connection state banners ──
+        var bOffline  = document.getElementById('bl-banner-offline');
+        var bRestored = document.getElementById('bl-banner-restored');
+        var bSlow     = document.getElementById('bl-banner-slow');
+        var restoredTimer;
+
+        function show(el) { if (el) el.classList.add('bl-show'); }
+        function hide(el) { if (el) el.classList.remove('bl-show'); }
+
+        function onOffline() { hide(bRestored); hide(bSlow); show(bOffline); }
+        function onOnline()  {
+          hide(bOffline);
+          show(bRestored);
+          clearTimeout(restoredTimer);
+          restoredTimer = setTimeout(function () { hide(bRestored); }, 3000);
+        }
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) onOffline();
+        window.addEventListener('online',  onOnline);
+        window.addEventListener('offline', onOffline);
+
+        // Slow-connection hint (Chromium NetworkInformation API)
+        var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+        function evaluateSpeed() {
+          if (!conn || !navigator.onLine) return;
+          var slowTypes = ['slow-2g', '2g'];
+          if (slowTypes.indexOf(conn.effectiveType) !== -1) show(bSlow);
+          else hide(bSlow);
+        }
+        if (conn && conn.addEventListener) {
+          evaluateSpeed();
+          conn.addEventListener('change', evaluateSpeed);
+        }
+      })();
+    </script>
+
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

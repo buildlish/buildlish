@@ -39,6 +39,19 @@ import { TranslationProvider } from "@/lib/TranslationContext";
 import { AppProvider, useAuth, useToken } from "@/core/AppContext";
 import { useCustomizationStore } from "@/stores/customization";
 import { CustomizationPanel } from "@/components/customization";
+import { ErrorBoundary as RootErrorBoundary } from "@/components/dev/ErrorBoundary";
+import { ErrorDebugger } from "@/components/dev/ErrorDebugger";
+import { installErrorCapture } from "@/lib/errorCapture";
+
+// Install global error capture BEFORE the React tree mounts so every
+// uncaught error, unhandled rejection, console.error, and failed
+// fetch lands in the Error Debugger store.
+installErrorCapture({
+  devServerErrors: (import.meta as any).env?.DEV ?? true,
+  getAuthToken: () => {
+    try { return localStorage.getItem("buildlish-token") } catch { return null }
+  },
+});
 
 // ── TanStack Query client ──
 const queryClient = new QueryClient({
@@ -165,42 +178,9 @@ function AppRouter() {
 // Bootstrap component registry (sync core + async widget discovery in background)
 bootstrapComponentRegistry();
 
-// ── Error Boundary ──────────────────────────────────────────────────
-class ErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean; error: Error | null }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false, error: null };
-  }
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, error };
-  }
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="h-screen flex flex-col items-center justify-center bg-background gap-4 p-8">
-          <div className="text-4xl">Something went wrong</div>
-          <pre className="text-sm text-muted-foreground max-w-lg overflow-auto bg-muted p-4 rounded">
-            {this.state.error?.message}
-          </pre>
-          <button
-            className="px-4 py-2 bg-primary text-primary-foreground rounded"
-            onClick={() => window.location.reload()}
-          >
-            Reload
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
-
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <ErrorBoundary>
+    <RootErrorBoundary boundaryName="root">
       <QueryClientProvider client={queryClient}>
         <ThemeInitializer />
         <LocaleInitializer />
@@ -212,9 +192,17 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
               <CustomizationPanel />
             </AppProvider>
             <Toaster />
+            <ErrorDebugger />
           </TranslationProvider>
         </RadixDirectionProvider>
       </QueryClientProvider>
-    </ErrorBoundary>
+    </RootErrorBoundary>
   </React.StrictMode>,
 );
+
+// Tell index.html that React has mounted — fades out the pre-React loader
+// and cancels the 20s "couldn't load the app" fallback. Fires on the next
+// paint so the user never sees the loader disappear before content paints.
+requestAnimationFrame(() => {
+  (window as any).__BL_READY?.();
+});

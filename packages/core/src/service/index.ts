@@ -16,6 +16,7 @@ export {
   getGrpcClient,
   closeGrpcClients,
   GrpcRemoteService,
+  getLocalGrpcEndpoint,
 } from './grpc'
 export type {
   GrpcServerOptions,

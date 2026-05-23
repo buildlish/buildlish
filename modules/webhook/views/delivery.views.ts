@@ -1,0 +1,82 @@
+export const deliveryViews = [
+  {
+    id: 'webhook_delivery.list',
+    name: 'Webhook Deliveries',
+    model: 'WebhookDelivery',
+    type: 'list',
+    module: 'webhook',
+    is_default: true,
+    definition: {
+      id: 'webhook_delivery.list',
+      name: 'Webhook Deliveries',
+      type: 'list',
+      model: 'WebhookDelivery',
+      search: true,
+      create: false,
+      edit: false,
+      delete: false,
+      orderBy: ['-deliveredAt'],
+      fields: {
+        deliveredAt: { type: 'datetime', string: 'Delivered' },
+        event: { type: 'string', string: 'Event' },
+        url: { type: 'string', string: 'URL' },
+        attempt: { type: 'integer', string: 'Attempt' },
+        status: { type: 'enum', string: 'Status', widget: 'badge', enum: ['pending', 'success', 'failed', 'dead_letter'] },
+        httpStatus: { type: 'integer', string: 'HTTP' },
+        durationMs: { type: 'integer', string: 'ms' },
+      },
+      filters: [
+        { id: 'all', name: 'All', domain: [], default: true },
+        { id: 'success', name: 'Success', domain: [['status', '=', 'success']] },
+        { id: 'failed', name: 'Failed', domain: [['status', '=', 'failed']] },
+        { id: 'dead', name: 'Dead-letter', domain: [['status', '=', 'dead_letter']] },
+      ],
+      limit: 100,
+    },
+  },
+  {
+    id: 'webhook_delivery.form',
+    name: 'Delivery Detail',
+    model: 'WebhookDelivery',
+    type: 'form',
+    module: 'webhook',
+    is_default: true,
+    definition: {
+      id: 'webhook_delivery.form',
+      name: 'Delivery Detail',
+      type: 'form',
+      model: 'WebhookDelivery',
+      edit: false,
+      fields: {
+        deliveredAt: { type: 'datetime', string: 'Delivered' },
+        event: { type: 'string', string: 'Event' },
+        url: { type: 'string', string: 'URL' },
+        attempt: { type: 'integer', string: 'Attempt' },
+        status: { type: 'enum', string: 'Status', widget: 'badge', enum: ['pending', 'success', 'failed', 'dead_letter'] },
+        httpStatus: { type: 'integer', string: 'HTTP Status' },
+        durationMs: { type: 'integer', string: 'Duration (ms)' },
+        signature: { type: 'string', string: 'Signature' },
+        subscriptionId: { type: 'string', string: 'Subscription' },
+        requestBody: { type: 'text', string: 'Request Body' },
+        responseBody: { type: 'text', string: 'Response Body' },
+        errorMessage: { type: 'text', string: 'Error' },
+      },
+      layout: {
+        header: [
+          { columns: 2, fields: ['deliveredAt', 'status', 'event', 'attempt', 'httpStatus', 'durationMs'] },
+        ],
+        tabs: [
+          { name: 'Request', groups: [
+            { columns: 1, fields: ['url', 'signature', 'requestBody'] },
+          ]},
+          { name: 'Response', groups: [
+            { columns: 1, fields: ['responseBody', 'errorMessage'] },
+          ]},
+          { name: 'Reference', groups: [
+            { columns: 1, fields: ['subscriptionId'] },
+          ]},
+        ],
+      },
+    },
+  },
+]

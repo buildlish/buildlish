@@ -8,6 +8,7 @@ import {
   X, Copy, Check, ChevronDown, ChevronUp, GripVertical,
   Database, Globe, Workflow, Zap, Shield, Play, Loader2,
   PanelBottom, PanelRight, Move, Code2, FileText,
+  FileCode2, Cable, Webhook as WebhookIcon, Video, ExternalLink,
 } from 'lucide-react'
 import { ComponentInspector } from './ComponentInspector'
 
@@ -47,6 +48,36 @@ interface ModelInfo {
   endpoints: Array<{ method: string; path: string; description: string }>
   webEndpoints: Array<{ method: string; path: string; description: string }>
   graphqlSchema: string
+  soap: {
+    wsdlUrl: string
+    endpoint: string
+    operations: Array<{ name: string; description: string }>
+    sampleEnvelope: string
+  }
+  grpc: {
+    service: string
+    rpc: string
+    protoPath: string
+    defaultPort: string
+    operations: Array<{ op: string; payload: string }>
+    sampleCall: string
+  }
+  webhook: {
+    eventBus: string
+    modelEvents: Array<{ event: string; description: string }>
+    signatureHeader: string
+    signatureFormat: string
+    manageUrl: string
+    subscribeHint: string
+  }
+  webrtc: {
+    namespace: string
+    transport: string
+    clientEvents: Array<{ name: string; payload: string; direction: string }>
+    serverEvents: Array<{ name: string; payload: string; direction: string }>
+    iceServersEnv: string
+    sampleClient: string
+  }
   workflow: {
     field: string
     states: Record<string, any>
@@ -98,6 +129,22 @@ function CopyButton({ text }: { text: string }) {
     >
       {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
     </button>
+  )
+}
+
+function CodeBlock({ children, language }: { children: string; language?: string }) {
+  return (
+    <div className="relative group">
+      <div className="absolute top-1 end-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <CopyButton text={children} />
+      </div>
+      {language && (
+        <div className="text-[10px] uppercase text-muted-foreground font-mono mb-1">{language}</div>
+      )}
+      <pre className="text-[11px] font-mono whitespace-pre overflow-x-auto bg-muted/40 rounded p-2 border">
+        {children}
+      </pre>
+    </div>
   )
 }
 
@@ -633,6 +680,22 @@ function PanelContent({
             <Code2 className="h-3 w-3 me-1 hidden sm:inline-block" />
             GraphQL
           </TabsTrigger>
+          <TabsTrigger value="soap" className="text-xs h-7">
+            <FileCode2 className="h-3 w-3 me-1 hidden sm:inline-block" />
+            SOAP
+          </TabsTrigger>
+          <TabsTrigger value="grpc" className="text-xs h-7">
+            <Cable className="h-3 w-3 me-1 hidden sm:inline-block" />
+            gRPC
+          </TabsTrigger>
+          <TabsTrigger value="webhook" className="text-xs h-7">
+            <WebhookIcon className="h-3 w-3 me-1 hidden sm:inline-block" />
+            Webhook
+          </TabsTrigger>
+          <TabsTrigger value="webrtc" className="text-xs h-7">
+            <Video className="h-3 w-3 me-1 hidden sm:inline-block" />
+            WebRTC
+          </TabsTrigger>
           <TabsTrigger value="fields" className="text-xs h-7">
             <Database className="h-3 w-3 me-1 hidden sm:inline-block" />
             Fields
@@ -674,6 +737,168 @@ function PanelContent({
       {/* GraphQL Runner */}
       <TabsContent value="graphql" className="mt-0">
         <GraphQLRunner model={info.tableName} token={token} contentHeight={scrollH} />
+      </TabsContent>
+
+      {/* SOAP */}
+      <TabsContent value="soap" className="mt-1">
+        <ScrollPane className="space-y-3" style={{ height: scrollH }}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase">SOAP 1.1 Service</h4>
+            <a
+              href={info.soap.wsdlUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+            >
+              View WSDL <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs font-mono">
+            <span className="inline-block w-14 text-center rounded px-1.5 py-0.5 text-[10px] font-bold shrink-0 bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">
+              POST
+            </span>
+            <span className="text-foreground truncate">{info.soap.endpoint}</span>
+            <CopyButton text={info.soap.endpoint} />
+          </div>
+
+          <div>
+            <h5 className="text-[10px] uppercase text-muted-foreground font-mono mb-1">Operations</h5>
+            <div className="space-y-1">
+              {info.soap.operations.map((op) => (
+                <div key={op.name} className="flex items-center gap-2 text-xs font-mono">
+                  <span className="font-medium">{op.name}</span>
+                  <span className="text-muted-foreground text-[11px]">— {op.description}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <CodeBlock language="Sample envelope (POST body)">{info.soap.sampleEnvelope}</CodeBlock>
+
+          <p className="text-[11px] text-muted-foreground">
+            Each operation accepts/returns the model record fields. Authentication uses the same bearer token as the REST API.
+          </p>
+        </ScrollPane>
+      </TabsContent>
+
+      {/* gRPC */}
+      <TabsContent value="grpc" className="mt-1">
+        <ScrollPane className="space-y-3" style={{ height: scrollH }}>
+          <h4 className="text-xs font-semibold text-muted-foreground uppercase">gRPC (federation transport)</h4>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div><span className="text-muted-foreground">Service:</span> <span className="font-mono">{info.grpc.service}</span></div>
+            <div><span className="text-muted-foreground">RPC:</span> <span className="font-mono">{info.grpc.rpc}</span></div>
+            <div><span className="text-muted-foreground">Port (env):</span> <span className="font-mono">{info.grpc.defaultPort}</span></div>
+            <div className="truncate"><span className="text-muted-foreground">Proto:</span> <span className="font-mono text-[10px]">{info.grpc.protoPath}</span></div>
+          </div>
+
+          <div>
+            <h5 className="text-[10px] uppercase text-muted-foreground font-mono mb-1">Invoke ops for this model</h5>
+            <div className="space-y-1">
+              {info.grpc.operations.map((op) => (
+                <div key={op.op} className="flex items-baseline gap-2 text-xs font-mono">
+                  <span className="font-medium w-16 shrink-0">{op.op}</span>
+                  <span className="text-muted-foreground text-[11px] truncate">{op.payload}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <CodeBlock language="grpcurl">{info.grpc.sampleCall}</CodeBlock>
+
+          <p className="text-[11px] text-muted-foreground">
+            One generic <span className="font-mono">Invoke</span> RPC with a JSON payload — keeps cross-service routing typed at the transport layer without per-model codegen. Auth + tenant flow via context map.
+          </p>
+        </ScrollPane>
+      </TabsContent>
+
+      {/* Webhook */}
+      <TabsContent value="webhook" className="mt-1">
+        <ScrollPane className="space-y-3" style={{ height: scrollH }}>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <h4 className="text-xs font-semibold text-muted-foreground uppercase">Outbound Webhooks</h4>
+            <a
+              href={info.webhook.manageUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
+            >
+              Manage subscriptions <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+
+          <div>
+            <h5 className="text-[10px] uppercase text-muted-foreground font-mono mb-1">Events this model emits</h5>
+            <div className="space-y-1">
+              {info.webhook.modelEvents.map((ev) => (
+                <div key={ev.event} className="flex items-center gap-2 text-xs font-mono group">
+                  <span className="font-medium">{ev.event}</span>
+                  <CopyButton text={ev.event} />
+                  <span className="text-muted-foreground text-[11px] ms-auto">{ev.description}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h5 className="text-[10px] uppercase text-muted-foreground font-mono mb-1">Signature</h5>
+            <div className="text-xs space-y-1">
+              <div className="font-mono">
+                <span className="text-muted-foreground">Header: </span>{info.webhook.signatureHeader}
+              </div>
+              <div className="font-mono text-muted-foreground text-[11px]">
+                {info.webhook.signatureFormat}
+              </div>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground">{info.webhook.subscribeHint}</p>
+        </ScrollPane>
+      </TabsContent>
+
+      {/* WebRTC */}
+      <TabsContent value="webrtc" className="mt-1">
+        <ScrollPane className="space-y-3" style={{ height: scrollH }}>
+          <h4 className="text-xs font-semibold text-muted-foreground uppercase">WebRTC Signaling</h4>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div><span className="text-muted-foreground">Namespace:</span> <span className="font-mono">{info.webrtc.namespace}</span></div>
+            <div><span className="text-muted-foreground">Transport:</span> <span className="font-mono">{info.webrtc.transport}</span></div>
+            <div className="col-span-2"><span className="text-muted-foreground">ICE servers (env):</span> <span className="font-mono">{info.webrtc.iceServersEnv}</span></div>
+          </div>
+
+          <div>
+            <h5 className="text-[10px] uppercase text-muted-foreground font-mono mb-1">Client → Server events</h5>
+            <div className="space-y-1">
+              {info.webrtc.clientEvents.map((ev) => (
+                <div key={ev.name} className="flex items-baseline gap-2 text-xs font-mono">
+                  <span className="font-medium w-16 shrink-0">{ev.name}</span>
+                  <span className="text-muted-foreground text-[11px] truncate">{ev.payload}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <h5 className="text-[10px] uppercase text-muted-foreground font-mono mb-1">Server → Client events</h5>
+            <div className="space-y-1">
+              {info.webrtc.serverEvents.map((ev) => (
+                <div key={ev.name} className="flex items-baseline gap-2 text-xs font-mono">
+                  <span className="font-medium w-20 shrink-0">{ev.name}</span>
+                  <span className="text-muted-foreground text-[11px] truncate">{ev.payload}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <CodeBlock language="Browser client">{info.webrtc.sampleClient}</CodeBlock>
+
+          <p className="text-[11px] text-muted-foreground">
+            Server only relays SDP offer/answer + ICE candidates. Media flows peer-to-peer once the connection is established.
+          </p>
+        </ScrollPane>
       </TabsContent>
 
       {/* Fields */}
