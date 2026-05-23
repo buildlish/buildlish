@@ -51,7 +51,7 @@ export const contactViews = [
       model: 'Contact',
       edit: true,
       fields: {
-        kind:        { type: 'enum',     string: 'Type', required: true },
+        kind:        { type: 'enum',     string: 'Type', required: true, widget: 'radio' },
         name:        { type: 'string',   string: 'Name', required: true },
         code:        { type: 'string',   string: 'Code' },
         firstName:   { type: 'string',   string: 'First name' },

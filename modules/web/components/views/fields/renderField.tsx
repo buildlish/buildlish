@@ -216,7 +216,7 @@ function renderFieldInner(opts: RenderFieldOptions): React.ReactNode {
 
     case 'selection':
     case 'enum':
-      return <SelectionField {...baseProps} options={fieldDef.selection || (fieldDef.enum || []).map((v: string) => [v, v])} placeholder={fieldDef.placeholder} />
+      return <SelectionField {...baseProps} options={fieldDef.selection || (fieldDef.enum || []).map((v: string) => [v, v])} placeholder={fieldDef.placeholder} widget={fieldDef.widget} />
 
     case 'many2one':
     case 'relation':
