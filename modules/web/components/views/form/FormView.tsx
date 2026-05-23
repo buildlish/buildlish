@@ -188,6 +188,27 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     }
   }, [recordData])
 
+  // Seed defaults on create — pulls `default` from each field def
+  // (viewEnricher already copies them down from the model schema), so
+  // a new Contact form pre-selects kind='individual', toggles isActive
+  // on, applies any other model defaults without per-form wiring.
+  useEffect(() => {
+    if (mode !== 'create' || recordId) return
+    const fields = (definition?.fields || {}) as Record<string, any>
+    const seed: Record<string, any> = {}
+    for (const [name, def] of Object.entries(fields)) {
+      if (def && Object.prototype.hasOwnProperty.call(def, 'default') && def.default !== undefined) {
+        seed[name] = def.default
+      }
+    }
+    if (Object.keys(seed).length > 0) {
+      // Don't clobber anything the user has already typed.
+      setFormData((prev: any) => ({ ...seed, ...(prev || {}) }))
+    }
+    // Only seed once per view definition — re-running on every render
+    // would overwrite user edits.
+  }, [definition?.id, mode, recordId]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // Dynamic tabs from related model
   const dynamicTabConfig = definition.layout?.dynamicTabs as DynamicTabDefinition | undefined
   const { tabs: dynamicTabs } = useDynamicTabs(dynamicTabConfig, token)

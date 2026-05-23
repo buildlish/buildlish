@@ -175,6 +175,21 @@ export function enrichViewDefinition(definition: any): any {
       fieldDef.domain = schemaDef.domain
     }
 
+    // Propagate the model-level default into the view so create-mode
+    // forms can pre-populate (e.g. status='active', isActive=true,
+    // kind='individual'). The view can still override by setting its
+    // own `default`. SQL-function defaults like CURRENT_TIMESTAMP /
+    // gen_random_uuid() are server-side concerns and shouldn't leak
+    // into the client form.
+    if (
+      fieldDef.default === undefined &&
+      schemaDef?.default !== undefined &&
+      typeof schemaDef.default !== 'function' &&
+      !(typeof schemaDef.default === 'string' && /^(CURRENT_|gen_random_)/i.test(schemaDef.default))
+    ) {
+      fieldDef.default = schemaDef.default
+    }
+
     // Skip if view field already has explicit selection
     if (fieldDef.selection && Array.isArray(fieldDef.selection) && fieldDef.selection.length > 0) {
       continue
