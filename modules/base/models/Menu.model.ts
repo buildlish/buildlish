@@ -60,6 +60,10 @@ export class Menu extends BaseModel {
 
     groups: { type: 'array', arrayType: 'string' },
     permissions: { type: 'array', arrayType: 'string' },
+    personas: {
+      type: 'jsonb',
+      help: 'Optional array of persona codes that may see this menu. Empty or null = visible to every persona. Evaluated against the active persona on the request (req.user.personaCode).'
+    },
 
     is_active: { type: 'boolean', default: true },
     is_visible: { type: 'boolean', default: true },

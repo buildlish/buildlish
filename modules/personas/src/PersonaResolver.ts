@@ -38,6 +38,34 @@ export interface UserLike {
   [key: string]: any
 }
 
+/**
+ * Filter a menu tree to only the entries visible to a given persona.
+ *
+ * A menu is visible when:
+ *   - its `personas` array is null/missing/empty (visible to all), OR
+ *   - its `personas` array contains the resolved persona's code OR
+ *     any ancestor persona code from the cascade chain.
+ *
+ * The chain check lets parent personas inherit menu visibility from
+ * their children's overrides without operators having to copy codes.
+ */
+export function filterMenusByPersona<M extends { personas?: string[] | null; children?: M[] }>(
+  menus: M[],
+  personaChain: string[],
+): M[] {
+  const visible = (m: M): boolean => {
+    if (!m.personas || m.personas.length === 0) return true
+    return m.personas.some((code) => personaChain.includes(code))
+  }
+
+  const walk = (list: M[]): M[] =>
+    list
+      .filter(visible)
+      .map((m) => (m.children ? { ...m, children: walk(m.children) } : m))
+
+  return walk(menus)
+}
+
 export class PersonaResolver {
   /**
    * Resolve the persona for a normally-logged-in user against the

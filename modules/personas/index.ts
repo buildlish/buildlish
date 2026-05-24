@@ -1,7 +1,7 @@
 import { logger, Express } from '@buildlish/core'
 
 export * from './models'
-export { PersonaResolver } from './src/PersonaResolver'
+export { PersonaResolver, filterMenusByPersona } from './src/PersonaResolver'
 export type { ResolvedPersona, UserLike } from './src/PersonaResolver'
 
 export class PersonasModule {

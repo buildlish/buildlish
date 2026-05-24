@@ -10,6 +10,12 @@ export interface TenantInfo {
   companyId?: string
   departmentId?: string
   branchId?: string
+  /** Active persona code for this request. Used to scope view overrides,
+   *  filter menus, and resolve persona-specific record rules. */
+  personaCode?: string
+  /** Persona's shell code — informational; the frontend uses this to choose
+   *  the React shell on first paint. */
+  personaShellCode?: string
 }
 
 class TenantContextManager {
@@ -53,6 +59,14 @@ class TenantContextManager {
   hasPermission(permission: string): boolean {
     const tenant = this.getCurrentTenant()
     return tenant?.permissions?.includes(permission) ?? false
+  }
+
+  getPersonaCode(): string | undefined {
+    return this.getCurrentTenant()?.personaCode
+  }
+
+  getPersonaShellCode(): string | undefined {
+    return this.getCurrentTenant()?.personaShellCode
   }
 
   setTenant(tenantInfo: TenantInfo): void {

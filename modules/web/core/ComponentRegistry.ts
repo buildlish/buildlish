@@ -23,6 +23,24 @@ import { ComponentType } from 'react'
  *   view.form.header:Company   — override form header only for Company model
  *   field.string:crm_leads     — override StringField only in crm_leads views
  *
+ * ## Persona-scoped Overrides (key:model:persona:code)
+ *
+ *   view.list:projects:persona:sales_manager
+ *     — override the projects list only when the active persona is
+ *       sales_manager
+ *   view.form.header:projects:persona:dealer
+ *     — override the projects form header only for the dealer persona
+ *   layout.sidebar:persona:customer
+ *     — model-less persona scoping is supported via `:persona:<code>`
+ *       suffix on the bare base key
+ *
+ *   Resolution order (most specific first):
+ *     1. base + model + persona  (view.list:projects:persona:sales_manager)
+ *     2. base + persona          (view.list:persona:sales_manager)
+ *     3. base + model            (view.list:projects)
+ *     4. base                    (view.list)
+ *     5. default
+ *
  * ## Usage from modules:
  *
  *   // Override ListView globally
@@ -73,14 +91,35 @@ export interface ResolveContext {
   model?: string
   viewType?: string
   viewId?: string
+  /** Active persona code (typically from TenantContext / req.user.personaCode).
+   *  Adds a 3rd scope segment so modules can override per persona without
+   *  branching at render time. */
+  persona?: string
   [key: string]: any
 }
 
 // ── Internal key helpers ───────────────────────────────────────────────
 
-/** Build scoped key */
+/** Build scoped key: base[:model][:persona:<code>] */
 function scopedKey(base: string, scope: string): string {
   return `${base}:${scope}`
+}
+
+/** Build a persona-scoped key. When model is provided, persona becomes a
+ *  third segment so `view.list:projects:persona:dealer` is distinct from
+ *  `view.list:persona:dealer`. */
+function personaKey(base: string, persona: string, model?: string): string {
+  if (model) return `${base}:${model}:persona:${persona}`
+  return `${base}:persona:${persona}`
+}
+
+/** Yield candidate lookup keys for a base key + context, most specific first.
+ *  Callers iterate and stop on the first hit. */
+function* candidateKeys(base: string, context?: ResolveContext): Generator<string> {
+  if (context?.persona && context?.model) yield personaKey(base, context.persona, context.model)
+  if (context?.persona) yield personaKey(base, context.persona)
+  if (context?.model) yield scopedKey(base, context.model)
+  yield base
 }
 
 // ── Registry ───────────────────────────────────────────────────────────
@@ -200,50 +239,40 @@ class _ComponentRegistry {
   /**
    * Resolve a component by key with optional context.
    *
-   * Resolution order:
-   *   1. Scoped override (`view.list:crm_leads`) — highest priority
-   *   2. Global override (`view.list`)
-   *   3. Default (`view.list`)
+   * Resolution order (first hit wins):
+   *   1. `key:model:persona:<code>` — model + persona
+   *   2. `key:persona:<code>`       — persona alone
+   *   3. `key:model`                — model alone
+   *   4. `key`                      — global override
+   *   5. Default                    — built-in fallback
    *
-   * After resolving base, applies all `extend()` wrappers in order.
+   * After resolving base, applies all `extend()` wrappers in order
+   * (innermost = lowest priority). Wrappers from every candidate key
+   * scope are composed so a per-persona wrapper layers cleanly on top
+   * of a per-model wrapper.
    */
   resolve(key: string, context?: ResolveContext): ComponentType<any> | undefined {
     let component: ComponentType<any> | undefined
 
-    // 1. Try scoped override (model-specific)
-    if (context?.model) {
-      const scoped = scopedKey(key, context.model)
-      const scopedOverrides = this.overrides.get(scoped)
-      if (scopedOverrides && scopedOverrides.length > 0) {
-        component = scopedOverrides[0]!.component
+    for (const candidate of candidateKeys(key, context)) {
+      const overrides = this.overrides.get(candidate)
+      if (overrides && overrides.length > 0) {
+        component = overrides[0]!.component
+        break
       }
     }
 
-    // 2. Try global override
-    if (!component) {
-      const globalOverrides = this.overrides.get(key)
-      if (globalOverrides && globalOverrides.length > 0) {
-        component = globalOverrides[0]!.component
-      }
-    }
-
-    // 3. Fall back to default
-    if (!component) {
-      component = this.defaults.get(key)
-    }
-
+    if (!component) component = this.defaults.get(key)
     if (!component) return undefined
 
-    // 4. Apply extensions (scoped first, then global)
-    const globalExts = this.extensions.get(key) || []
-    const scopedExts = context?.model
-      ? this.extensions.get(scopedKey(key, context.model)) || []
-      : []
-
-    // Merge and sort by priority
-    const allExts = [...globalExts, ...scopedExts].sort(
-      (a, b) => a.priority - b.priority,
-    )
+    // Collect extensions from every candidate scope so persona-level
+    // wrappers compose on top of model-level wrappers on top of global.
+    const allExts: ExtendEntry[] = []
+    for (const candidate of candidateKeys(key, context)) {
+      const exts = this.extensions.get(candidate)
+      if (exts) allExts.push(...exts)
+    }
+    allExts.sort((a, b) => a.priority - b.priority)
 
     for (const ext of allExts) {
       component = ext.wrapper(component)
@@ -256,29 +285,35 @@ class _ComponentRegistry {
    * Resolve all components injected into a named slot.
    * Returns components in priority order (ascending).
    *
-   * Merges: scoped slot entries + global slot entries, deduped.
+   * Merges entries from every candidate key scope
+   * (global, model, persona, model+persona) — deduped by component
+   * reference so the same component registered at multiple scopes
+   * still renders once.
    */
   resolveSlot(slotName: string, context?: ResolveContext): ComponentType<any>[] {
-    const global = this.slots.get(slotName) || []
-    const scoped = context?.model
-      ? this.slots.get(scopedKey(slotName, context.model)) || []
-      : []
+    const merged: SlotEntry[] = []
+    for (const candidate of candidateKeys(slotName, context)) {
+      const entries = this.slots.get(candidate)
+      if (entries) merged.push(...entries)
+    }
+    merged.sort((a, b) => a.priority - b.priority)
 
-    // Merge scoped + global, sorted by priority
-    const merged = [...global, ...scoped].sort(
-      (a, b) => a.priority - b.priority,
-    )
-
-    return merged.map((e) => e.component)
+    const seen = new Set<ComponentType<any>>()
+    const out: ComponentType<any>[] = []
+    for (const e of merged) {
+      if (seen.has(e.component)) continue
+      seen.add(e.component)
+      out.push(e.component)
+    }
+    return out
   }
 
   // ── Query ──────────────────────────────────────────────────────────
 
   /** Check if a key has any override or default registered */
   has(key: string, context?: ResolveContext): boolean {
-    if (context?.model) {
-      const scoped = scopedKey(key, context.model)
-      if (this.overrides.has(scoped)) return true
+    for (const candidate of candidateKeys(key, context)) {
+      if (candidate !== key && this.overrides.has(candidate)) return true
     }
     return this.overrides.has(key) || this.defaults.has(key)
   }
@@ -289,13 +324,11 @@ class _ComponentRegistry {
    * vs. using the built-in default.
    */
   hasOverride(key: string, context?: ResolveContext): boolean {
-    if (context?.model) {
-      const scoped = scopedKey(key, context.model)
-      const scopedOverrides = this.overrides.get(scoped)
-      if (scopedOverrides && scopedOverrides.length > 0) return true
+    for (const candidate of candidateKeys(key, context)) {
+      const entries = this.overrides.get(candidate)
+      if (entries && entries.length > 0) return true
     }
-    const globalOverrides = this.overrides.get(key)
-    return !!globalOverrides && globalOverrides.length > 0
+    return false
   }
 
   /** List all registered keys (for dev tools / debugging) */

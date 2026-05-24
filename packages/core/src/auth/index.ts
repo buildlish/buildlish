@@ -12,6 +12,12 @@ export interface TokenPayload {
   companyId?: string
   departmentId?: string
   branchId?: string
+  /** Resolved persona code at login time. Drives menu visibility, view scope,
+   *  and the React shell the frontend mounts. */
+  personaCode?: string
+  /** Resolved shell code derived from the persona. Frontend uses this to
+   *  look up which AppShell to render via PersonaShellRegistry. */
+  personaShellCode?: string
   metadata?: Record<string, any>
 }
 
@@ -24,6 +30,8 @@ export const tokenPayloadSchema = z.object({
   companyId: z.string().uuid().optional(),
   departmentId: z.string().uuid().optional(),
   branchId: z.string().uuid().optional(),
+  personaCode: z.string().optional(),
+  personaShellCode: z.string().optional(),
   metadata: z.record(z.any()).optional()
 })
 
@@ -94,7 +102,9 @@ export class AuthService {
       {
         tenantId: payload.tenantId,
         userId: payload.userId,
-        permissions: payload.permissions
+        permissions: payload.permissions,
+        personaCode: payload.personaCode,
+        personaShellCode: payload.personaShellCode,
       },
       () => {}
     )
