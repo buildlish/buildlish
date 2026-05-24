@@ -236,6 +236,50 @@ async function discoverModuleOverrides(): Promise<void> {
   }
 }
 
+/**
+ * Auto-discover persona shells from `modules/{mod}/shells/{Code}Shell.tsx`.
+ *
+ * Each file exports:
+ *   - default: ComponentType — the shell
+ *   - shellCode?: string     — explicit code; defaults to the filename
+ *                              with the trailing `Shell` stripped and
+ *                              lowercased (`PortalShell.tsx` → `portal`)
+ *   - label?: string         — human-readable label for tooling
+ *
+ * Lets a module ship a portal/kiosk/dealer shell by dropping one file in
+ * the right folder — no boot-time wiring required from the host app.
+ */
+async function discoverPersonaShells(): Promise<void> {
+  const shellLoaders: Record<
+    string,
+    () => Promise<{ default: any; shellCode?: string; label?: string }>
+  > = (import.meta as any).glob('../../*/shells/*.tsx')
+
+  for (const [filePath, loader] of Object.entries(shellLoaders)) {
+    try {
+      const mod = await loader()
+      if (!mod.default) continue
+
+      const filenameMatch = filePath.match(/\/([^/]+)\.tsx$/)
+      const inferredCode =
+        mod.shellCode ||
+        filenameMatch?.[1]?.replace(/Shell$/, '').toLowerCase() ||
+        null
+      if (!inferredCode) continue
+
+      const moduleMatch = filePath.match(/\.\.\/\.\.\/([^/]+)\//)
+      const moduleName = moduleMatch ? `@buildlish/module-${moduleMatch[1]}` : undefined
+
+      PersonaShellRegistry.register(inferredCode, mod.default, {
+        label: mod.label,
+        module: moduleName,
+      })
+    } catch (e) {
+      console.warn(`[bootstrap] Failed to load shell ${filePath}:`, e)
+    }
+  }
+}
+
 // Auto-discover field widgets from modules/{mod}/components/widgets/{file}.tsx
 // Registered as `widget.<name>` for lookup by the widget name.
 async function discoverFieldWidgets(): Promise<void> {
@@ -283,7 +327,9 @@ export function bootstrapComponentRegistry(): void {
   registerBuiltinViews()
   registerBuiltinFields()
 
-  // 4. Discover module overrides & widgets in the background (errors isolated per-file)
+  // 4. Discover module overrides, persona shells, and field widgets in
+  //    the background (errors isolated per-file).
   discoverModuleOverrides().catch(e => console.warn('[bootstrap] Module override discovery failed:', e))
+  discoverPersonaShells().catch(e => console.warn('[bootstrap] Persona shell discovery failed:', e))
   discoverFieldWidgets().catch(e => console.warn('[bootstrap] Widget discovery failed:', e))
 }
