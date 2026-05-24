@@ -33,6 +33,7 @@
 import { ComponentRegistry } from './ComponentRegistry'
 import { PersonaShellRegistry } from './PersonaShellRegistry'
 import { registerBuiltinViewTypes } from './ViewKit'
+import { registerBuiltinThemes } from './ThemeKit'
 
 // ── App-level component imports ──────────────────────────────────────
 import { LoginView } from '../components/auth/LoginView'
@@ -335,6 +336,13 @@ export function bootstrapComponentRegistry(): void {
   //     defaults from step 3 stay in place — this just adds the
   //     richer ViewTypeRegistration record on top.
   registerBuiltinViewTypes()
+
+  // 3c. Register the 10 vendored open-design themes (stripe, linear,
+  //     notion, vercel, apple, airbnb, cursor, claude, arc, bento).
+  //     ThemeProvider can resolve any of these by id after this runs.
+  //     Setting an explicit ThemeRegistry default keeps un-themed
+  //     consumers from seeing an empty registry.
+  registerBuiltinThemes()
 
   // 4. Discover module overrides & widgets in the background (errors isolated per-file)
   discoverModuleOverrides().catch(e => console.warn('[bootstrap] Module override discovery failed:', e))
