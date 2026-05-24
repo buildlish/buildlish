@@ -32,6 +32,7 @@
 
 import { ComponentRegistry } from './ComponentRegistry'
 import { PersonaShellRegistry } from './PersonaShellRegistry'
+import { registerBuiltinViewTypes } from './ViewKit'
 
 // ── App-level component imports ──────────────────────────────────────
 import { LoginView } from '../components/auth/LoginView'
@@ -56,6 +57,18 @@ import { MapView } from '../components/views/map/MapView'
 import { TimelineView } from '../components/views/activity/TimelineView'
 import { SearchView } from '../components/views/search/SearchView'
 import { ReportView } from '../components/views/report/ReportView'
+import { TableView } from '../components/views/table/TableView'
+import { TimelineView as HTimelineView } from '../components/views/timeline/TimelineView'
+import { DocView } from '../components/views/doc/DocView'
+import { EmbedView } from '../components/views/embed/EmbedView'
+import { HeatmapView } from '../components/views/heatmap/HeatmapView'
+import { BoxView } from '../components/views/box/BoxView'
+import { FunnelView } from '../components/views/funnel/FunnelView'
+import { ChatView } from '../components/views/chat/ChatView'
+import { StreamView } from '../components/views/stream/StreamView'
+import { OrgChartView } from '../components/views/org_chart/OrgChartView'
+import { WorkloadView } from '../components/views/workload/WorkloadView'
+import { UnsupportedView } from '../components/views/UnsupportedView'
 
 // ── Built-in field imports ───────────────────────────────────────────
 import {
@@ -135,9 +148,42 @@ function registerBuiltinViews(): void {
     'view.activity': TimelineView,
     'view.search': SearchView,
     'view.report': ReportView,
+    'view.table': TableView,
+    'view.spreadsheet': TableView,
+    // ── New v0.2 view types ─────────────────────────────────────────
+    'view.timeline': HTimelineView,
+    'view.doc': DocView,
+    'view.page': DocView,                                                 // alias
+    'view.embed': EmbedView,
+    'view.heatmap': HeatmapView,
+    'view.box': BoxView,
+    'view.card': BoxView,                                                 // alias
+    'view.funnel': FunnelView,
+    'view.chat': ChatView,
+    'view.thread': ChatView,                                              // alias
+    'view.stream': StreamView,
+    'view.inbox': StreamView,                                             // alias
+    'view.org_chart': OrgChartView,
+    'view.hierarchy': OrgChartView,                                       // alias (top-down hierarchy)
+    'view.workload': WorkloadView,
+    'view.roadmap': GanttView,                                            // alias of gantt
+    'view.board': KanbanView,                                             // alias of kanban
   }
   for (const [key, comp] of Object.entries(builtins)) {
     ComponentRegistry.registerDefault(key, comp)
+  }
+
+  // Placeholder slots for view types whose dedicated renderer is on
+  // the roadmap. AutoViewGenerator + validators already allow them,
+  // so menus + auto-discovery can reference any of these without
+  // crashing the app. Module authors override per type by registering
+  // a higher-priority `view.<type>` component.
+  const placeholderTypes = [
+    'mindmap',                           // radial node graph — TODO
+    'whiteboard',                        // freeform canvas — TODO
+  ]
+  for (const t of placeholderTypes) {
+    ComponentRegistry.registerDefault(`view.${t}`, UnsupportedView)
   }
 }
 
@@ -282,6 +328,13 @@ export function bootstrapComponentRegistry(): void {
   // 3. Register built-in view & field defaults (lowest priority)
   registerBuiltinViews()
   registerBuiltinFields()
+
+  // 3b. Promote the built-in view types into the View Kit registry so
+  //     tooling (workbench tabs, slot inspector, view-type pickers)
+  //     can read their metadata. The underlying ComponentRegistry
+  //     defaults from step 3 stay in place — this just adds the
+  //     richer ViewTypeRegistration record on top.
+  registerBuiltinViewTypes()
 
   // 4. Discover module overrides & widgets in the background (errors isolated per-file)
   discoverModuleOverrides().catch(e => console.warn('[bootstrap] Module override discovery failed:', e))
