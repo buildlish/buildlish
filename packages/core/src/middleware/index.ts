@@ -37,6 +37,8 @@ export const authenticate = async (
         companyId: payload.companyId || (payload as any).metadata?.companyId,
         departmentId: (payload as any).metadata?.departmentId,
         branchId: (payload as any).metadata?.branchId,
+        personaCode: payload.personaCode,
+        personaShellCode: payload.personaShellCode,
       },
       () => next()
     )

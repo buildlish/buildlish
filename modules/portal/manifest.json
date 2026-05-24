@@ -1,0 +1,19 @@
+{
+  "name": "Portal",
+  "code": "portal",
+  "version": "1.0.0",
+  "description": "Customer-facing portal shell — demonstrates the personas system by registering a non-admin React shell and seeding a 'customer' persona that routes user.type='customer' visitors to it.",
+  "category": "Audiences",
+  "system": false,
+  "moduleClass": "PortalModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["personas", "base"],
+  "models": [],
+  "app": {
+    "icon": "store",
+    "color": "#10b981",
+    "sequence": 98,
+    "category": "Audiences",
+    "description": "Customer-facing portal shell + demo persona"
+  }
+}

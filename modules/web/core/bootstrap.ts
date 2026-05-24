@@ -31,6 +31,7 @@
  */
 
 import { ComponentRegistry } from './ComponentRegistry'
+import { PersonaShellRegistry } from './PersonaShellRegistry'
 
 // ── App-level component imports ──────────────────────────────────────
 import { LoginView } from '../components/auth/LoginView'
@@ -38,6 +39,7 @@ import { DatabaseSetupView } from '../components/auth/DatabaseSetupView'
 import { AppShell } from '../components/layout/AppShell'
 import { AppLauncher } from '../components/layout/AppLauncher'
 import { Navigation } from '../components/layout/Navigation'
+import { PersonaDiagnosticShell } from '../components/layout/PersonaDiagnosticShell'
 
 // ── Built-in view imports ────────────────────────────────────────────
 import { ListView } from '../components/views/list/ListView'
@@ -86,13 +88,31 @@ function registerAppComponents(): void {
   const appComponents: Record<string, any> = {
     'app.login': LoginView,
     'app.setup': DatabaseSetupView,
-    'app.shell': AppShell,
+    // The default `app.shell` is the diagnostic — if no persona shell
+    // resolves, the operator gets actionable feedback instead of a
+    // blank screen. AppRouter prefers PersonaShellRegistry lookup
+    // first, falling back to ComponentRegistry only when no shell
+    // matches the user's personaShellCode.
+    'app.shell': PersonaDiagnosticShell,
     'app.launcher': AppLauncher,
     'layout.navigation': Navigation,
   }
   for (const [key, comp] of Object.entries(appComponents)) {
     ComponentRegistry.registerDefault(key, comp)
   }
+}
+
+/**
+ * Register the shells modules/web ships natively. Other modules can
+ * register their own shells (portal, dealer, kiosk, …) by importing
+ * PersonaShellRegistry and calling `.register('<code>', Shell)` in
+ * their own boot path.
+ */
+function registerBuiltinShells(): void {
+  PersonaShellRegistry.register('admin', AppShell, {
+    label: 'Admin console',
+    module: '@buildlish/module-web',
+  })
 }
 
 /**
@@ -216,6 +236,50 @@ async function discoverModuleOverrides(): Promise<void> {
   }
 }
 
+/**
+ * Auto-discover persona shells from `modules/{mod}/shells/{Code}Shell.tsx`.
+ *
+ * Each file exports:
+ *   - default: ComponentType — the shell
+ *   - shellCode?: string     — explicit code; defaults to the filename
+ *                              with the trailing `Shell` stripped and
+ *                              lowercased (`PortalShell.tsx` → `portal`)
+ *   - label?: string         — human-readable label for tooling
+ *
+ * Lets a module ship a portal/kiosk/dealer shell by dropping one file in
+ * the right folder — no boot-time wiring required from the host app.
+ */
+async function discoverPersonaShells(): Promise<void> {
+  const shellLoaders: Record<
+    string,
+    () => Promise<{ default: any; shellCode?: string; label?: string }>
+  > = (import.meta as any).glob('../../*/shells/*.tsx')
+
+  for (const [filePath, loader] of Object.entries(shellLoaders)) {
+    try {
+      const mod = await loader()
+      if (!mod.default) continue
+
+      const filenameMatch = filePath.match(/\/([^/]+)\.tsx$/)
+      const inferredCode =
+        mod.shellCode ||
+        filenameMatch?.[1]?.replace(/Shell$/, '').toLowerCase() ||
+        null
+      if (!inferredCode) continue
+
+      const moduleMatch = filePath.match(/\.\.\/\.\.\/([^/]+)\//)
+      const moduleName = moduleMatch ? `@buildlish/module-${moduleMatch[1]}` : undefined
+
+      PersonaShellRegistry.register(inferredCode, mod.default, {
+        label: mod.label,
+        module: moduleName,
+      })
+    } catch (e) {
+      console.warn(`[bootstrap] Failed to load shell ${filePath}:`, e)
+    }
+  }
+}
+
 // Auto-discover field widgets from modules/{mod}/components/widgets/{file}.tsx
 // Registered as `widget.<name>` for lookup by the widget name.
 async function discoverFieldWidgets(): Promise<void> {
@@ -255,11 +319,17 @@ export function bootstrapComponentRegistry(): void {
   // 1. Register app-level defaults (login, shell, launcher, navigation)
   registerAppComponents()
 
-  // 2. Register built-in view & field defaults (lowest priority)
+  // 2. Register the shells modules/web ships natively under their codes
+  //    so PersonaShellRegistry can resolve them at render time.
+  registerBuiltinShells()
+
+  // 3. Register built-in view & field defaults (lowest priority)
   registerBuiltinViews()
   registerBuiltinFields()
 
-  // 3. Discover module overrides & widgets in the background (errors isolated per-file)
+  // 4. Discover module overrides, persona shells, and field widgets in
+  //    the background (errors isolated per-file).
   discoverModuleOverrides().catch(e => console.warn('[bootstrap] Module override discovery failed:', e))
+  discoverPersonaShells().catch(e => console.warn('[bootstrap] Persona shell discovery failed:', e))
   discoverFieldWidgets().catch(e => console.warn('[bootstrap] Widget discovery failed:', e))
 }

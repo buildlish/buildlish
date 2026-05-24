@@ -1,0 +1,19 @@
+{
+  "name": "Personas",
+  "code": "personas",
+  "version": "1.0.0",
+  "description": "Tenant-defined audience layer. Personas drive shell selection, menu visibility, view overrides, API shape, and subdomain / custom-domain hosting — all from pure data with zero hardcoded audiences in core.",
+  "category": "Administration",
+  "system": false,
+  "moduleClass": "PersonasModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["personas", "persona_domains"],
+  "app": {
+    "icon": "user-cog",
+    "color": "#06b6d4",
+    "sequence": 97,
+    "category": "Administration",
+    "description": "Define audiences, their shells, and their hosting"
+  }
+}
