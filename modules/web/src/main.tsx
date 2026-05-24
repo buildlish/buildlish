@@ -10,7 +10,9 @@
  *         screen=setup         → resolve("app.setup")    (DatabaseSetupView)
  *         screen=login         → resolve("app.login")    (LoginView)
  *         screen=loading_profile → spinner
- *         screen=authenticated → resolve("app.shell")    (AppShell)
+ *         screen=authenticated → PersonaShellRegistry(user.personaShellCode)
+ *                                  → falls back to resolve("app.shell", {persona})
+ *                                  → falls back to PersonaDiagnosticShell
  *     </AppProvider>
  *   </Providers>
  *
@@ -35,8 +37,9 @@ import "@/lib/pageRegistry";
 // Component registry — bootstraps all defaults + discovers overrides
 import { bootstrapComponentRegistry } from "@/core/bootstrap";
 import { ComponentRegistry } from "@/core/ComponentRegistry";
+import { PersonaShellRegistry } from "@/core/PersonaShellRegistry";
 import { TranslationProvider } from "@/lib/TranslationContext";
-import { AppProvider, useAuth, useToken } from "@/core/AppContext";
+import { AppProvider, useAuth, useCurrentUser, useToken } from "@/core/AppContext";
 import { useCustomizationStore } from "@/stores/customization";
 import { CustomizationPanel } from "@/components/customization";
 import { ErrorBoundary as RootErrorBoundary } from "@/components/dev/ErrorBoundary";
@@ -136,6 +139,40 @@ function RadixDirectionProvider({ children }: { children: React.ReactNode }) {
  *
  * Each resolved component accesses auth state via useAuth() / useSession() — no props needed.
  */
+/**
+ * PersonaAwareShell — resolves which AppShell to render for the currently
+ * authenticated user. Lookup order:
+ *
+ *   1. PersonaShellRegistry by `user.personaShellCode` (most specific —
+ *      driven by the resolved persona on the JWT).
+ *   2. ComponentRegistry `app.shell` with persona context, so a module
+ *      that registered an override at `app.shell:persona:<code>` still
+ *      wins even without owning a PersonaShellRegistry entry.
+ *   3. The `app.shell` default — which is the PersonaDiagnosticShell.
+ *      Operators get an actionable error instead of a blank page when
+ *      no shell matches the persona's shellCode.
+ */
+function PersonaAwareShell() {
+  const user = useCurrentUser();
+  const shellCode = (user as any)?.personaShellCode || null;
+  const personaCode = (user as any)?.personaCode || undefined;
+
+  const ShellByCode = PersonaShellRegistry.resolve(shellCode);
+  if (ShellByCode) return <ShellByCode />;
+
+  const ShellByRegistry = ComponentRegistry.resolve("app.shell", { persona: personaCode });
+  if (ShellByRegistry) return <ShellByRegistry />;
+
+  // Last-resort fallback — ComponentRegistry always has a default
+  // (PersonaDiagnosticShell) but be defensive in case bootstrap was
+  // skipped in a test harness.
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6 text-sm text-muted-foreground">
+      No shell registered. Run <code className="mx-1">bootstrapComponentRegistry()</code> before rendering.
+    </div>
+  );
+}
+
 function AppRouter() {
   const { screen } = useAuth();
 
@@ -167,8 +204,7 @@ function AppRouter() {
     }
 
     case "authenticated": {
-      const ShellComp = ComponentRegistry.resolve("app.shell")!;
-      return <ShellComp />;
+      return <PersonaAwareShell />;
     }
   }
 }
