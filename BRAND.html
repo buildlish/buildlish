@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buildlish — Spatial · Brand v2.0</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600;700&family=Inter:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      /* Spatial — Apple Vision Pro era */
+      --canvas:    #f4f4f7;
+      --canvas-2:  #fbfbfd;
+      --pure:      #ffffff;
+      --ink:       #0a0a0d;
+      --ink-2:     #1a1a1f;
+      --slate:     #5b5b66;
+      --slate-2:   #8e8e99;
+      --line:      rgba(10, 10, 13, 0.08);
+      --line-soft: rgba(10, 10, 13, 0.04);
+
+      /* Ambient accents (used together as a soft glow) */
+      --sky:    #78c8ff;
+      --bloom:  #ffb4d2;
+      --amber:  #ffd58a;
+      --mint:   #aef0d8;
+
+      --font-display: 'Inter Tight', system-ui, sans-serif;
+      --font-body:    'Inter', system-ui, sans-serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    img, svg { display: block; max-width: 100%; }
+    a { color: inherit; text-decoration: none; }
+    code { font-family: var(--font-mono); font-size: 0.92em; }
+
+    /* ── Atmosphere — soft ambient orbs ───────────────────────────── */
+    .atmos {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      overflow: hidden;
+    }
+    .orb {
+      position: absolute; border-radius: 50%;
+      filter: blur(80px);
+      opacity: 0.6;
+      animation: drift 18s ease-in-out infinite alternate;
+    }
+    .orb.a { top: -200px; left: -150px; width: 640px; height: 640px; background: var(--sky); }
+    .orb.b { bottom: -240px; right: -180px; width: 720px; height: 720px; background: var(--bloom); animation-delay: -6s; }
+    .orb.c { top: 40%; left: 50%; width: 480px; height: 480px; background: var(--amber); opacity: 0.3; animation-delay: -12s; }
+    @keyframes drift {
+      0%   { transform: translate(0, 0) scale(1); }
+      50%  { transform: translate(40px, -20px) scale(1.05); }
+      100% { transform: translate(-30px, 40px) scale(0.97); }
+    }
+
+    /* ── Layout primitives ────────────────────────────────────────── */
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 32px; position: relative; z-index: 1; }
+    .section { padding: 120px 0; }
+    .section + .section { border-top: 1px solid var(--line); }
+
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--slate);
+      margin-bottom: 22px;
+    }
+    .eyebrow .dot {
+      width: 6px; height: 6px; border-radius: 99px;
+      background: var(--ink);
+    }
+
+    h1, h2, h3, h4 {
+      font-family: var(--font-display);
+      letter-spacing: -0.035em;
+      color: var(--ink);
+      font-weight: 600;
+    }
+    h1 { font-size: clamp(56px, 8vw, 112px); line-height: 0.95; letter-spacing: -0.045em; }
+    h2 { font-size: clamp(40px, 5vw, 64px); line-height: 1.04; }
+    h3 { font-size: 22px; }
+    h4 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.14em; color: var(--slate); font-family: var(--font-mono); }
+    p { color: var(--slate); }
+    .lead {
+      font-size: 21px; line-height: 1.45;
+      max-width: 620px;
+      color: var(--ink-2);
+      font-weight: 400;
+    }
+
+    /* ── Cover ────────────────────────────────────────────────────── */
+    .cover {
+      min-height: 100vh;
+      display: flex; align-items: center;
+      position: relative;
+      padding: 80px 0;
+    }
+    .cover .row {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 80px;
+      align-items: center;
+    }
+    .cover h1 { max-width: 12ch; }
+    .cover h1 .accent {
+      background: linear-gradient(135deg, var(--sky), var(--bloom));
+      -webkit-background-clip: text; background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .cover .sub {
+      margin-top: 32px;
+      font-size: 22px; line-height: 1.45;
+      color: var(--ink-2);
+      max-width: 540px;
+      font-weight: 400;
+    }
+    .cover .meta {
+      margin-top: 44px;
+      display: flex; gap: 28px; flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--slate-2);
+      letter-spacing: 0.06em;
+    }
+    .cover .meta span { display: inline-flex; align-items: center; gap: 8px; }
+    .cover .meta b { color: var(--ink); font-weight: 500; }
+
+    /* Logo stage — the centerpiece */
+    .mark-stage {
+      position: relative;
+      aspect-ratio: 1;
+      max-width: 420px;
+      margin: 0 auto;
+      perspective: 1200px;
+    }
+    .mark-stage::before {
+      content: ''; position: absolute; inset: 0;
+      background: radial-gradient(circle at 30% 30%, var(--sky), transparent 60%),
+                  radial-gradient(circle at 70% 70%, var(--bloom), transparent 60%);
+      filter: blur(40px);
+      opacity: 0.6;
+      transform: scale(0.85);
+      border-radius: 50%;
+    }
+    .mark-stage .mark {
+      position: relative;
+      width: 100%; height: 100%;
+      transform: rotateX(8deg) rotateY(-8deg);
+      transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .mark-stage:hover .mark {
+      transform: rotateX(0) rotateY(0);
+    }
+
+    /* ── Logo Section ─────────────────────────────────────────────── */
+    .logo-system {
+      margin-top: 56px;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 20px;
+    }
+    .ls-cell {
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      overflow: hidden;
+      background: var(--pure);
+      transition: all 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .ls-cell:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 24px 60px -24px rgba(10, 10, 13, 0.16);
+    }
+    .ls-cell .stage {
+      min-height: 200px;
+      display: flex; align-items: center; justify-content: center;
+      padding: 32px;
+      position: relative;
+    }
+    .ls-cell .label {
+      padding: 16px 22px;
+      border-top: 1px solid var(--line-soft);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--slate);
+      display: flex; justify-content: space-between;
+    }
+    .ls-cell .label .size { color: var(--slate-2); }
+    .ls-canvas  .stage { background: var(--canvas); }
+    .ls-ink     .stage { background: var(--ink); }
+    .ls-pure    .stage { background: var(--pure); }
+    .ls-glow    .stage {
+      background: radial-gradient(circle at 50% 60%, var(--sky) 0%, var(--bloom) 60%, var(--canvas) 100%);
+    }
+
+    /* ── Palette ──────────────────────────────────────────────────── */
+    .palette {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 40px;
+    }
+    .palette .group {
+      display: contents;
+    }
+    .swatch {
+      border-radius: 20px;
+      padding: 28px 24px 24px;
+      min-height: 220px;
+      display: flex; flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .swatch:hover { transform: translateY(-2px); }
+    .swatch .role {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      opacity: 0.65;
+      margin-bottom: 8px;
+    }
+    .swatch .name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 26px;
+      letter-spacing: -0.02em;
+      margin-top: auto;
+    }
+    .swatch .hex {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      opacity: 0.75;
+      margin-top: 6px;
+    }
+    .swatch .use {
+      font-size: 13px;
+      line-height: 1.5;
+      margin-top: 12px;
+      max-width: 22ch;
+      opacity: 0.7;
+    }
+    .swatch.gradient {
+      background: linear-gradient(135deg, var(--sky), var(--bloom));
+      color: var(--ink);
+    }
+
+    /* ── Type ─────────────────────────────────────────────────────── */
+    .type-stack { margin-top: 40px; display: flex; flex-direction: column; gap: 28px; }
+    .type-card {
+      background: var(--pure);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 40px 44px;
+      position: relative;
+    }
+    .type-card .tag {
+      position: absolute; top: 22px; right: 26px;
+      font-family: var(--font-mono); font-size: 11px;
+      color: var(--slate-2);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .type-display {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 64px;
+      line-height: 1;
+      letter-spacing: -0.04em;
+      color: var(--ink);
+    }
+    .type-display .light { font-weight: 300; opacity: 0.55; }
+    .type-body {
+      font-family: var(--font-body);
+      font-size: 18px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      max-width: 60ch;
+    }
+    .type-mono {
+      font-family: var(--font-mono);
+      font-size: 14px;
+      color: var(--ink);
+      background: rgba(10, 10, 13, 0.05);
+      padding: 4px 9px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+    .scale-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 20px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line-soft);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--slate-2);
+      letter-spacing: 0.04em;
+    }
+
+    /* ── UI Preview ───────────────────────────────────────────────── */
+    .preview-frame {
+      margin-top: 56px;
+      background: var(--pure);
+      border: 1px solid var(--line);
+      border-radius: 32px;
+      overflow: hidden;
+      box-shadow:
+        0 1px 0 rgba(255,255,255,0.8) inset,
+        0 60px 120px -40px rgba(10, 10, 13, 0.18);
+    }
+    .preview-frame .chrome {
+      padding: 14px 20px;
+      display: flex; align-items: center; gap: 8px;
+      border-bottom: 1px solid var(--line-soft);
+      background: linear-gradient(180deg, rgba(255,255,255,0.6), transparent);
+    }
+    .preview-frame .chrome .dot {
+      width: 11px; height: 11px; border-radius: 99px;
+      background: rgba(10, 10, 13, 0.08);
+    }
+    .preview-frame .chrome .url {
+      margin-left: 20px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--slate-2);
+    }
+    .preview-frame .body {
+      padding: 80px 56px 96px;
+      position: relative;
+      overflow: hidden;
+    }
+    .preview-frame .body::after {
+      content: ''; position: absolute; pointer-events: none;
+      right: -180px; bottom: -180px; z-index: 0;
+      width: 560px; height: 560px;
+      background: radial-gradient(circle, var(--sky) 0%, var(--bloom) 50%, transparent 70%);
+      filter: blur(40px);
+      opacity: 0.6;
+      border-radius: 50%;
+    }
+    .preview-frame .body > * { position: relative; z-index: 1; }
+
+    .mock-eyebrow {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 22px;
+    }
+    .mock-eyebrow .dot {
+      width: 6px; height: 6px; border-radius: 99px;
+      background: var(--ink);
+    }
+    .mock-h1 {
+      font-family: var(--font-display);
+      font-size: clamp(48px, 6vw, 80px);
+      font-weight: 600;
+      line-height: 0.98;
+      letter-spacing: -0.045em;
+      color: var(--ink);
+      max-width: 14ch;
+    }
+    .mock-h1 .light { font-weight: 300; opacity: 0.55; }
+    .mock-sub {
+      margin-top: 24px;
+      max-width: 560px;
+      font-size: 19px;
+      line-height: 1.5;
+      color: var(--ink-2);
+    }
+    .mock-prompt {
+      margin-top: 40px;
+      max-width: 640px;
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(10, 10, 13, 0.08);
+      border-radius: 22px;
+      box-shadow: 0 24px 60px -16px rgba(10, 10, 13, 0.16);
+      padding: 18px 20px 16px;
+      position: relative;
+    }
+    .mock-prompt .strip {
+      display: flex; justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--slate-2);
+      margin-bottom: 10px;
+    }
+    .mock-prompt .input {
+      font-size: 17px;
+      line-height: 1.5;
+      color: var(--ink);
+      padding-right: 60px;
+    }
+    .mock-prompt .send {
+      position: absolute; right: 14px; bottom: 14px;
+      width: 44px; height: 44px;
+      border-radius: 14px;
+      background: var(--ink);
+      color: white;
+      display: inline-flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 20px -6px rgba(10, 10, 13, 0.4);
+      transition: transform 200ms ease;
+    }
+    .mock-prompt .send:hover { transform: scale(1.05); }
+    .mock-prompt .send::after { content: '↑'; font-size: 18px; font-weight: 600; }
+    .mock-chips {
+      margin-top: 20px;
+      display: flex; flex-wrap: wrap; gap: 10px;
+      max-width: 640px;
+    }
+    .mock-chips .lbl {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--slate-2);
+      align-self: center;
+      margin-right: 4px;
+    }
+    .mock-chips a {
+      font-size: 13px;
+      color: var(--ink-2);
+      background: var(--pure);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 8px 14px;
+      transition: all 200ms ease;
+    }
+    .mock-chips a:hover {
+      background: var(--canvas);
+      transform: translateY(-1px);
+    }
+
+    /* ── UI atoms ─────────────────────────────────────────────────── */
+    .atoms {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .atom-card {
+      background: var(--pure);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 28px;
+    }
+    .atom-card h4 { margin-bottom: 20px; color: var(--ink); }
+    .atom-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: var(--font-body);
+      font-weight: 500;
+      font-size: 14px;
+      padding: 10px 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: default;
+      transition: all 200ms ease;
+    }
+    .btn-primary {
+      background: var(--ink);
+      color: white;
+      box-shadow: 0 1px 0 rgba(255,255,255,0.1) inset, 0 8px 20px -6px rgba(10, 10, 13, 0.3);
+    }
+    .btn-glow {
+      background: linear-gradient(135deg, var(--sky), var(--bloom));
+      color: var(--ink);
+      box-shadow: 0 8px 24px -6px rgba(120, 200, 255, 0.5);
+    }
+    .btn-ghost {
+      background: rgba(10,10,13,0.04);
+      color: var(--ink);
+    }
+    .btn-outline {
+      background: var(--pure);
+      color: var(--ink);
+      border-color: var(--line);
+    }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--line);
+      color: var(--ink-2);
+      font-weight: 500;
+    }
+    .pill .dot {
+      width: 6px; height: 6px; border-radius: 99px;
+      background: linear-gradient(135deg, var(--sky), var(--bloom));
+    }
+
+    .badge {
+      display: inline-flex; align-items: center;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+    .badge-ink { background: var(--ink); color: white; }
+    .badge-glow { background: rgba(120, 200, 255, 0.18); color: #1f5e89; }
+    .badge-bloom { background: rgba(255, 180, 210, 0.25); color: #8b3454; }
+
+    /* ── Voice ────────────────────────────────────────────────────── */
+    .voice {
+      margin-top: 40px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+    .voice-card {
+      padding: 28px 32px;
+      border-radius: 20px;
+      border: 1px solid var(--line);
+      background: var(--pure);
+    }
+    .voice-card.do { border-color: rgba(52, 216, 196, 0.4); }
+    .voice-card.dont { border-color: rgba(255, 119, 119, 0.3); }
+    .voice-card h4 {
+      display: flex; align-items: center; gap: 10px;
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--ink);
+      margin-bottom: 18px;
+    }
+    .voice-card h4 .check, .voice-card h4 .x {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .voice-card.do h4 .check { background: rgba(52, 216, 196, 0.18); color: #0f7e6b; }
+    .voice-card.dont h4 .x { background: rgba(255, 119, 119, 0.18); color: #a04040; }
+    .voice-card ul { list-style: none; display: flex; flex-direction: column; gap: 14px; }
+    .voice-card li {
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      padding-left: 16px;
+      position: relative;
+    }
+    .voice-card li::before {
+      content: ''; position: absolute; left: 0; top: 10px;
+      width: 5px; height: 5px; border-radius: 99px;
+      background: currentColor;
+      opacity: 0.4;
+    }
+
+    /* ── Footer ───────────────────────────────────────────────────── */
+    footer {
+      padding: 80px 0;
+      border-top: 1px solid var(--line);
+      position: relative;
+    }
+    footer .wrap {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    footer .copy {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--slate-2);
+      letter-spacing: 0.06em;
+    }
+
+    /* ── Responsive ───────────────────────────────────────────────── */
+    @media (max-width: 880px) {
+      .cover .row { grid-template-columns: 1fr; gap: 48px; }
+      .logo-system { grid-template-columns: 1fr 1fr; }
+      .palette { grid-template-columns: 1fr 1fr; }
+      .atoms, .voice { grid-template-columns: 1fr; }
+      .preview-frame .body { padding: 48px 28px 64px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Atmosphere — global ambient orbs -->
+  <div class="atmos">
+    <div class="orb a"></div>
+    <div class="orb b"></div>
+    <div class="orb c"></div>
+  </div>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       COVER
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="cover">
+    <div class="wrap">
+      <div class="row">
+        <div>
+          <div class="eyebrow"><span class="dot"></span>Buildlish · Brand v2.0 · Spatial</div>
+          <h1>Quiet, massive,<br/><span class="accent">premium.</span></h1>
+          <p class="sub">A brand built for the post-screen era — generous space, soft 3D depth, type that whispers instead of shouts. Apple Vision Pro language brought into business software.</p>
+          <div class="meta">
+            <span><b>Direction</b> · Spatial</span>
+            <span><b>Personality</b> · Confident, calm, premium</span>
+            <span><b>Audience</b> · Aspirational operators</span>
+          </div>
+        </div>
+
+        <!-- The mark — layered spatial squares -->
+        <div class="mark-stage">
+          <div class="mark">
+            <svg width="100%" height="100%" viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="skyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#78c8ff"/>
+                  <stop offset="100%" stop-color="#5a9eff"/>
+                </linearGradient>
+                <linearGradient id="bloomGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffb4d2"/>
+                  <stop offset="100%" stop-color="#ff8eb8"/>
+                </linearGradient>
+                <linearGradient id="ambGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#f4f4f7"/>
+                </linearGradient>
+                <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur in="SourceAlpha" stdDeviation="6"/>
+                  <feOffset dx="0" dy="6" result="offset"/>
+                  <feComponentTransfer><feFuncA type="linear" slope="0.2"/></feComponentTransfer>
+                  <feMerge>
+                    <feMergeNode/>
+                    <feMergeNode in="SourceGraphic"/>
+                  </feMerge>
+                </filter>
+              </defs>
+
+              <!-- Back layer — sky -->
+              <rect x="36" y="36" width="248" height="248" rx="64"
+                    fill="url(#skyGrad)" filter="url(#softShadow)"/>
+
+              <!-- Middle layer — bloom, offset -->
+              <rect x="68" y="68" width="200" height="200" rx="52"
+                    fill="url(#bloomGrad)" filter="url(#softShadow)"/>
+
+              <!-- Front layer — white, with subtle inner highlight -->
+              <rect x="104" y="104" width="140" height="140" rx="36"
+                    fill="url(#ambGrad)" filter="url(#softShadow)"/>
+
+              <!-- Inner glyph — minimal B suggesting depth -->
+              <g fill="#0a0a0d">
+                <rect x="130" y="142" width="16" height="64" rx="2"/>
+                <rect x="130" y="142" width="46" height="10" rx="2"/>
+                <rect x="170" y="142" width="10" height="28" rx="2"/>
+                <rect x="130" y="166" width="52" height="10" rx="2"/>
+                <rect x="170" y="170" width="10" height="30" rx="2"/>
+                <rect x="130" y="196" width="56" height="10" rx="2"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       MARK SYSTEM
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="section">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span>Mark · Layered Spatial</div>
+      <h2>One mark.<br/>Layers of depth.</h2>
+      <p class="lead" style="margin-top: 18px;">Three concentric rounded squares stacked with subtle parallax. Reads as a 3D wafer of stacked surfaces — your business, your team, your customers, layered. Scales perfectly to a 16×16 favicon.</p>
+
+      <div class="logo-system">
+        <!-- Wordmark on canvas -->
+        <div class="ls-cell ls-canvas">
+          <div class="stage" style="gap: 16px; flex-wrap: wrap;">
+            <svg width="68" height="68" viewBox="0 0 320 320">
+              <defs>
+                <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#78c8ff"/><stop offset="100%" stop-color="#5a9eff"/></linearGradient>
+                <linearGradient id="g2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffb4d2"/><stop offset="100%" stop-color="#ff8eb8"/></linearGradient>
+              </defs>
+              <rect x="36" y="36" width="248" height="248" rx="64" fill="url(#g1)"/>
+              <rect x="68" y="68" width="200" height="200" rx="52" fill="url(#g2)"/>
+              <rect x="104" y="104" width="140" height="140" rx="36" fill="#ffffff"/>
+              <g fill="#0a0a0d">
+                <rect x="130" y="142" width="16" height="64" rx="2"/>
+                <rect x="130" y="142" width="46" height="10" rx="2"/>
+                <rect x="170" y="142" width="10" height="28" rx="2"/>
+                <rect x="130" y="166" width="52" height="10" rx="2"/>
+                <rect x="170" y="170" width="10" height="30" rx="2"/>
+                <rect x="130" y="196" width="56" height="10" rx="2"/>
+              </g>
+            </svg>
+            <span style="font-family: 'Inter Tight'; font-weight: 600; font-size: 40px; letter-spacing: -0.04em; color: var(--ink);">buildlish</span>
+          </div>
+          <div class="label"><span>Primary lockup</span><span class="size">240×60 min</span></div>
+        </div>
+
+        <!-- Mark on glow -->
+        <div class="ls-cell ls-glow">
+          <div class="stage">
+            <svg width="120" height="120" viewBox="0 0 320 320">
+              <rect x="36" y="36" width="248" height="248" rx="64" fill="rgba(255,255,255,0.92)"/>
+              <rect x="68" y="68" width="200" height="200" rx="52" fill="rgba(255,255,255,0.95)"/>
+              <rect x="104" y="104" width="140" height="140" rx="36" fill="#0a0a0d"/>
+              <g fill="#ffffff">
+                <rect x="130" y="142" width="16" height="64" rx="2"/>
+                <rect x="130" y="142" width="46" height="10" rx="2"/>
+                <rect x="170" y="142" width="10" height="28" rx="2"/>
+                <rect x="130" y="166" width="52" height="10" rx="2"/>
+                <rect x="170" y="170" width="10" height="30" rx="2"/>
+                <rect x="130" y="196" width="56" height="10" rx="2"/>
+              </g>
+            </svg>
+          </div>
+          <div class="label"><span>On glow</span><span class="size">Hero</span></div>
+        </div>
+
+        <!-- Mark on ink -->
+        <div class="ls-cell ls-ink">
+          <div class="stage">
+            <svg width="120" height="120" viewBox="0 0 320 320">
+              <defs>
+                <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#78c8ff"/><stop offset="100%" stop-color="#ff8eb8"/></linearGradient>
+              </defs>
+              <rect x="36" y="36" width="248" height="248" rx="64" fill="url(#g3)" opacity="0.6"/>
+              <rect x="68" y="68" width="200" height="200" rx="52" fill="rgba(255,255,255,0.18)"/>
+              <rect x="104" y="104" width="140" height="140" rx="36" fill="#ffffff"/>
+              <g fill="#0a0a0d">
+                <rect x="130" y="142" width="16" height="64" rx="2"/>
+                <rect x="130" y="142" width="46" height="10" rx="2"/>
+                <rect x="170" y="142" width="10" height="28" rx="2"/>
+                <rect x="130" y="166" width="52" height="10" rx="2"/>
+                <rect x="170" y="170" width="10" height="30" rx="2"/>
+                <rect x="130" y="196" width="56" height="10" rx="2"/>
+              </g>
+            </svg>
+          </div>
+          <div class="label" style="background: var(--ink); color: rgba(255,255,255,0.6); border-color: rgba(255,255,255,0.08);"><span>On ink</span><span class="size">Dark mode</span></div>
+        </div>
+
+        <!-- Favicon -->
+        <div class="ls-cell ls-pure">
+          <div class="stage">
+            <svg width="32" height="32" viewBox="0 0 320 320">
+              <defs>
+                <linearGradient id="g4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#78c8ff"/><stop offset="100%" stop-color="#5a9eff"/></linearGradient>
+                <linearGradient id="g5" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffb4d2"/><stop offset="100%" stop-color="#ff8eb8"/></linearGradient>
+              </defs>
+              <rect x="0" y="0" width="320" height="320" rx="80" fill="url(#g4)"/>
+              <rect x="36" y="36" width="248" height="248" rx="64" fill="url(#g5)"/>
+              <rect x="80" y="80" width="160" height="160" rx="44" fill="#ffffff"/>
+              <g fill="#0a0a0d">
+                <rect x="120" y="130" width="22" height="60" rx="3"/>
+                <rect x="120" y="130" width="56" height="14" rx="3"/>
+                <rect x="120" y="152" width="62" height="14" rx="3"/>
+                <rect x="120" y="176" width="66" height="14" rx="3"/>
+                <rect x="170" y="130" width="12" height="60" rx="3"/>
+              </g>
+            </svg>
+          </div>
+          <div class="label"><span>Favicon</span><span class="size">32px</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       PALETTE
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="section">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span>Palette · Pure surfaces, ambient glow</div>
+      <h2>Restraint, with<br/>moments of color.</h2>
+      <p class="lead" style="margin-top: 18px;">Four pure neutrals carry 90% of the work. The sky-bloom gradient is the only color the brand owns — used sparingly, always as ambient atmosphere, never as a solid fill.</p>
+
+      <div class="palette">
+        <div class="swatch" style="background: #f4f4f7; color: var(--ink);">
+          <div class="role">Canvas</div>
+          <div class="use">Default page surface. Everything sits on this.</div>
+          <div class="name">Surface</div>
+          <div class="hex">#F4F4F7</div>
+        </div>
+        <div class="swatch" style="background: #fff; color: var(--ink);">
+          <div class="role">Pure</div>
+          <div class="use">Cards, modals, lifted surfaces. Always with a hairline border.</div>
+          <div class="name">Pure White</div>
+          <div class="hex">#FFFFFF</div>
+        </div>
+        <div class="swatch" style="background: #0a0a0d; color: white;">
+          <div class="role">Ink</div>
+          <div class="use">Headlines, primary buttons, fine type. The voice of the brand.</div>
+          <div class="name">Ink</div>
+          <div class="hex">#0A0A0D</div>
+        </div>
+        <div class="swatch gradient">
+          <div class="role">Atmosphere</div>
+          <div class="use">Soft glow only — never a solid fill. Backgrounds, focus rings, special CTAs.</div>
+          <div class="name">Sky → Bloom</div>
+          <div class="hex">#78C8FF → #FFB4D2</div>
+        </div>
+
+        <!-- Accents -->
+        <div class="swatch" style="background: #78c8ff; color: #0a2540;">
+          <div class="role">Accent · Sky</div>
+          <div class="use">Status (informational), focus rings, link hover.</div>
+          <div class="name">Sky</div>
+          <div class="hex">#78C8FF</div>
+        </div>
+        <div class="swatch" style="background: #ffb4d2; color: #3d152a;">
+          <div class="role">Accent · Bloom</div>
+          <div class="use">Highlights, warm callouts, success moments.</div>
+          <div class="name">Bloom</div>
+          <div class="hex">#FFB4D2</div>
+        </div>
+        <div class="swatch" style="background: #5b5b66; color: white;">
+          <div class="role">Neutral · Slate</div>
+          <div class="use">Body type, secondary labels, captions.</div>
+          <div class="name">Slate</div>
+          <div class="hex">#5B5B66</div>
+        </div>
+        <div class="swatch" style="background: #fbfbfd; color: var(--ink); border-color: rgba(0,0,0,0.06);">
+          <div class="role">Tint · Canvas-2</div>
+          <div class="use">Hover surfaces on cards, alternating rows.</div>
+          <div class="name">Canvas Soft</div>
+          <div class="hex">#FBFBFD</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       TYPOGRAPHY
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="section">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span>Type · One family. Three weights.</div>
+      <h2>Whispered authority.</h2>
+      <p class="lead" style="margin-top: 18px;">Inter Tight at 600 for display, with weight 300 as a tonal contrast inside the same headline. Inter for body. Geist Mono for meta and labels. No serif. No bold-bold. No italics outside body emphasis.</p>
+
+      <div class="type-stack">
+        <div class="type-card">
+          <span class="tag">Display · Inter Tight 600/300</span>
+          <div class="type-display">Describe<br/>your business. <span class="light">Open for business tonight.</span></div>
+          <div class="scale-row">
+            <span>96px · weight 600 · tracking -4.5%</span>
+            <span>Light contrast at weight 300 · 55% opacity</span>
+          </div>
+        </div>
+
+        <div class="type-card">
+          <span class="tag">Body · Inter 400/500</span>
+          <p class="type-body">Tell Buildlish what you do in plain English. We set up your customers, your products, your invoices, your workflows, and your AI assistant — live at <code class="type-mono">yourbusiness.buildlish.com</code> in under a minute. No setup. No training. No code.</p>
+          <div class="scale-row">
+            <span>18–21px · weight 400 · line-height 1.55</span>
+            <span>Slate #5B5B66 for muted · Ink-2 for primary</span>
+          </div>
+        </div>
+
+        <div class="type-card">
+          <span class="tag">Mono · Geist Mono 400/500</span>
+          <div style="font-family: var(--font-mono); font-size: 14px; line-height: 1.7; color: var(--ink);">
+            <span style="color: var(--slate-2);">/* meta · labels · code */</span><br/>
+            <span style="letter-spacing: 0.16em;">DESCRIBE · BUILD · OPERATE</span><br/>
+            yourbusiness.buildlish.com<br/>
+            persona: customer · shell: portal · theme: spatial
+          </div>
+          <div class="scale-row">
+            <span>11–14px · weight 400/500</span>
+            <span>Caps with +14% tracking · lowercase 0%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       UI ATOMS
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="section">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span>UI · Atoms of the system</div>
+      <h2>Surfaces and<br/>signals.</h2>
+      <p class="lead" style="margin-top: 18px;">A small kit, used a lot. Ink for primary actions. Sky-bloom gradient reserved for the moments that matter most. Pills carry status. Glass cards carry weight.</p>
+
+      <div class="atoms">
+        <div class="atom-card">
+          <h4>Buttons</h4>
+          <div class="atom-row">
+            <a class="btn btn-primary">Open my workspace ↑</a>
+            <a class="btn btn-glow">Try the magic</a>
+            <a class="btn btn-outline">See how it works</a>
+            <a class="btn btn-ghost">Sign in</a>
+          </div>
+        </div>
+        <div class="atom-card">
+          <h4>Pills, badges, status</h4>
+          <div class="atom-row">
+            <span class="pill"><span class="dot"></span>Live in 60 seconds</span>
+            <span class="badge badge-ink">NEW</span>
+            <span class="badge badge-glow">PREMIUM</span>
+            <span class="badge badge-bloom">BETA</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       LIVE PREVIEW
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="section">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span>Hero · The full picture</div>
+      <h2>The home page,<br/>in Spatial.</h2>
+      <p class="lead" style="margin-top: 18px;">A single confident moment. Generous breathing room. The prompt as the only thing on the page that demands action. A soft warm glow at the corner where the eye lands second.</p>
+
+      <div class="preview-frame">
+        <div class="chrome">
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="dot"></span>
+          <span class="url">buildlish.com</span>
+        </div>
+        <div class="body">
+          <span class="mock-eyebrow"><span class="dot"></span>Describe · Run · Operate</span>
+          <h3 class="mock-h1">Describe your business. <span class="light">Open for business tonight.</span></h3>
+          <p class="mock-sub">Tell Buildlish what you do in plain English. We set up your customers, your products, your invoices, your workflows, and your AI assistant — live at <code style="font-family: var(--font-mono); font-size: 0.92em;">yourbusiness.buildlish.com</code> in under a minute.</p>
+
+          <div class="mock-prompt">
+            <div class="strip">
+              <span>What kind of business?</span>
+              <span>Press Enter ↵</span>
+            </div>
+            <div class="input">A boutique car dealership with 30 vehicles, leads, financing quotes, and a place for buyers to track their order…</div>
+            <span class="send"></span>
+          </div>
+
+          <div class="mock-chips">
+            <span class="lbl">Try</span>
+            <a>A salon with 4 stylists</a>
+            <a>A medical clinic with appointments</a>
+            <a>A coffee subscription</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       VOICE
+  ─────────────────────────────────────────────────────────────── -->
+  <section class="section">
+    <div class="wrap">
+      <div class="eyebrow"><span class="dot"></span>Voice · How Buildlish speaks</div>
+      <h2>Confident. Calm.<br/>Never loud.</h2>
+      <p class="lead" style="margin-top: 18px;">Short sentences. Real verbs. No exclamation marks. We don't sell; we describe. The product is the proof.</p>
+
+      <div class="voice">
+        <div class="voice-card do">
+          <h4><span class="check">✓</span>Do</h4>
+          <ul>
+            <li>"Describe your business. Open for business tonight."</li>
+            <li>"Customers, orders, invoices — already connected."</li>
+            <li>"One sentence. Sixty seconds."</li>
+            <li>"Drag-and-drop the way your business runs."</li>
+            <li>"Free forever for one business. No credit card."</li>
+          </ul>
+        </div>
+        <div class="voice-card dont">
+          <h4><span class="x">✕</span>Don't</h4>
+          <ul>
+            <li>"Revolutionary AI-powered business platform!!!"</li>
+            <li>"Crush your competition with our cutting-edge…"</li>
+            <li>"Limited time offer — sign up NOW!"</li>
+            <li>"We're disrupting the way businesses operate"</li>
+            <li>"Best-in-class enterprise-grade solution"</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────────────────────────────────────────
+       FOOTER
+  ─────────────────────────────────────────────────────────────── -->
+  <footer>
+    <div class="wrap">
+      <div style="display: flex; align-items: center; gap: 14px;">
+        <svg width="36" height="36" viewBox="0 0 320 320">
+          <defs>
+            <linearGradient id="fg1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#78c8ff"/><stop offset="100%" stop-color="#5a9eff"/></linearGradient>
+            <linearGradient id="fg2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#ffb4d2"/><stop offset="100%" stop-color="#ff8eb8"/></linearGradient>
+          </defs>
+          <rect x="36" y="36" width="248" height="248" rx="64" fill="url(#fg1)"/>
+          <rect x="68" y="68" width="200" height="200" rx="52" fill="url(#fg2)"/>
+          <rect x="104" y="104" width="140" height="140" rx="36" fill="#ffffff"/>
+          <g fill="#0a0a0d">
+            <rect x="130" y="142" width="16" height="64" rx="2"/>
+            <rect x="130" y="142" width="46" height="10" rx="2"/>
+            <rect x="170" y="142" width="10" height="28" rx="2"/>
+            <rect x="130" y="166" width="52" height="10" rx="2"/>
+            <rect x="170" y="170" width="10" height="30" rx="2"/>
+            <rect x="130" y="196" width="56" height="10" rx="2"/>
+          </g>
+        </svg>
+        <div>
+          <div style="font-family: 'Inter Tight'; font-weight: 600; font-size: 20px; letter-spacing: -0.025em; color: var(--ink);">buildlish</div>
+          <div style="font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; color: var(--slate-2); margin-top: 2px;">SPATIAL · BRAND V2.0</div>
+        </div>
+      </div>
+      <p class="copy">Open this file in any browser · Single self-contained HTML</p>
+    </div>
+  </footer>
+
+</body>
+</html>

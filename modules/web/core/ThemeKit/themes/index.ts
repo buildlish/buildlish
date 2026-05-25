@@ -13,6 +13,7 @@
  */
 
 import { ThemeRegistry } from '../ThemeRegistry'
+import { css as spatialCss } from './spatial'    /* Buildlish's own brand */
 import { css as stripeCss }  from './stripe'
 import { css as linearCss }  from './linear'
 import { css as notionCss }  from './notion'
@@ -28,12 +29,20 @@ interface BuiltinSpec {
   id: string
   name: string
   description: string
-  category: 'Premium' | 'Editorial' | 'Developer' | 'Friendly' | 'Playful'
+  category: 'Buildlish' | 'Premium' | 'Editorial' | 'Developer' | 'Friendly' | 'Playful'
   mode: 'light' | 'dark' | 'both'
   css: string
 }
 
 const BUILTINS: BuiltinSpec[] = [
+  {
+    id: 'spatial',
+    name: 'Spatial',
+    description: 'Buildlish v2.0 — Apple-Vision-Pro-era restraint. Pure neutral surfaces, generous breathing room, sky-bloom ambient gradient as the only chromatic moment. Type whispers.',
+    category: 'Buildlish',
+    mode: 'both',
+    css: spatialCss,
+  },
   {
     id: 'stripe',
     name: 'Stripe',
@@ -129,9 +138,11 @@ export function registerBuiltinThemes(): void {
       css:         t.css,
     })
   }
-  // Default to the cleanest neutral — Vercel (mode: both) renders
-  // sensibly under either light or dark system preference.
-  ThemeRegistry.setDefault('vercel')
+  // Default to Spatial — Buildlish's own brand. Mode: 'both' renders
+  // sensibly under either light or dark system preference. Tenants
+  // and personas can opt into any other registered theme via
+  // metadata.themeId.
+  ThemeRegistry.setDefault('spatial')
 }
 
 export const BUILTIN_THEME_IDS = BUILTINS.map((t) => t.id)
