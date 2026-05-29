@@ -1,0 +1,16 @@
+export default {
+  'details':'التفاصيل','code':'الرمز','sourceChannel':'قناة المصدر','senderEmail':'بريد المرسل',
+  'senderName':'اسم المرسل','emailSubject':'الموضوع','fileName':'اسم الملف','documentKind':'نوع المستند',
+  'state':'الحالة','receivedAt':'تاريخ الاستلام','analyzedAt':'تاريخ التحليل','matchedAt':'تاريخ المطابقة',
+  'extractedVendorName':'البائع المُستخرَج','extractedDocumentNumber':'رقم المستند','extractedDate':'تاريخ المستند',
+  'extractedDueDate':'تاريخ الاستحقاق','extractedTotalAmount':'إجمالي المبلغ','extractedTaxAmount':'مبلغ الضريبة',
+  'extractedCurrencyCode':'العملة','aiSuggestedAccountId':'الحساب المقترح بالذكاء','aiSuggestedPartnerId':'الشريك المقترح',
+  'linkedItemKind':'نوع العنصر المرتبط','bankStatementLineId':'سطر كشف البنك','invoiceId':'الفاتورة',
+  'assignedToUserId':'مُسنَد إلى','priority':'الأولوية','tags':'الوسوم','provider':'المزود',
+  'forwardingAddress':'عنوان إعادة التوجيه','connectionState':'حالة الاتصال','lastSyncedAt':'آخر مزامنة',
+  'itemsCaptured':'العناصر الملتقطة','itemsAutoMatched':'تمت مطابقتها تلقائيًا',
+  'blockKind':'نوع الحظر','matchValue':'قيمة المطابقة','matchMode':'وضع المطابقة','reason':'السبب',
+  'matchRunId':'تشغيل المطابقة','sourceKind':'نوع المصدر','targetKind':'نوع الهدف',
+  'amountScore':'نقاط المبلغ','dateScore':'نقاط التاريخ','nameScore':'نقاط الاسم','confidenceScore':'الثقة',
+  'decision':'القرار','decidedByUserId':'قرّر بواسطة','decidedAt':'تاريخ القرار',
+}

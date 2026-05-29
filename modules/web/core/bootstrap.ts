@@ -34,12 +34,15 @@ import { ComponentRegistry } from './ComponentRegistry'
 import { PersonaShellRegistry } from './PersonaShellRegistry'
 import { registerBuiltinViewTypes } from './ViewKit'
 import { registerBuiltinThemes } from './ThemeKit'
+import { loadModelRegistry } from '../lib/modelRegistry'
 
 // ── App-level component imports ──────────────────────────────────────
 import { LoginView } from '../components/auth/LoginView'
-import { DatabaseSetupView } from '../components/auth/DatabaseSetupView'
+import { OnboardingWizard } from '../components/auth/OnboardingWizard'
 import { AppShell } from '../components/layout/AppShell'
 import { AppLauncher } from '../components/layout/AppLauncher'
+import { HomeShell } from '../components/home/HomeShell'
+import { registerHomeBuiltins } from '../components/home/registerHomeBuiltins'
 import { Navigation } from '../components/layout/Navigation'
 import { PersonaDiagnosticShell } from '../components/layout/PersonaDiagnosticShell'
 
@@ -101,14 +104,18 @@ interface OverrideModule {
 function registerAppComponents(): void {
   const appComponents: Record<string, any> = {
     'app.login': LoginView,
-    'app.setup': DatabaseSetupView,
+    'app.setup': OnboardingWizard,
     // The default `app.shell` is the diagnostic — if no persona shell
     // resolves, the operator gets actionable feedback instead of a
     // blank screen. AppRouter prefers PersonaShellRegistry lookup
     // first, falling back to ComponentRegistry only when no shell
     // matches the user's personaShellCode.
     'app.shell': PersonaDiagnosticShell,
-    'app.launcher': AppLauncher,
+    // HomeShell is the new composable home (HomeRegistry-driven).
+    // AppLauncher is kept as a fallback so any tenant that pinned the
+    // legacy flat grid via ComponentRegistry override keeps working.
+    'app.launcher': HomeShell,
+    'app.launcher.legacy': AppLauncher,
     'layout.navigation': Navigation,
   }
   for (const [key, comp] of Object.entries(appComponents)) {
@@ -322,6 +329,12 @@ export function bootstrapComponentRegistry(): void {
   // 1. Register app-level defaults (login, shell, launcher, navigation)
   registerAppComponents()
 
+  // 1b. Register the default home widgets + layout so HomeShell has
+  // something to render. Operators can call HomeRegistry.register /
+  // setDefaultLayout from their own module bootstrap to extend or
+  // replace these — last registration wins.
+  registerHomeBuiltins()
+
   // 2. Register the shells modules/web ships natively under their codes
   //    so PersonaShellRegistry can resolve them at render time.
   registerBuiltinShells()
@@ -347,4 +360,23 @@ export function bootstrapComponentRegistry(): void {
   // 4. Discover module overrides & widgets in the background (errors isolated per-file)
   discoverModuleOverrides().catch(e => console.warn('[bootstrap] Module override discovery failed:', e))
   discoverFieldWidgets().catch(e => console.warn('[bootstrap] Widget discovery failed:', e))
+
+  // 4b. Prime the class→table lookup so modelToEndpoint can resolve
+  //     class names (PaymentTerm, Employee, SalesOrder) to their actual
+  //     prefixed table names (acc_payment_terms, hr_employees,
+  //     ops_sales_orders). Without this, every API URL falls back to a
+  //     naive pluralization that 404s for prefixed-table modules.
+  //     Fire-and-forget: the lookup self-falls-back until the fetch
+  //     resolves.
+  loadModelRegistry().catch(e =>
+    console.warn('[bootstrap] Model registry load failed:', e),
+  )
+
+  // 5. Built-in SDK extensions — registers the demonstration wizard,
+  //    confirm-delete dialog and contacts actions. The side-effect
+  //    import is the registration; future modules follow the same
+  //    pattern from their own `extensions/` directories.
+  import('../extensions').catch((e) =>
+    console.warn('[bootstrap] SDK extensions failed to load:', e),
+  )
 }

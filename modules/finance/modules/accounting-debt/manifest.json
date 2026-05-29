@@ -1,0 +1,20 @@
+{
+  "name": "Debt Management",
+  "code": "accounting-debt",
+  "version": "1.0.0",
+  "description": "Loans, bonds, lines of credit, revolvers, term loans, sukuk. Tracks principal/interest schedules, covenant compliance, refinancing, debt service forecasts. Posts amortization to the GL.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingDebtModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "accounting"],
+  "models": [
+    "acc_debt_instruments",
+    "acc_debt_schedules",
+    "acc_debt_payments",
+    "acc_debt_covenants",
+    "acc_debt_covenant_tests",
+    "acc_debt_modifications"
+  ],
+  "menus_app": "finance"
+}

@@ -120,10 +120,17 @@ export const VersionHistory: React.FC<VersionHistoryProps> = ({
           },
         }
       )
+      // audit_logs has no BaseModel registered (the table is created
+      // by AuditLogger via raw SQL), so /api/data/audit_logs 404s. Show
+      // an empty timeline instead of a toast — a missing audit feed is
+      // not an error worth nagging the user about.
+      if (res.status === 404) { setEntries([]); return }
       if (!res.ok) throw new Error('Failed to fetch audit logs')
       const data = await res.json()
       setEntries(data.data ?? data.records ?? data ?? [])
     } catch (err) {
+      // Network / auth failure (not a missing endpoint) — still tell
+      // the user something went wrong but stay silent on 404s.
       toast.error('Failed to load version history')
     } finally {
       setLoading(false)

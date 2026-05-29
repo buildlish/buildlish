@@ -1,0 +1,36 @@
+export default {
+  model: 'web_layouts',
+  noupdate: false,
+  records: [
+    {
+      xmlid: 'layout_default',
+      name: 'Default Layout',
+      code: 'default',
+      description: 'Default site shell — header, page body, footer.',
+      isDefault: true,
+      isSystem: true,
+      status: 'active',
+      projectId: 'ref:website.project_main',
+    },
+    {
+      xmlid: 'layout_landing',
+      name: 'Landing Layout',
+      code: 'landing',
+      description: 'Bare-bones layout for landing pages and funnels — no chrome.',
+      isDefault: false,
+      isSystem: true,
+      status: 'active',
+      projectId: 'ref:website.project_main',
+    },
+    {
+      xmlid: 'layout_checkout',
+      name: 'Checkout Layout',
+      code: 'checkout',
+      description: 'Distraction-free layout for checkout and upsell pages.',
+      isDefault: false,
+      isSystem: true,
+      status: 'active',
+      projectId: 'ref:website.project_main',
+    },
+  ],
+}

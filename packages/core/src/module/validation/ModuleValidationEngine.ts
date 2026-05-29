@@ -119,7 +119,9 @@ export class ModuleValidationEngine {
     } catch {
       // Not in require cache
     }
-    return import(`${absPath}?t=${Date.now()}`)
+    // Server-only path — runtime-computed, intentionally hidden from
+    // Vite's static analyzer.
+    return import(/* @vite-ignore */ `${absPath}?t=${Date.now()}`)
   }
 
   private static async tryLoadViews(modulePath: string, manifest: ModuleManifest): Promise<any[] | null> {

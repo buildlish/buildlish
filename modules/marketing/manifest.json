@@ -1,10 +1,11 @@
 {
   "name": "Marketing",
   "code": "marketing",
-  "version": "1.0.0",
-  "description": "Campaign management, email marketing, automation, audience segmentation, and analytics",
+  "version": "2.0.0",
+  "description": "Mailchimp/Listmonk-style email marketing: lists, contacts, campaigns, templates, automations, signup forms, bounces, blacklist, deliverability and consent compliance",
   "category": "Marketing",
   "system": false,
+  "application": true,
   "moduleClass": "MarketingModule",
   "entryPoint": "./index.ts",
   "dependencies": ["notification", "notify", "queue", "cron"],
@@ -19,7 +20,17 @@
     "marketing_links",
     "marketing_unsubscribes",
     "marketing_automations",
-    "marketing_automation_enrollments"
+    "marketing_automation_enrollments",
+    "marketing_lists",
+    "marketing_contacts",
+    "marketing_list_contacts",
+    "marketing_blacklist",
+    "marketing_consent_logs",
+    "marketing_bounces",
+    "marketing_mail_servers",
+    "marketing_segments",
+    "marketing_forms",
+    "marketing_form_submissions"
   ],
   "app": {
     "name": "Marketing",
@@ -27,7 +38,13 @@
     "color": "#ec4899",
     "sequence": 15,
     "category": "Marketing",
-    "description": "Email campaigns, automation, audience segmentation, and analytics"
+    "description": "Email campaigns, lists, automation, signup forms, deliverability and compliance"
   },
-  "data": ["data/sequences.ts", "data/templates.ts"]
+  "data": [
+    "data/sequences.ts",
+    "data/templates.ts",
+    "data/mail_servers.ts",
+    "data/lists.ts",
+    "data/forms.ts"
+  ]
 }

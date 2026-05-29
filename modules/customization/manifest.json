@@ -5,6 +5,7 @@
   "description": "No-code UI customization manifests — replace, extend, restyle, inject, or hide any component per tenant / role / user / module / company",
   "category": "Administration",
   "system": false,
+  "application": true,
   "moduleClass": "CustomizationModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base"],

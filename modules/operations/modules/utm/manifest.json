@@ -1,0 +1,22 @@
+{
+  "name": "UTM Attribution",
+  "code": "utm",
+  "version": "1.0.0",
+  "description": "First-class UTM catalog: Sources, Mediums, Campaigns, Content variants, Search terms. Promotes flat utm_* strings on SalesOrder to indexed catalog entities so analytics group by campaign instead of free-form text. Tracks budget, spend, conversions, ROAS per campaign.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "UtmModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [
+    "ops_utm_sources",
+    "ops_utm_mediums",
+    "ops_utm_campaigns",
+    "ops_utm_contents",
+    "ops_utm_terms"
+  ],
+  "data": [
+    "data/utm_sources.ts",
+    "data/utm_mediums.ts"
+  ]
+}

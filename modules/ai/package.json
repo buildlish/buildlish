@@ -1,0 +1,32 @@
+{
+  "name": "@buildlish/module-ai",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client.ts",
+    "./components/AssistantPanel": "./components/AssistantPanel/index.tsx"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "framer-motion": "*",
+    "lucide-react": "*",
+    "zustand": "*"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.3",
+    "@types/react-dom": "^19.2.3",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "framer-motion": "^11.18.0",
+    "lucide-react": "^0.469.0",
+    "zustand": "^4.5.0"
+  }
+}

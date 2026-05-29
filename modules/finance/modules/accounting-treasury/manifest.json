@@ -1,0 +1,21 @@
+{
+  "name": "Treasury",
+  "code": "accounting-treasury",
+  "version": "1.0.0",
+  "description": "Cash positioning across accounts and currencies, intraday liquidity, FX hedge accounting (forwards, swaps, options, NDF), cash pools, sweep rules, and counterparty exposure. Real-time roll-up via LedgerEntry. Competes with Kyriba / GTreasury / SAP Treasury.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingTreasuryModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "accounting"],
+  "models": [
+    "acc_cash_positions",
+    "acc_liquidity_forecasts",
+    "acc_fx_hedges",
+    "acc_fx_hedge_legs",
+    "acc_cash_pools",
+    "acc_cash_sweep_rules",
+    "acc_counterparty_exposures"
+  ],
+  "menus_app": "finance"
+}

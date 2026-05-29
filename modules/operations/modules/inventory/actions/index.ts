@@ -1,0 +1,6 @@
+export const actions = [
+  { name: 'Mark waiting',         code: 'inv_waiting',    type: 'server', model: 'ops_stock_entries', method: 'actionMarkWaiting',        multi: true, states: ['draft'],                stateField: 'state', icon: 'clock',         sequence: 10, isActive: true, bindingViewTypes: ['form', 'list'] },
+  { name: 'Check availability',   code: 'inv_avail',      type: 'server', model: 'ops_stock_entries', method: 'actionCheckAvailability',  multi: true, states: ['draft', 'waiting'],     stateField: 'state', icon: 'search-check',  sequence: 20, isActive: true, bindingViewTypes: ['form', 'list'] },
+  { name: 'Validate',             code: 'inv_validate',   type: 'server', model: 'ops_stock_entries', method: 'actionValidate',           multi: true, states: ['draft', 'waiting', 'partially_available', 'available'], stateField: 'state', icon: 'check-circle', sequence: 30, isActive: true, bindingViewTypes: ['form', 'list'] },
+  { name: 'Cancel',               code: 'inv_cancel',     type: 'server', model: 'ops_stock_entries', method: 'actionCancel',             multi: true, states: ['draft', 'waiting', 'available'], stateField: 'state', confirm: 'Cancel this entry?', icon: 'x-circle', sequence: 90, isActive: true, bindingViewTypes: ['form', 'list'] },
+]

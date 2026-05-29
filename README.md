@@ -5,7 +5,7 @@
 <h1 align="center">Buildlish</h1>
 
 <p align="center">
-  <strong>The open-source framework for building modular business applications.</strong>
+  <strong>Buildlish — the proprietary platform for building modular business applications.</strong>
 </p>
 
 <p align="center">
@@ -13,11 +13,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/buildlish/buildlish/actions/workflows/ci.yml"><img src="https://github.com/buildlish/buildlish/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
-  <a href="https://github.com/buildlish/buildlish/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT" /></a>
-  <a href="https://github.com/buildlish/buildlish"><img src="https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg" alt="Node.js >= 20" /></a>
-  <a href="https://github.com/buildlish/buildlish"><img src="https://img.shields.io/badge/TypeScript-5.3+-3178c6.svg" alt="TypeScript 5.3+" /></a>
-  <a href="https://github.com/buildlish/buildlish"><img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" /></a>
+  <strong>Confidential and proprietary. © Buildlish Technologies. All rights reserved.</strong><br/>
+  Access is restricted to authorized employees, contractors, and customers under separate written agreement.
+  See <a href="LICENSE">LICENSE</a> for terms.
 </p>
 
 <p align="center">
@@ -26,8 +24,7 @@
   <a href="#creating-a-module">Module Guide</a> &bull;
   <a href="#field-types">Field Types</a> &bull;
   <a href="#view-system">View System</a> &bull;
-  <a href="#api-reference">API Reference</a> &bull;
-  <a href="#contributing">Contributing</a>
+  <a href="#api-reference">API Reference</a>
 </p>
 
 ---
@@ -941,12 +938,12 @@ products, err := client.Search("products", buildlish.Domain{{"status", "=", "act
 
 ---
 
-## Contributing
+## Internal development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and guidelines.
+This is a closed codebase. Authorized employees and contractors should consult internal onboarding documentation for development setup. External contributions are not accepted.
 
 ---
 
 ## License
 
-[MIT](LICENSE) &copy; Buildlish Technologies
+Proprietary — see [LICENSE](LICENSE). © Buildlish Technologies. All rights reserved.

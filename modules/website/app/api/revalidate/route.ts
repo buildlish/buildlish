@@ -1,10 +1,16 @@
 import { revalidatePath } from 'next/cache'
 import { NextRequest, NextResponse } from 'next/server'
+import { getSecret } from '@/lib/secrets-client'
 
 export async function POST(request: NextRequest) {
-  const secret = request.headers.get('x-revalidate-secret')
+  const provided = request.headers.get('x-revalidate-secret')
 
-  if (secret !== process.env.REVALIDATE_SECRET) {
+  // Resolve from the central SecretsService vault, falling back to env.
+  const expected = await getSecret('website.revalidate.secret', {
+    fallbackEnv: 'REVALIDATE_SECRET',
+  })
+
+  if (!expected || provided !== expected) {
     return NextResponse.json({ error: 'Invalid secret' }, { status: 401 })
   }
 
@@ -16,7 +22,6 @@ export async function POST(request: NextRequest) {
       revalidatePath(`/${slug}`)
     }
 
-    // Always revalidate homepage
     revalidatePath('/')
 
     return NextResponse.json({ revalidated: true, slug })

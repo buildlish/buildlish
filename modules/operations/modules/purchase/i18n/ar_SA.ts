@@ -1,0 +1,17 @@
+export const ar_SA = {
+  'opspur.menu.procurement':        'المشتريات',
+  'opspur.menu.requisitions':       'طلبات الشراء',
+  'opspur.menu.rfqs':               'طلبات عروض الأسعار',
+  'opspur.menu.rfq_responses':      'الردود على عروض الأسعار',
+  'opspur.menu.orders':             'أوامر الشراء',
+  'opspur.menu.lines':              'بنود الطلب',
+  'opspur.menu.blanket':            'الاتفاقيات الإطارية',
+  'opspur.menu.receiving':          'الاستلام',
+  'opspur.menu.grn':                'إيصالات الاستلام',
+  'opspur.menu.grn_lines':          'بنود الاستلام',
+  'opspur.menu.invoicing':          'الفواتير',
+  'opspur.menu.vendor_bills':       'فواتير الموردين',
+  'opspur.menu.vendor_bill_lines':  'بنود الفاتورة',
+  'opspur.menu.vendors':            'الموردون',
+  'opspur.menu.vendor_pricelists':  'قوائم أسعار الموردين',
+}

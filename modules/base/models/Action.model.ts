@@ -37,6 +37,13 @@ export class Action extends BaseModel {
     method: { type: 'string', length: 100 },
     function: { type: 'string', length: 100 },
 
+    // When set, the action is dispatched to a remote service (Python, Go, etc.)
+    // registered under this code. The dispatcher forwards { ids, params } to
+    // POST {service.baseUrl}/api/v1/{model}/action/{code} via RemoteService —
+    // honoring tenant context, internal-secret auth, circuit breakers, tracing.
+    // Leave empty to dispatch to a local in-process static method on the model.
+    serviceCode: { type: 'string', length: 100 },
+
     // Server action fields
     confirm: { type: 'text' },
     multi: { type: 'boolean', default: false },

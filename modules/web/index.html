@@ -2,15 +2,20 @@
 <html lang="en" translate="no">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <!-- Favicon: BrandContext swaps this once the active theme loads. -->
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <!-- Disable browser translation extensions (Google Translate / Edge / etc.):
          they mutate the DOM out from under React and cause "Failed to execute
          'removeChild' / 'insertBefore' on 'Node'" reconciliation crashes. -->
     <meta name="google" content="notranslate" />
-    <meta name="theme-color" content="#4338e0" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0f1118" media="(prefers-color-scheme: dark)" />
-    <title>Buildlish</title>
+    <meta name="theme-color" content="#FAF8F4" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#08080F" media="(prefers-color-scheme: dark)" />
+    <!-- Generic pre-React title. BrandContext overwrites this with the
+         active tenant's brand name (`document.title = brand.brandName`)
+         on first paint. Search engines and link previews see this only
+         if React never mounts. -->
+    <title>Loading…</title>
 
     <!-- Font preloading -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -29,34 +34,37 @@
     -->
     <style>
       :root {
+        /* Aurora palette mirrored from the marketing site so the pre-React
+           loader, connection banners, and fatal fallback all read as
+           Buildlish before any JS executes. */
         color-scheme: light dark;
-        --bl-bg: #f7f7f9;
-        --bl-fg: #0f1118;
-        --bl-muted: #64748b;
-        --bl-primary: #4338e0;
-        --bl-card: #ffffff;
-        --bl-border: rgba(15, 17, 24, 0.08);
-        --bl-warn-bg: #fef3c7;
-        --bl-warn-fg: #92400e;
-        --bl-error-bg: #fee2e2;
-        --bl-error-fg: #991b1b;
-        --bl-ok-bg: #dcfce7;
-        --bl-ok-fg: #166534;
+        --bl-bg: #FAF8F4;            /* warm cream (paper) */
+        --bl-fg: #0A0A0A;            /* ink */
+        --bl-muted: #6E6E78;
+        --bl-primary: #FF6850;       /* Aurora coral · CTA + spinner accent */
+        --bl-card: #FFFFFF;
+        --bl-border: rgba(10, 10, 10, 0.08);
+        --bl-warn-bg: rgba(255, 201, 60, 0.18);   /* marigold tint */
+        --bl-warn-fg: #8A6500;
+        --bl-error-bg: rgba(255, 104, 80, 0.14);  /* coral tint */
+        --bl-error-fg: #B53F2A;
+        --bl-ok-bg: rgba(52, 211, 153, 0.16);     /* mint tint */
+        --bl-ok-fg: #0E7F5C;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bl-bg: #0f1118;
-          --bl-fg: #e6e7eb;
-          --bl-muted: #94a3b8;
-          --bl-primary: #818cf8;
-          --bl-card: #161823;
-          --bl-border: rgba(255, 255, 255, 0.08);
-          --bl-warn-bg: #422006;
-          --bl-warn-fg: #fbbf24;
-          --bl-error-bg: #450a0a;
-          --bl-error-fg: #fca5a5;
-          --bl-ok-bg: #052e16;
-          --bl-ok-fg: #4ade80;
+          --bl-bg: #08080F;          /* Eclipse obsidian */
+          --bl-fg: #F4EFE6;          /* warm cream */
+          --bl-muted: #8E8E9C;
+          --bl-primary: #FF6850;     /* coral stays — looks better on dark than any softer alternative */
+          --bl-card: #11111A;
+          --bl-border: rgba(255, 239, 230, 0.10);
+          --bl-warn-bg: rgba(255, 201, 60, 0.14);
+          --bl-warn-fg: #FFD773;
+          --bl-error-bg: rgba(255, 104, 80, 0.16);
+          --bl-error-fg: #FF9683;
+          --bl-ok-bg: rgba(52, 211, 153, 0.14);
+          --bl-ok-fg: #6AE5B5;
         }
       }
       html, body { margin: 0; padding: 0; height: 100%; background: var(--bl-bg); color: var(--bl-fg); font-family: 'Inter', system-ui, -apple-system, sans-serif; }
@@ -156,16 +164,26 @@
       .bl-fatal-title { font-size: 17px; font-weight: 600; margin: 0 0 6px; }
       .bl-fatal-msg   { font-size: 13px; color: var(--bl-muted); margin: 0 0 16px; line-height: 1.5; }
       .bl-fatal-btn {
-        padding: 8px 18px;
+        padding: 9px 20px;
         background: var(--bl-primary);
         color: #fff;
         border: none;
         border-radius: 8px;
-        font-weight: 500;
+        font-weight: 600;
         font-size: 13px;
         cursor: pointer;
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset,
+                    0 8px 24px -8px rgba(255, 104, 80, 0.45);
+        transition: filter 180ms ease, transform 180ms ease;
       }
-      .bl-fatal-btn:hover { opacity: 0.9; }
+      .bl-fatal-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+      .bl-fatal-btn:active { transform: translateY(0); }
+      .bl-fatal-btn:focus-visible {
+        outline: none;
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset,
+                    0 8px 24px -8px rgba(255, 104, 80, 0.45),
+                    0 0 0 3px rgba(255, 104, 80, 0.3);
+      }
 
       @media (prefers-reduced-motion: reduce) {
         .bl-spinner { animation-duration: 1.4s; }
@@ -180,7 +198,7 @@
       <!-- Pre-React loading state — replaced when main.tsx mounts -->
       <div id="bl-loader" role="status" aria-live="polite">
         <div class="bl-spinner" aria-hidden="true"></div>
-        <div class="bl-loader-text">Loading Buildlish…</div>
+        <div class="bl-loader-text">Loading…</div>
         <div id="bl-loader-slow" class="bl-loader-slow">
           Still loading — slow network detected. Hold tight.
         </div>
@@ -206,7 +224,7 @@
       <div class="bl-fatal-card">
         <p id="bl-fatal-title" class="bl-fatal-title">Couldn't load the app</p>
         <p class="bl-fatal-msg">
-          The Buildlish interface didn't start. Check your connection and reload.
+          The interface didn't start. Check your connection and reload.
           If this keeps happening, your gateway may be down.
         </p>
         <button class="bl-fatal-btn" onclick="location.reload()">Reload</button>

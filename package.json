@@ -2,33 +2,22 @@
   "name": "buildlish",
   "version": "0.1.0",
   "private": true,
-  "description": "Open-source modular business framework for building ERP, CRM, and business apps with TypeScript",
+  "description": "Buildlish — proprietary modular business platform. Internal use only.",
   "author": "Buildlish Technologies",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "repository": {
     "type": "git",
     "url": "https://github.com/buildlish/buildlish.git"
   },
   "homepage": "https://buildlish.com",
-  "bugs": {
-    "url": "https://github.com/buildlish/buildlish/issues"
-  },
-  "keywords": [
-    "erp",
-    "crm",
-    "framework",
-    "typescript",
-    "react",
-    "modular",
-    "business-apps",
-    "low-code"
-  ],
+  "keywords": [],
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
   },
   "packageManager": "pnpm@8.15.0",
   "scripts": {
+    "predev": "lsof -ti:3000,3100,3200,5174 2>/dev/null | xargs -r kill -9 || true",
     "dev": "turbo dev --filter=!@buildlish/cli --filter=!@buildlish/module-website",
     "dev:mobile": "cd modules/mobile && npx expo start",
     "dev:website": "cd modules/website && pnpm dev",
@@ -66,6 +55,9 @@
   "workspaces": [
     "packages/*",
     "modules/*",
+    "modules/finance/modules/*",
+    "modules/hrms/modules/*",
+    "modules/operations/modules/*",
     "services/*"
   ],
   "dependencies": {

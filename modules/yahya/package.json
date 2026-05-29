@@ -1,0 +1,23 @@
+{
+  "name": "@buildlish/module-yahya",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client.ts"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-ai": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "framer-motion": "*",
+    "lucide-react": "*",
+    "zustand": "*"
+  }
+}

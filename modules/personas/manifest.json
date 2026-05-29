@@ -5,6 +5,7 @@
   "description": "Tenant-defined audience layer. Personas drive shell selection, menu visibility, view overrides, API shape, and subdomain / custom-domain hosting — all from pure data with zero hardcoded audiences in core.",
   "category": "Administration",
   "system": false,
+  "application": true,
   "moduleClass": "PersonasModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base"],

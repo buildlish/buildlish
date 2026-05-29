@@ -1,0 +1,22 @@
+{
+  "name": "Jobs",
+  "code": "jobs",
+  "version": "0.1.0",
+  "description": "Durable background jobs & schedules for every Buildlish module. Thin wrapper around the self-hosted Trigger.dev v3 cluster — provides JobsService.register(), .trigger(), and .schedule() so any module can fire retry-safe async work without touching queue plumbing.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": false,
+  "application": true,
+  "loadOrder": "first",
+  "moduleClass": "JobsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "queue", "cron"],
+  "models": [],
+  "app": {
+    "icon": "zap",
+    "color": "#a855f7",
+    "sequence": 22,
+    "category": "Foundation",
+    "description": "Background jobs, schedules, and durable workflows."
+  }
+}

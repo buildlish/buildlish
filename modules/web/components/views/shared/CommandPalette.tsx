@@ -249,7 +249,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ token }) => {
         .catch(() => {})
     }
     if (apps.length === 0) {
-      const domain = encodeURIComponent(JSON.stringify([['status','=','installed'],['isActive','=',true],['icon','!=',null]]))
+      const domain = encodeURIComponent(JSON.stringify([['status','=','installed'],['isActive','=',true],['application','=',true],['hidden','=',false]]))
       fetch(`/api/v1/modules?limit=100&domain=${domain}`, {
         headers: { Authorization: `Bearer ${token}` },
       })

@@ -1,0 +1,62 @@
+/**
+ * Default dunning ladder — 4 escalating steps after an invoice goes past due.
+ * Tenants can clone and customise per country / customer segment.
+ */
+export default {
+  model: 'acc_followup_actions',
+  noupdate: true,
+  records: [
+    {
+      xmlid: 'acc.followup_l1_friendly',
+      code: 'default_l1', name: 'Friendly reminder (5 days)',
+      ladderCode: 'default', level: 1, daysAfterDue: 5,
+      minOverdueAmount: 0,
+      sendEmail: true,  sendSms: false, createActivity: false,
+      emailTemplateCode: 'invoice_followup_l1',
+      applyLateFee: false,
+      blockNewSales: false,
+      escalateToCollections: false,
+      attachStatement: true,
+      isActive: true,
+      description: 'Gentle nudge by email, no late fee yet',
+    },
+    {
+      xmlid: 'acc.followup_l2_firm',
+      code: 'default_l2', name: 'Firm reminder (15 days)',
+      ladderCode: 'default', level: 2, daysAfterDue: 15,
+      sendEmail: true, sendSms: true, createActivity: true,
+      activityType: 'call', activitySummary: 'Call customer about overdue invoice',
+      emailTemplateCode: 'invoice_followup_l2',
+      smsTemplateCode: 'invoice_followup_l2_sms',
+      applyLateFee: false,
+      attachStatement: true,
+      isActive: true,
+    },
+    {
+      xmlid: 'acc.followup_l3_warning',
+      code: 'default_l3', name: 'Warning + late fee (30 days)',
+      ladderCode: 'default', level: 3, daysAfterDue: 30,
+      sendEmail: true, sendSms: true, createActivity: true,
+      activityType: 'call', activitySummary: 'Final call before collections handover',
+      emailTemplateCode: 'invoice_followup_l3',
+      applyLateFee: true, lateFeePercent: 1.5,
+      lateFeeAccountPurpose: 'other_revenue',
+      blockNewSales: true,
+      attachStatement: true,
+      isActive: true,
+    },
+    {
+      xmlid: 'acc.followup_l4_collections',
+      code: 'default_l4', name: 'Escalate to collections (60 days)',
+      ladderCode: 'default', level: 4, daysAfterDue: 60,
+      sendEmail: true, sendSms: false, createActivity: true,
+      activityType: 'task', activitySummary: 'File with collections agency / legal',
+      emailTemplateCode: 'invoice_followup_l4',
+      applyLateFee: true, lateFeePercent: 1.5,
+      blockNewSales: true,
+      escalateToCollections: true,
+      attachStatement: true,
+      isActive: true,
+    },
+  ],
+}

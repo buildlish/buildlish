@@ -48,7 +48,7 @@ export default {
       model: 'Module', url: '/api/modules/{code}/uninstall', method: 'POST',
       binding: 'action', bindingModel: 'Module',
       bindingViewTypes: ['list', 'kanban', 'form'],
-      domain: [['status', 'in', ['installed', 'disabled']], ['isSystem', '=', false]],
+      domain: [['status', 'in', ['installed', 'disabled', 'missing']], ['isSystem', '=', false]],
       options: { variant: 'destructive' },
       icon: 'trash-2', sequence: 5, isActive: true,
     },

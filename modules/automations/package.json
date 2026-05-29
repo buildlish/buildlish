@@ -1,0 +1,16 @@
+{
+  "name": "@buildlish/module-automations",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./services": "./services/index.ts"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-workflow": "workspace:*"
+  }
+}

@@ -1,4 +1,4 @@
-import { ModelRegistry } from '@buildlish/core'
+import { ModelRegistry, ViewValidator } from '@buildlish/core'
 
 export { Product } from './Product.model'
 export { ProductCategory } from './ProductCategory.model'
@@ -13,9 +13,9 @@ import { Pricelist } from './Pricelist.model'
 import { PricelistItem } from './PricelistItem.model'
 
 export const registerProductsModels = async (): Promise<void> => {
-  ModelRegistry.register(Uom.getTableName(), Uom)
-  ModelRegistry.register(ProductCategory.getTableName(), ProductCategory)
-  ModelRegistry.register(Product.getTableName(), Product)
-  ModelRegistry.register(Pricelist.getTableName(), Pricelist)
-  ModelRegistry.register(PricelistItem.getTableName(), PricelistItem)
+  const models = [Uom, ProductCategory, Product, Pricelist, PricelistItem]
+  for (const m of models) {
+    ModelRegistry.register(m.getTableName(), m)
+    ViewValidator.validateModelSchema(m.getTableName(), m)
+  }
 }

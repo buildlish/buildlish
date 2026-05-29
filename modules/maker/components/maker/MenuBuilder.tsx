@@ -125,7 +125,7 @@ export function MenuBuilder({ token }: MenuBuilderProps) {
   useEffect(() => {
     const loadApps = async () => {
       try {
-        const domain = encodeURIComponent(JSON.stringify([['status','=','installed'],['isActive','=',true],['icon','!=',null]]))
+        const domain = encodeURIComponent(JSON.stringify([['status','=','installed'],['isActive','=',true],['application','=',true],['hidden','=',false]]))
         const res = await fetch(`/api/data/modules?limit=100&domain=${domain}`, {
           headers: { Authorization: `Bearer ${token}` },
         })

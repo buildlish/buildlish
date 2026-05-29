@@ -47,6 +47,7 @@ export interface WebPage {
   pageType: string
   status: string
   content: BlockData[] | null
+  rootNodeId?: string | null
   projectId: string
   themeId?: string
   headerNavId?: string
@@ -55,6 +56,51 @@ export interface WebPage {
   isHomepage: boolean
   publishedAt?: string
   metadata?: Record<string, unknown>
+}
+
+// ── Node Tree ──
+
+export type WebNodeType = 'element' | 'component' | 'slot' | 'text' | 'block' | 'collection' | 'code'
+
+export interface WebNodeData {
+  id: string
+  nodeType: WebNodeType
+  tag?: string | null
+  textContent?: string | null
+  blockCode?: string | null
+  name?: string | null
+  parentId?: string | null
+  pageId?: string | null
+  symbolId?: string | null
+  instanceOfSymbolId?: string | null
+  codeComponentId?: string | null
+  dataSourceId?: string | null
+  classes?: string[] | null
+  styles?: Record<string, Record<string, Record<string, string | number>>> | null
+  props?: Record<string, unknown> | null
+  bindings?: Record<string, unknown> | null
+  slots?: Record<string, string> | null
+  conditions?: unknown
+  interactions?: unknown
+  sortOrder?: number
+  hidden?: boolean
+  locked?: boolean
+}
+
+/** Fetch every WebNode belonging to a page (flat list — caller assembles the tree). */
+export async function getNodesForPage(pageId: string): Promise<WebNodeData[]> {
+  const data = await erpFetch<{ data: WebNodeData[] }>(
+    `/data/web_nodes?pageId=${encodeURIComponent(pageId)}&limit=2000&sort=sortOrder`
+  )
+  return (data as any)?.data ?? []
+}
+
+/** Fetch every WebNode belonging to a symbol definition. */
+export async function getNodesForSymbol(symbolId: string): Promise<WebNodeData[]> {
+  const data = await erpFetch<{ data: WebNodeData[] }>(
+    `/data/web_nodes?symbolId=${encodeURIComponent(symbolId)}&limit=2000&sort=sortOrder`
+  )
+  return (data as any)?.data ?? []
 }
 
 export interface BlockData {

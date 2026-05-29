@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -13,6 +13,7 @@ import { Loader2, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { modelToEndpoint } from '@/lib/utils'
 import { renderField } from '../fields'
+import { FormValidationProvider, type FormValidationApi } from '@/lib/validation/FormValidationContext'
 import { useTranslation } from '@/lib/i18n'
 
 const SYSTEM_FIELDS = [
@@ -49,6 +50,10 @@ export const QuickEntryDialog: React.FC<QuickEntryDialogProps> = ({
   const [formState, setFormState] = useState<Record<string, any>>({})
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  // FormValidationProvider mirrors its api here so handleSubmit can run
+  // validateAll() without descending into the provider subtree. Inline
+  // errors render under each field via the renderField wrapper.
+  const validationApiRef = useRef<FormValidationApi | null>(null)
 
   // Fetch the form view definition for this model
   useEffect(() => {
@@ -98,6 +103,12 @@ export const QuickEntryDialog: React.FC<QuickEntryDialogProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!formDef) return
+
+    const api = validationApiRef.current
+    if (api) {
+      const ok = await api.submit(formState, () => true)
+      if (ok === false) return
+    }
 
     setSaving(true)
     try {
@@ -190,7 +201,8 @@ export const QuickEntryDialog: React.FC<QuickEntryDialogProps> = ({
             <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
           </div>
         ) : formDef ? (
-          <form onSubmit={handleSubmit}>
+          <FormValidationProvider schema={formDef.fields || {}} apiRef={validationApiRef}>
+          <form onSubmit={handleSubmit} noValidate>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 max-h-[60vh] overflow-y-auto px-1 py-2">
               {quickFields.map((fieldName) => {
                 const fieldDef = formDef.fields[fieldName]
@@ -223,6 +235,7 @@ export const QuickEntryDialog: React.FC<QuickEntryDialogProps> = ({
               </Button>
             </DialogFooter>
           </form>
+          </FormValidationProvider>
         ) : (
           <div className="py-8 text-center text-sm text-muted-foreground">
             {t('base.msg.unable_to_load_form') || 'Unable to load form'}

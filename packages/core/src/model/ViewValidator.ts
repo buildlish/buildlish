@@ -3,7 +3,16 @@ import { BaseModel } from './BaseModel'
 
 export interface ViewDefinition {
   [key: string]: {
-    type: 'list' | 'form' | 'kanban' | 'calendar' | 'chart' | 'pivot'
+    type:
+      | 'list' | 'form' | 'modal' | 'search' | 'dashboard' | 'report'
+      | 'kanban' | 'board'
+      | 'calendar' | 'timeline' | 'gantt' | 'roadmap' | 'heatmap'
+      | 'gallery' | 'box' | 'card' | 'map'
+      | 'tree' | 'hierarchy' | 'org_chart' | 'mindmap'
+      | 'activity' | 'stream' | 'inbox' | 'chat' | 'thread'
+      | 'pivot' | 'graph' | 'chart' | 'funnel' | 'workload'
+      | 'doc' | 'page' | 'whiteboard' | 'embed'
+      | 'table' | 'spreadsheet'
     title?: string
     fields?: Record<string, any>
     layout?: any
@@ -56,7 +65,17 @@ export class ViewValidator {
     }
 
     // Validate view type
-    const validTypes = ['list', 'form', 'kanban', 'calendar', 'chart', 'pivot']
+    const validTypes = [
+      'list', 'form', 'modal', 'search', 'dashboard', 'report',
+      'kanban', 'board',
+      'calendar', 'timeline', 'gantt', 'roadmap', 'heatmap',
+      'gallery', 'box', 'card', 'map',
+      'tree', 'hierarchy', 'org_chart', 'mindmap',
+      'activity', 'stream', 'inbox', 'chat', 'thread',
+      'pivot', 'graph', 'chart', 'funnel', 'workload',
+      'doc', 'page', 'whiteboard', 'embed',
+      'table', 'spreadsheet',
+    ]
     if (!validTypes.includes(viewDef.type)) {
       errors.push(`${viewName}: Invalid view type '${viewDef.type}'. Must be one of: ${validTypes.join(', ')}`)
     }

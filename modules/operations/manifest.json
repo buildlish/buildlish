@@ -1,0 +1,20 @@
+{
+  "name": "Operations",
+  "code": "operations",
+  "version": "1.0.0",
+  "description": "Operations suite — products, inventory, sales, purchase, shipping. Umbrella module that scans `./modules/` for first-class sub-modules.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "OperationsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts"],
+  "submodules": true,
+  "app": {
+    "icon": "boxes",
+    "color": "#0ea5e9",
+    "sequence": 20,
+    "category": "Operations",
+    "description": "End-to-end operations: products with variants, multi-location inventory, sales pipeline, purchasing, and shipping."
+  }
+}

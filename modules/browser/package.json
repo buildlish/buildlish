@@ -1,0 +1,20 @@
+{
+  "name": "@buildlish/module-browser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-ai": "workspace:*"
+  },
+  "peerDependencies": {
+    "@browserbasehq/stagehand": "*",
+    "playwright": "*"
+  },
+  "peerDependenciesMeta": {
+    "@browserbasehq/stagehand": { "optional": true },
+    "playwright": { "optional": true }
+  }
+}

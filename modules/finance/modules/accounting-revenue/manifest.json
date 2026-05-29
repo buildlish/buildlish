@@ -1,0 +1,23 @@
+{
+  "name": "Revenue Recognition",
+  "code": "@accounting-revenue",
+  "version": "1.0.0",
+  "description": "ASC 606 / IFRS 15 revenue recognition. Contracts with multiple performance obligations, standalone-selling-price allocation, time-based or milestone recognition schedules, modification handling, and audit-trail recognition steps that post to the GL.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingRevenueModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
+  "models": [
+    "acc_revenue_contracts",
+    "acc_performance_obligations",
+    "acc_revenue_allocations",
+    "acc_recognition_schedules",
+    "acc_recognition_steps"
+  ],
+  "menus_app": "accounting"
+}

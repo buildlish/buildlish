@@ -1,0 +1,21 @@
+{
+  "name": "Talent Review",
+  "code": "talent_review",
+  "version": "1.0.0",
+  "description": "Strategic talent management — 9-box (performance × potential), HiPo identification, talent pools (leadership-ready, critical-skill, successor), succession plans per critical role with bench depth + readiness scoring, competency frameworks with proficiency levels, and career-laddering definitions.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "TalentReviewModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_talent_review_cycles",
+    "hr_talent_review_boxes",
+    "hr_talent_pools",
+    "hr_talent_pool_members",
+    "hr_succession_plans",
+    "hr_competency_frameworks",
+    "hr_employee_competencies",
+    "hr_career_paths"
+  ]
+}

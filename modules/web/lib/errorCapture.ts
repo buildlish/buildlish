@@ -1,4 +1,5 @@
 import { useErrorStore, type CapturedError } from '@/stores/errors'
+import { isDeveloperModeEnabled } from '@/stores/developer'
 
 /**
  * Install global error listeners exactly once. Safe to call multiple
@@ -16,15 +17,29 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
   if (installed || typeof window === 'undefined') return
   installed = true
 
-  const add = (e: Omit<CapturedError, 'id' | 'timestamp'>) => useErrorStore.getState().add(e)
+  // Single funnel for every capture site. When developer mode is OFF,
+  // listeners stay armed but errors never reach the store — so the
+  // debugger panel is silent for end users AND toggling dev-mode on
+  // mid-session immediately starts recording from that point forward.
+  const add = (e: Omit<CapturedError, 'id' | 'timestamp'>) => {
+    if (!isDeveloperModeEnabled()) return
+    useErrorStore.getState().add(e)
+  }
 
   // 1) Uncaught script errors
   window.addEventListener('error', (event) => {
     // Ignore resource-load errors (img/script 404) — they have no `.error`
     if (!event.error && !event.message) return
+    const msg = event.error?.message || event.message || ''
+    // Benign browser noise we never want surfaced to the user:
+    //  - "ResizeObserver loop completed with undelivered notifications"
+    //    fires when a ResizeObserver callback mutates layout in a way
+    //    that schedules another notify. Radix / shadcn primitives hit
+    //    this routinely; it is not an actual error.
+    if (/ResizeObserver loop/i.test(msg)) return
     add({
       kind: 'uncaught',
-      message: event.error?.message || event.message || 'Uncaught error',
+      message: msg || 'Uncaught error',
       stack: event.error?.stack,
       source: {
         file: event.filename,
@@ -37,6 +52,22 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
   // 2) Unhandled promise rejections
   window.addEventListener('unhandledrejection', (event) => {
     const reason = (event as PromiseRejectionEvent).reason
+    // AbortError is structural noise during React StrictMode double-mount,
+    // TanStack Query observer cleanup, and user-initiated cancellation.
+    // The fetch wrap below already filters its own throws; this catches
+    // the path where React Query's onCancel rethrows the abort with no
+    // upstream `.catch` (commitHookPassiveUnmountEffects → onUnsubscribe
+    // → destroy → cancel → AbortError). Same filter as the fetch wrap.
+    const isAbort = reason?.name === 'AbortError'
+      || reason?.code === 'ABORT_ERR'
+      || reason?.code === 20
+      || /signal is aborted|aborted without reason/i.test(reason?.message || '')
+    if (isAbort) {
+      // Prevent the browser's default "Uncaught (in promise)" console log
+      // too — same reason as suppressing in the capture feed.
+      event.preventDefault?.()
+      return
+    }
     const message = reason?.message || (typeof reason === 'string' ? reason : 'Unhandled promise rejection')
     add({
       kind: 'promise',
@@ -81,12 +112,58 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
 
   // 4) fetch wrap — capture 4xx/5xx and transport errors
   const origFetch = window.fetch.bind(window)
+  // Endpoints whose 404s during the gateway-boot window are expected
+  // and intentionally retried by their callers. Capturing them turns
+  // a working retry loop into a noisy red feed during page load.
+  const BOOT_RACE_ENDPOINTS = ['/api/registered_models', '/api/menus', '/api/views']
+  const bootGraceUntil = Date.now() + 15_000
+  // Last-seen non-OK timestamp per (url, status) so we don't capture
+  // the same retry attempt 5 times in a row. After 5s of silence we
+  // allow a fresh capture for that pair.
+  const recentFailures = new Map<string, number>()
+  // Token-expired debounce — if the JWT expires mid-session we'd
+  // otherwise capture one 401 per concurrent request. One redirect.
+  let unauthRedirectTriggered = false
+  const triggerUnauthRedirect = () => {
+    if (unauthRedirectTriggered) return
+    unauthRedirectTriggered = true
+    try { localStorage.removeItem('buildlish-token') } catch {}
+    try { localStorage.removeItem('buildlish-refresh-token') } catch {}
+    const here = window.location.pathname + window.location.search
+    // Avoid loops if we're already on the login page.
+    if (!/\/login(\b|$)/.test(here)) {
+      window.location.href = `/login?next=${encodeURIComponent(here)}`
+    }
+  }
   window.fetch = async (input, init) => {
     const method = (init?.method || 'GET').toUpperCase()
     const url = typeof input === 'string' ? input : (input as Request).url
+    // Callers can opt into "silent" mode via header — used by retry
+    // loops that already log on final failure. The header is stripped
+    // before the request goes out.
+    const silentOn404 = init?.headers && (init.headers as any)['x-silent-on-404'] === '1'
+    if (silentOn404 && init?.headers) {
+      const h = init.headers as any
+      delete h['x-silent-on-404']
+    }
     try {
       const res = await origFetch(input as any, init)
       if (!res.ok) {
+        // Boot-window suppression: known endpoints + 404 + still in
+        // the first 15s = the retry loop is doing its job. Skip capture.
+        const isBootRace404 = res.status === 404
+          && Date.now() < bootGraceUntil
+          && BOOT_RACE_ENDPOINTS.some(p => stripOrigin(url).startsWith(p))
+        if (isBootRace404) return res
+        if (silentOn404 && res.status === 404) return res
+
+        // Dedupe rapid identical failures (e.g. tight retry loops). Only
+        // capture the first hit within a 5s window per (url, status).
+        const dedupKey = `${res.status}::${stripOrigin(url)}`
+        const lastAt = recentFailures.get(dedupKey)
+        if (lastAt && Date.now() - lastAt < 5000) return res
+        recentFailures.set(dedupKey, Date.now())
+
         // Only capture errors for our own API surface to keep the feed signal-rich.
         if (isAppUrl(url)) {
           let bodyPreview: any
@@ -98,6 +175,14 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
 
           // If the backend returned a structured error envelope, treat as 'api'.
           const apiEnvelope = bodyPreview && typeof bodyPreview === 'object' && bodyPreview.success === false
+
+          // Token-expired sentinel: backend returns 401 with the
+          // {success:false, error:{code:'UNAUTHORIZED'}} envelope.
+          // Schedule a redirect to login *after* this turn captures
+          // so the user sees the auth flow rather than a broken page.
+          if (res.status === 401 && apiEnvelope && bodyPreview?.error?.code === 'UNAUTHORIZED') {
+            setTimeout(triggerUnauthRedirect, 50)
+          }
           add({
             kind: apiEnvelope ? 'api' : 'network',
             message: apiEnvelope
@@ -135,8 +220,10 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
     }
   }
 
-  // 5) Backend error stream (dev only — gated by caller)
-  if (options.devServerErrors) {
+  // 5) Backend error stream (dev only — gated by caller AND by the
+  // developer-mode flag so the EventSource isn't even opened when
+  // the user has the debugger turned off).
+  if (options.devServerErrors && isDeveloperModeEnabled()) {
     connectServerErrorStream(options.getAuthToken)
   }
 }

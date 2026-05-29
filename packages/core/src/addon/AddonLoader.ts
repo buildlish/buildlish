@@ -102,7 +102,7 @@ export class AddonLoader {
       for (const modelFile of manifest.models) {
         const modelPath = path.join(addonPath, modelFile);
         if (fs.existsSync(modelPath)) {
-          const model = await import(modelPath);
+          const model = await import(/* @vite-ignore */ modelPath);
           const modelName = path.basename(modelFile, '.js');
           loadedAddon.models.set(modelName, model.default || model);
           this.logger.debug(`Loaded model: ${modelName}`);
@@ -115,7 +115,7 @@ export class AddonLoader {
       for (const viewFile of manifest.views) {
         const viewPath = path.join(addonPath, viewFile);
         if (fs.existsSync(viewPath)) {
-          const view = await import(viewPath);
+          const view = await import(/* @vite-ignore */ viewPath);
           const viewName = path.basename(viewFile, '.js');
           loadedAddon.views.set(viewName, view.default || view);
           this.logger.debug(`Loaded view: ${viewName}`);
@@ -128,7 +128,7 @@ export class AddonLoader {
       for (const routeFile of manifest.routes) {
         const routePath = path.join(addonPath, routeFile);
         if (fs.existsSync(routePath)) {
-          const route = await import(routePath);
+          const route = await import(/* @vite-ignore */ routePath);
           const routeName = path.basename(routeFile, '.js');
           loadedAddon.routes.set(routeName, route.default || route);
           this.logger.debug(`Loaded route: ${routeName}`);
@@ -140,7 +140,7 @@ export class AddonLoader {
     if (manifest.hooks?.onEnable) {
       const hookPath = path.join(addonPath, manifest.hooks.onEnable);
       if (fs.existsSync(hookPath)) {
-        const hook = await import(hookPath);
+        const hook = await import(/* @vite-ignore */ hookPath);
         if (hook.default) {
           await hook.default();
         }
@@ -175,7 +175,7 @@ export class AddonLoader {
     if (addon.manifest.hooks?.onEnable) {
       const hookPath = path.join(addon.path, addon.manifest.hooks.onEnable);
       if (fs.existsSync(hookPath)) {
-        const hook = await import(hookPath);
+        const hook = await import(/* @vite-ignore */ hookPath);
         if (hook.default) {
           await hook.default();
         }
@@ -197,7 +197,7 @@ export class AddonLoader {
     if (addon.manifest.hooks?.onDisable) {
       const hookPath = path.join(addon.path, addon.manifest.hooks.onDisable);
       if (fs.existsSync(hookPath)) {
-        const hook = await import(hookPath);
+        const hook = await import(/* @vite-ignore */ hookPath);
         if (hook.default) {
           await hook.default();
         }

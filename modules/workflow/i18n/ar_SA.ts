@@ -2,7 +2,10 @@ export default {
   // Menus
   'workflow.menu.workflows': 'سير العمل',
   'workflow.menu.all_workflows': 'جميع سير العمل',
+  'workflow.menu.templates': 'القوالب',
   'workflow.menu.executions': 'عمليات التنفيذ',
+  'workflow.menu.approvals': 'الموافقات المعلقة',
+  'workflow.menu.audit': 'سجل التدقيق',
   'workflow.menu.credentials': 'بيانات الاعتماد',
   'workflow.menu.security': 'الأمان',
 

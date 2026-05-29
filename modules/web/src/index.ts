@@ -908,15 +908,49 @@ export async function initializeWebModule(app: Application): Promise<void> {
     return _viewCache?.enriched.get(viewId);
   }
 
+  /**
+   * Resolve a model identifier to every form it could appear in across
+   * the view catalog: class name ('JournalEntry'), table name
+   * ('acc_journal_entries'), and lowercased class name ('journalentry'
+   * — the convention used in view IDs).
+   *
+   * Without this, callers that already have the table name (e.g. URL
+   * hash segments, post-translation API calls) can't find views that
+   * were registered under the class name.
+   */
+  function resolveModelAliases(model: string): string[] {
+    const aliases = new Set<string>([model, model.toLowerCase()]);
+    const registry = ModelRegistry.getAll();
+    // If `model` is a table name, find its class name and add both forms.
+    const tableMatch = registry.get(model);
+    if (tableMatch) {
+      const cls = (tableMatch as any).name;
+      if (cls) {
+        aliases.add(cls);
+        aliases.add(cls.toLowerCase());
+      }
+    }
+    // If `model` is a class name, find its table name and add it too.
+    for (const [tableName, cls] of registry) {
+      if ((cls as any).name === model) {
+        aliases.add(tableName);
+        aliases.add(tableName.toLowerCase());
+      }
+    }
+    return Array.from(aliases);
+  }
+
   function findViewsForModel(views: any[], model: string): any[] {
-    const lower = model.toLowerCase();
-    let matched = views.filter((v: any) => v.model === model);
+    const aliases = resolveModelAliases(model);
+    let matched = views.filter((v: any) => aliases.includes(v.model));
     if (matched.length === 0) {
-      matched = views.filter((v: any) => v.model?.toLowerCase() === lower);
+      matched = views.filter((v: any) =>
+        v.model && aliases.includes(v.model.toLowerCase()),
+      );
     }
     if (matched.length === 0) {
       matched = views.filter((v: any) =>
-        v.id?.toLowerCase().startsWith(lower + "."),
+        aliases.some((a) => v.id?.toLowerCase().startsWith(a.toLowerCase() + ".")),
       );
     }
     return matched;
@@ -945,6 +979,10 @@ export async function initializeWebModule(app: Application): Promise<void> {
   router.get("/api/views/:model", async (req: Request, res: Response) => {
     try {
       const { model } = req.params;
+      if (!model) {
+        res.status(400).json({ success: false, error: "model is required" });
+        return;
+      }
       const allViews = await getAllViewsCached();
       const matched = findViewsForModel(allViews, model);
       const definitions = matched.map((v: any) => {
@@ -968,25 +1006,39 @@ export async function initializeWebModule(app: Application): Promise<void> {
   router.get("/api/views/:model/:type", async (req: Request, res: Response) => {
     try {
       const { model, type } = req.params;
+      if (!model || !type) {
+        return res
+          .status(400)
+          .json({ success: false, error: "model and type are required" });
+      }
       const allViews = await getAllViewsCached();
-      const lower = model.toLowerCase();
-      const viewId = `${lower}.${type}`;
+      const aliases = resolveModelAliases(model);
+      const lowerAliases = aliases.map((a) => a.toLowerCase());
+      // Try every alias as a viewId (e.g. 'journalentry.form',
+      // 'acc_journal_entries.form') before falling back to model-field
+      // and prefix-based matching.
+      const viewIdCandidates = lowerAliases.map((a) => `${a}.${type}`);
 
       const view =
-        allViews.find((v: any) => v.id === viewId) ||
-        allViews.find((v: any) => v.model === model && v.type === type) ||
+        allViews.find((v: any) => viewIdCandidates.includes(v.id)) ||
         allViews.find(
-          (v: any) => v.model?.toLowerCase() === lower && v.type === type,
+          (v: any) => aliases.includes(v.model) && v.type === type,
         ) ||
         allViews.find(
           (v: any) =>
-            v.id?.toLowerCase().startsWith(lower + ".") && v.type === type,
+            v.model && lowerAliases.includes(v.model.toLowerCase()) && v.type === type,
+        ) ||
+        allViews.find(
+          (v: any) =>
+            v.type === type &&
+            lowerAliases.some((a) => v.id?.toLowerCase().startsWith(a + ".")),
         );
 
       if (!view) {
-        return res
-          .status(404)
-          .json({ success: false, error: `View ${viewId} not found` });
+        return res.status(404).json({
+          success: false,
+          error: `View ${model.toLowerCase()}.${type} not found`,
+        });
       }
 
       // Use pre-enriched from cache, fallback to enriching on the fly
@@ -999,6 +1051,26 @@ export async function initializeWebModule(app: Application): Promise<void> {
     } catch (error: any) {
       logger.error("Failed to fetch view:", error);
       res.status(500).json({ success: false, error: "Failed to fetch view" });
+    }
+  });
+
+  // Expose the registered-model map so the client can resolve a model
+  // class name (e.g. "PaymentTerm") to its actual table name (e.g.
+  // "acc_payment_terms") when building API URLs. ApiRouter mounts CRUD
+  // endpoints by table name, so the client must use the same key.
+  router.get("/api/registered_models", async (_req: Request, res: Response) => {
+    try {
+      const entries: Array<{ className: string; tableName: string }> = [];
+      for (const [tableName, modelClass] of ModelRegistry.getAll()) {
+        const className = (modelClass as any).name || tableName;
+        entries.push({ className, tableName });
+      }
+      res.json({ success: true, data: entries });
+    } catch (error: any) {
+      logger.error("Failed to fetch registered models:", error);
+      res
+        .status(500)
+        .json({ success: false, error: "Failed to fetch registered models" });
     }
   });
 
@@ -2007,10 +2079,24 @@ export async function initializeWebModule(app: Application): Promise<void> {
           return res.json({ success: true, count: 0 });
         }
 
-        const count = await NotifModel.count({
-          user_id: decoded.userId,
-          is_read: false,
-        });
+        // Notification has multiTenant: true, so count() prepends
+        // `tenant_id = $1` and reads from TenantContext. Without this
+        // wrapper the parameter is undefined and pg rejects it → 500
+        // with an empty body (Express default-error path).
+        const count = await TenantContext.run(
+          {
+            tenantId: decoded.tenantId,
+            userId: decoded.userId,
+            permissions: decoded.permissions,
+            groups: decoded.groups,
+            companyId: decoded.companyId,
+          },
+          () =>
+            NotifModel.count({
+              user_id: decoded.userId,
+              is_read: false,
+            }),
+        );
         res.json({ success: true, count });
       } catch (error: any) {
         if (

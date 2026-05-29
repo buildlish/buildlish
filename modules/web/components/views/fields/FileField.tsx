@@ -23,6 +23,9 @@ interface AttachmentMeta {
   fileName: string
   mimeType: string
   fileSize: number
+  /** Time-limited signed URL the browser can open directly. */
+  downloadUrl?: string
+  downloadUrlExpiresAt?: number
 }
 
 function formatSize(bytes: number): string {
@@ -141,9 +144,8 @@ export const FileField: React.FC<FileFieldProps> = ({
     onChange?.('')
   }, [value, token, onChange])
 
-  const downloadUrl = value && isAttachmentId(value)
-    ? `/api/v1/attachments/${value}/download`
-    : null
+  // Use the server-signed URL embedded in /meta — no JWT in the URL.
+  const downloadUrl = meta?.downloadUrl ?? null
 
   // Display name for the current file
   const displayName = meta?.fileName

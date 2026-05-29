@@ -1,0 +1,24 @@
+{
+  "name": "Recurring Billing",
+  "code": "@accounting-recurring",
+  "version": "1.0.0",
+  "description": "Subscriptions, recurring invoices, dunning-aware retry, proration, usage-metered billing, free trials, multi-currency price books. Generates Invoice rows via scheduled BillingRuns.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingRecurringModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
+  "models": [
+    "acc_recurring_plans",
+    "acc_recurring_plan_items",
+    "acc_subscriptions",
+    "acc_subscription_items",
+    "acc_usage_events",
+    "acc_billing_runs"
+  ],
+  "menus_app": "accounting"
+}

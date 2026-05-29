@@ -1,0 +1,22 @@
+{
+  "name": "Manufacturing",
+  "code": "manufacturing",
+  "version": "1.0.0",
+  "description": "Recipes (multi-level BOMs with co-products and by-products), operation steps with workstations, production runs with real-time WIP, and subcontracting workflows. Modern naming, immutable run history, native AI hooks for yield prediction.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "ManufacturingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "operations.products", "operations.inventory"],
+  "models": [
+    "ops_recipes",
+    "ops_recipe_lines",
+    "ops_recipe_byproducts",
+    "ops_operation_steps",
+    "ops_workstations",
+    "ops_production_runs",
+    "ops_production_run_steps",
+    "ops_production_run_consumptions",
+    "ops_subcontract_runs"
+  ]
+}

@@ -1,0 +1,991 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Buildlish Platform — System Design (app.buildlish.com)</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --panel: #ffffff;
+    --ink: #0a0a0a;
+    --ink-2: #44403c;
+    --ink-3: #78716c;
+    --line: rgba(10,10,10,0.08);
+    --line-strong: rgba(10,10,10,0.16);
+    --brand-1: #6366f1;
+    --brand-2: #d946ef;
+    --brand-3: #06b6d4;
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --bad: #dc2626;
+    --code-bg: #0a0a0a;
+    --code-ink: #e7e5e4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Inter", sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 100vh; }
+  aside {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky; top: 0; height: 100vh; overflow: auto;
+    padding: 28px 22px;
+  }
+  aside .brand {
+    font-weight: 700; letter-spacing: -0.01em; font-size: 15px;
+    background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  aside .sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin-top: 4px; }
+  nav { margin-top: 28px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  nav a { color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+  nav a:hover { background: rgba(10,10,10,0.04); color: var(--ink); }
+  nav .group { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); padding: 14px 10px 4px; }
+  main { padding: 56px 64px; max-width: 1080px; }
+  main > section { margin-bottom: 80px; scroll-margin-top: 32px; }
+  h1 {
+    font-size: 40px; letter-spacing: -0.02em; margin: 0 0 12px;
+    background: linear-gradient(135deg, var(--ink) 30%, var(--brand-1) 75%, var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h2 { font-size: 22px; letter-spacing: -0.01em; margin: 0 0 8px; }
+  h3 { font-size: 16px; letter-spacing: -0.005em; margin: 28px 0 6px; }
+  p, li { font-size: 14.5px; color: var(--ink-2); }
+  .lede { font-size: 17px; color: var(--ink-2); max-width: 70ch; }
+  .tagline {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ink-3); border: 1px solid var(--line); padding: 5px 10px; border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .tagline::before { content: ''; height: 6px; width: 6px; border-radius: 999px; background: var(--ok); }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px;
+  }
+  .panel + .panel { margin-top: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 880px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  thead th { background: rgba(10,10,10,0.025); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); border-top: none; }
+  tbody tr:hover { background: rgba(10,10,10,0.015); }
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+  }
+  code { background: rgba(10,10,10,0.05); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 16px 18px; border-radius: 10px; overflow: auto; font-size: 12.5px; line-height: 1.55; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(10,10,10,0.04); color: var(--ink-2); }
+  .pill.ok { background: rgba(22,163,74,0.08); color: var(--ok); }
+  .pill.warn { background: rgba(202,138,4,0.10); color: var(--warn); }
+  .pill.bad { background: rgba(220,38,38,0.08); color: var(--bad); }
+  .pill.info { background: rgba(37,99,235,0.08); color: #2563eb; }
+  .mermaid {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px 18px; margin: 18px 0; overflow: auto;
+    /* While unrendered the source is hidden so we never flash raw mermaid
+       text at the user. JS removes this once rendering starts (or fails). */
+    visibility: hidden;
+    min-height: 80px;
+  }
+  .mermaid.rendered { visibility: visible; min-height: 0; }
+  .mermaid.error {
+    visibility: visible; background: #fee2e2; border-color: #fecaca; color: #7f1d1d;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+    white-space: pre-wrap;
+  }
+  .toc-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 13px; }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center; height: 22px; min-width: 22px; padding: 0 6px;
+    border-radius: 6px; background: rgba(99,102,241,0.10); color: var(--brand-1); font-weight: 600; font-size: 11px;
+    margin-right: 8px;
+  }
+  hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
+  .kpi { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .legend span { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(10,10,10,0.05); color: var(--ink-2); }
+  footer { margin-top: 64px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+  <div class="brand">Buildlish · Platform</div>
+  <div class="sub">System design v1</div>
+
+  <nav>
+    <div class="group">Foundation</div>
+    <a href="#tldr">TL;DR</a>
+    <a href="#topology">1 · Topology</a>
+    <a href="#tenancy">2 · Multi-tenancy</a>
+    <a href="#request">3 · Request lifecycle</a>
+
+    <div class="group">Lifecycle</div>
+    <a href="#signup">4 · Signup &amp; auth</a>
+    <a href="#provisioning">5 · Provisioning</a>
+    <a href="#deployment">6 · Deployment pipeline</a>
+    <a href="#modules">7 · Module installs</a>
+
+    <div class="group">Surface</div>
+    <a href="#domains">8 · Domains &amp; TLS</a>
+    <a href="#observability">9 · Logs &amp; observability</a>
+    <a href="#billing">10 · Billing &amp; metering</a>
+
+    <div class="group">Foundations</div>
+    <a href="#data">11 · Data model</a>
+    <a href="#security">12 · Security</a>
+    <a href="#scale">13 · Scale &amp; reliability</a>
+    <a href="#runtime">14 · Runtime cost shapes</a>
+    <a href="#roadmap">15 · Roadmap</a>
+  </nav>
+</aside>
+
+<main>
+
+<span class="tagline">app.buildlish.com · control plane &amp; runtime</span>
+
+<h1>Buildlish Platform — System Design</h1>
+<p class="lede">
+  How a customer goes from <code>signup → workspace → environment → deployment</code> on
+  app.buildlish.com, how their Buildlish runtime is provisioned and routed,
+  and how the moving parts (control plane, orchestrator, runtimes,
+  router, observability, billing) fit together.
+</p>
+
+<!-- TOC stats -->
+<div class="grid-3" style="margin-top: 28px;">
+  <div class="panel">
+    <div class="kpi-label">Plane</div>
+    <div class="kpi">2</div>
+    <p>Control plane (app.buildlish.com) and tenant runtime — separate code paths, separate failure domains.</p>
+  </div>
+  <div class="panel">
+    <div class="kpi-label">Runtime tiers</div>
+    <div class="kpi">3</div>
+    <p><span class="pill">shared</span> <span class="pill">dedicated</span> <span class="pill">isolated</span> — pick per environment, switch any time.</p>
+  </div>
+  <div class="panel">
+    <div class="kpi-label">Isolation primitive</div>
+    <div class="kpi">PG schema</div>
+    <p>Every environment gets a dedicated Postgres schema. Dedicated/isolated tiers add a dedicated DB or VM.</p>
+  </div>
+</div>
+
+<!-- ───────────────────────────────────────────── TL;DR -->
+<section id="tldr">
+  <h2>TL;DR</h2>
+  <p>
+    Buildlish ships <strong>one operating system</strong> for AI-native businesses with two surfaces:
+  </p>
+  <ul>
+    <li><strong>Control plane</strong> — <code>app.buildlish.com</code>: sign-up, workspace mgmt, env CRUD, deploys, billing, domains. Backed by <code>modules/platform</code>.</li>
+    <li><strong>Tenant runtime</strong> — each environment is its own Buildlish app at <code>{env}.{workspace}.buildlish.app</code> (or a custom domain). Backed by the modules a customer installs (<code>base</code>, <code>crm</code>, <code>accounting</code>, …).</li>
+  </ul>
+  <p>
+    Glue between the two is <code>services/orchestrator</code> — it watches platform tables, provisions Postgres schemas, rolls
+    out runtime containers, manages DNS &amp; TLS, and ships logs/metrics back up.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 1 · Topology -->
+<section id="topology">
+  <h2><span class="num">01</span>Topology</h2>
+  <p>Five long-running services, two stateful systems, one customer-facing edge.</p>
+
+  <div class="mermaid">
+flowchart LR
+  subgraph EDGE[Edge]
+    direction TB
+    CDN[Anycast Edge<br/>Cloudflare / Fastly]
+    ROUTER[Buildlish Router<br/>Host-aware reverse proxy]
+  end
+
+  subgraph CONTROL[Control plane]
+    APP[app.buildlish.com<br/>Next.js BFF]
+    PAPI[Platform API<br/>auto-generated from modules/platform]
+    ORCH[Orchestrator<br/>provisioning + rollouts]
+  end
+
+  subgraph DATA[Stateful systems]
+    PGCTRL[(Postgres — control plane<br/>platform_* tables)]
+    PGTEN[(Postgres — tenant pool<br/>schema-per-environment)]
+    OBJ[(Object storage<br/>build artifacts, attachments)]
+    LOG[(Log lake<br/>Loki / Clickhouse)]
+    Q[(Queue<br/>NATS / Redis Streams)]
+  end
+
+  subgraph RUNTIME[Tenant runtimes]
+    direction TB
+    R1[runtime-prod-9f3a<br/>Acme · production]
+    R2[runtime-stg-7c1d<br/>Acme · staging]
+    R3[runtime-dev-2e8b<br/>Acme · development]
+    RN[…hundreds…]
+  end
+
+  CDN --> ROUTER
+  ROUTER -->|*.buildlish.app + custom domains| RUNTIME
+  ROUTER -->|app.buildlish.com| APP
+  APP <-->|REST/WS| PAPI
+  PAPI <--> PGCTRL
+  ORCH <--> PAPI
+  ORCH <--> Q
+  ORCH -->|provision + deploy| RUNTIME
+  ORCH -->|migrate schema| PGTEN
+  RUNTIME <--> PGTEN
+  RUNTIME --> OBJ
+  RUNTIME --> LOG
+  ORCH --> LOG
+  APP -->|read logs| LOG
+
+  classDef ctrl fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef data fill:#fafafa,stroke:#a8a29e,color:#1c1917;
+  classDef edge fill:#fef2f7,stroke:#d946ef,color:#581c52;
+  classDef runtime fill:#ecfeff,stroke:#06b6d4,color:#083344;
+  class APP,PAPI,ORCH ctrl
+  class PGCTRL,PGTEN,OBJ,LOG,Q data
+  class CDN,ROUTER edge
+  class R1,R2,R3,RN runtime
+  </div>
+
+  <h3>What each piece owns</h3>
+  <table>
+    <thead><tr><th>Component</th><th>Owns</th><th>Source of truth</th></tr></thead>
+    <tbody>
+      <tr><td><code>app.buildlish.com</code></td><td>Marketing + console UI, sign-up BFF, session cookie</td><td><a href="#"><code>platfrom/app</code></a></td></tr>
+      <tr><td>Platform API</td><td>CRUD over workspaces, envs, deploys, members, domains, billing</td><td><code>modules/platform</code></td></tr>
+      <tr><td>Orchestrator</td><td>Reconciles desired state (rows) → actual state (containers, DNS, TLS, schemas)</td><td><code>services/orchestrator</code> (planned)</td></tr>
+      <tr><td>Router</td><td>Host → runtime mapping, TLS termination, 0-RTT cutover during deploy</td><td><code>services/router</code> (planned)</td></tr>
+      <tr><td>Tenant runtime</td><td>Customer's actual Buildlish app: views, models, APIs, workflows</td><td><code>modules/*</code> the customer installed</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ───────────────────────────────────────────── 2 · Multi-tenancy -->
+<section id="tenancy">
+  <h2><span class="num">02</span>Multi-tenancy &amp; isolation</h2>
+  <p>
+    Every environment gets <strong>its own Postgres schema</strong>. The control plane lives in <code>platform_*</code>
+    tables in a separate database. We mix isolation strength with cost via three tiers:
+  </p>
+
+  <div class="grid-3">
+    <div class="panel">
+      <div class="legend"><span style="background:rgba(99,102,241,0.10);color:#4338ca">shared</span></div>
+      <h3 style="margin-top:8px">Shared</h3>
+      <p>Multi-tenant runtime pool. Each tenant has its own schema; the worker pool is shared across many tenants. Cold-starts solved by request-router-driven wake.</p>
+      <ul>
+        <li>Dev + free tier</li>
+        <li>Sleeps after 15 min idle</li>
+        <li>Resource limits enforced in code</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <div class="legend"><span style="background:rgba(6,182,212,0.10);color:#0891b2">dedicated</span></div>
+      <h3 style="margin-top:8px">Dedicated</h3>
+      <p>Own runtime container, shared Postgres cluster but own schema. Production default. Always-on, autoscaled.</p>
+      <ul>
+        <li>Starter &amp; Growth</li>
+        <li>Configurable CPU/RAM</li>
+        <li>Rolling deploys with zero-downtime cutover</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <div class="legend"><span style="background:rgba(217,70,239,0.10);color:#a21caf">isolated</span></div>
+      <h3 style="margin-top:8px">Isolated</h3>
+      <p>Own VM, own Postgres instance, own object-store bucket. For regulated workloads and BYO-key encryption.</p>
+      <ul>
+        <li>Business &amp; Enterprise</li>
+        <li>Region selectable per env</li>
+        <li>Single-tenant blast radius</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Why schema-per-env (not row-per-tenant)</h3>
+  <ul>
+    <li><strong>Migrations are atomic and reversible</strong> per environment. The orchestrator promotes a tested migration on staging, then production, without touching neighbours.</li>
+    <li><strong>Postgres ACL is your second-level moat.</strong> A runtime container is granted only its env's schema; a bug in record-rules cannot leak across environments.</li>
+    <li><strong>Backup &amp; restore</strong> become per-environment operations — restore staging from yesterday in seconds without touching prod.</li>
+  </ul>
+
+  <div class="mermaid">
+flowchart TB
+  subgraph CTL[Control plane DB]
+    P1[(platform_workspaces)]
+    P2[(platform_environments)]
+    P3[(platform_deployments)]
+    P4[(…etc)]
+  end
+  subgraph POOL[Tenant Postgres pool]
+    direction TB
+    DB1[(Cluster pool A)]
+    DB2[(Cluster pool B)]
+    DB3[(Dedicated cluster · acme-prod)]
+    DB1 --- S1[schema: acme_dev]
+    DB1 --- S2[schema: acme_staging]
+    DB1 --- S3[schema: othertenant_dev]
+    DB1 --- S4[…hundreds…]
+    DB3 --- S5[schema: acme_prod]
+  end
+  P2 -.binds.-> S1
+  P2 -.binds.-> S2
+  P2 -.binds.-> S3
+  P2 -.binds.-> S5
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────────── 3 · Request lifecycle -->
+<section id="request">
+  <h2><span class="num">03</span>Request lifecycle</h2>
+  <p>
+    End-user clicks a link in their Buildlish-built app. The Router sits at the front and chooses a runtime.
+  </p>
+
+  <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant U as End user
+  participant CDN as Edge / CDN
+  participant R as Router
+  participant C as Cache (host → env)
+  participant P as Platform API
+  participant RT as Tenant runtime
+  participant DB as Postgres (env schema)
+
+  U->>CDN: GET https://acme.buildlish.app/sales
+  CDN->>R: forward (TLS terminated)
+  R->>C: lookup acme.buildlish.app
+  alt cache hit
+    C-->>R: env_prod → runtime-prod-9f3a
+  else cache miss
+    R->>P: GET /platform_domains?hostname=…
+    P-->>R: env_prod, runtime-prod-9f3a
+    R->>C: cache 30s
+  end
+  alt runtime sleeping (shared tier)
+    R->>P: POST /platform_environments/env_prod/wake
+    P->>RT: spin up container
+    RT-->>P: ready
+  end
+  R->>RT: forward request + persona header
+  RT->>DB: SELECT … FROM acme_prod.sale_orders
+  DB-->>RT: rows
+  RT-->>R: HTML / JSON
+  R-->>U: response
+  </div>
+
+  <p class="lede" style="font-size: 14.5px;">
+    The router is the only thing that knows the host → environment mapping. Runtimes don't care which host
+    they're serving — they're handed the persona &amp; tenant context as headers.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 4 · Signup -->
+<section id="signup">
+  <h2><span class="num">04</span>Signup &amp; auth</h2>
+  <p>
+    A single signup transaction creates a User, a Workspace, a default development Environment, an Owner
+    membership, a billing account, and a free Subscription — then mints a session cookie.
+  </p>
+
+  <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant APP as app.buildlish.com
+  participant P as Platform API
+  participant ORCH as Orchestrator
+  participant RT as Tenant runtime
+
+  B->>APP: POST /api/auth/signup (email, workspaceSlug)
+  APP->>P: create user + workspace + env + member + billing (txn)
+  P-->>APP: { sessionToken, workspaceId, environmentId }
+  APP-->>B: 303 → /dashboard + httpOnly cookie
+
+  Note over P,ORCH: Orchestrator watches platform_environments
+  P-->>ORCH: NEW env_dev_xyz (status=provisioning)
+  ORCH->>ORCH: create schema acme_dev
+  ORCH->>ORCH: install base + chosen modules at pinned versions
+  ORCH->>ORCH: schedule runtime container
+  ORCH-->>RT: boot
+  RT-->>ORCH: health=ok
+  ORCH->>P: PATCH env (status=running, publicHost=dev.acme.buildlish.app)
+  B-->>APP: poll /environments/dev
+  APP-->>B: status=running + host live
+  </div>
+
+  <h3>Two auth scopes, one identity</h3>
+  <p>A Buildlish user has <strong>one identity</strong>. Two scopes wrap it:</p>
+  <ul>
+    <li><strong>Platform session</strong> — proves you can manage the workspace (set by app.buildlish.com).</li>
+    <li><strong>Tenant session</strong> — proves you can act inside an environment's runtime (signed JWT minted by the platform API and exchanged at <code>{env}.{workspace}.buildlish.app</code>).</li>
+  </ul>
+  <p>Workspace members map automatically to tenant users via <code>WorkspaceMember</code>. Customer end-users (CRM contacts, portal users) only exist inside the tenant runtime — never in the control plane.</p>
+</section>
+
+<!-- ───────────────────────────────────────────── 5 · Provisioning -->
+<section id="provisioning">
+  <h2><span class="num">05</span>Provisioning a new environment</h2>
+  <p>
+    The orchestrator reconciles desired state (rows in <code>platform_environments</code>) with actual state
+    (containers, schemas, DNS). The job is a single state machine:
+  </p>
+
+  <div class="mermaid">
+stateDiagram-v2
+  [*] --> provisioning
+  provisioning --> scheduling : pick region + tier
+  scheduling --> schema_create : reserve Postgres schema
+  schema_create --> module_install : install base + selected modules
+  module_install --> migrating : run migrations
+  migrating --> seeding : load default data
+  seeding --> launching : start runtime container
+  launching --> health_check : poll /health
+  health_check --> dns_bind : register host with router
+  dns_bind --> running
+  running --> sleeping : 15 min idle (shared tier)
+  sleeping --> running : request wakes it
+  running --> updating : new ModuleInstall row
+  updating --> running : ok
+  updating --> failed : rollback target deployment
+  failed --> running : redeploy / rollback
+  health_check --> failed : 3 failed probes
+  scheduling --> failed : no capacity
+  running --> deleting : user delete
+  deleting --> [*]
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────────── 6 · Deployment -->
+<section id="deployment">
+  <h2><span class="num">06</span>Deployment pipeline</h2>
+  <p>
+    Every "deploy" is an immutable <code>platform_deployments</code> row. The orchestrator picks it up,
+    builds, migrates, rolls out, and flips traffic atomically. Rollback re-marks an older row active.
+  </p>
+
+  <div class="mermaid">
+flowchart LR
+  TRIG[Trigger<br/>console / cli / git / api / rollback / auto-heal] --> Q[(Deploy queue)]
+  Q --> RES[Resolve module versions<br/>pull from registry]
+  RES --> BUILD[Build runtime image<br/>turbo + cache]
+  BUILD --> MIG[Run migrations<br/>per-env schema]
+  MIG --> ART[Push artifact<br/>ghcr.io/buildlish/runtime@sha]
+  ART --> ROLL[Roll out<br/>blue/green or canary]
+  ROLL --> HC{Health check<br/>3/3?}
+  HC -->|yes| CUT[Atomic cutover<br/>router flips host → new revision]
+  HC -->|no| FAIL[Mark failed<br/>keep previous revision serving]
+  CUT --> DONE[Mark succeeded<br/>activeDeploymentId = this]
+  FAIL --> ROLLBK[Surface in UI<br/>1-click rollback]
+
+  classDef green fill:#dcfce7,stroke:#16a34a,color:#14532d;
+  classDef red fill:#fee2e2,stroke:#dc2626,color:#7f1d1d;
+  class DONE,CUT green
+  class FAIL,ROLLBK red
+  </div>
+
+  <h3>Failure handling</h3>
+  <p>If migration or rollout fails, the <strong>previous revision keeps serving</strong> — no degraded state visible to the end user. The failed deployment row stays in the table for audit and as a rollback target.</p>
+
+  <h3>What appears in the console</h3>
+  <ul>
+    <li>A live deployment row with status pulse (<code>queued → building → migrating → rolling_out</code>)</li>
+    <li>Streaming build, migration, and rollout logs</li>
+    <li>One-click rollback to any prior <code>succeeded</code> deployment</li>
+    <li>Diff view: which module versions changed</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 7 · Modules -->
+<section id="modules">
+  <h2><span class="num">07</span>Module install lifecycle</h2>
+  <p>
+    Adding a module is a row in <code>platform_module_installs</code>. The next deployment picks up the
+    new version set and either rolls forward or, on failure, leaves the previous version live.
+  </p>
+
+  <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant U as User
+  participant APP as app.buildlish.com
+  participant P as Platform API
+  participant ORCH as Orchestrator
+  participant REG as Module registry
+  participant RT as Tenant runtime
+  participant DB as env schema
+
+  U->>APP: Install "Accounting" v0.9.0
+  APP->>P: INSERT platform_module_installs (status=pending)
+  P-->>APP: ok
+  P-->>ORCH: env state changed → new desired version set
+  ORCH->>REG: fetch accounting@0.9.0
+  REG-->>ORCH: module bundle + manifest
+  ORCH->>ORCH: build image with new module set
+  ORCH->>DB: run accounting migrations
+  ORCH->>RT: deploy new revision
+  RT-->>ORCH: health=ok
+  ORCH->>P: UPDATE module_install (status=installed, installedVersion=0.9.0)
+  P-->>APP: deploy succeeded
+  APP-->>U: success toast + updated module list
+  </div>
+
+  <p>
+    Removing or downgrading goes through the same path. Migrations are gated by a module-author-supplied
+    <code>safeDowngrade</code> hint; if false, the console offers an export-then-uninstall path.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 8 · Domains -->
+<section id="domains">
+  <h2><span class="num">08</span>Domains, DNS &amp; TLS</h2>
+  <p>
+    Every environment gets <code>{env}.{workspace}.buildlish.app</code> for free with a platform wildcard cert.
+    Custom domains go through a 3-step verify → ACME → activate flow.
+  </p>
+
+  <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant U as User
+  participant APP as app.buildlish.com
+  participant P as Platform API
+  participant ORCH as Orchestrator
+  participant DNS as Public DNS
+  participant ACME as Let's Encrypt
+  participant R as Router
+
+  U->>APP: Add app.acmemotors.com
+  APP->>P: INSERT platform_domains (status=pending)
+  P-->>APP: verificationToken
+  APP-->>U: Show CNAME + TXT instructions
+  Note over U,DNS: User configures DNS at their registrar
+  loop every 30s
+    ORCH->>DNS: dig _buildlish-verify.<host>
+    DNS-->>ORCH: TXT value
+    ORCH->>ORCH: compare to token
+  end
+  ORCH->>P: PATCH domain (status=verifying)
+  ORCH->>ACME: HTTP-01 challenge
+  ACME-->>ORCH: certificate (90 days)
+  ORCH->>R: bind host → env_id, install cert
+  ORCH->>P: PATCH domain (status=active, verifiedAt)
+  P-->>APP: domain live
+  APP-->>U: ✓ active + cert expiry shown
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────────── 9 · Observability -->
+<section id="observability">
+  <h2><span class="num">09</span>Logs &amp; observability</h2>
+  <p>
+    Three signal types, one bus. Logs &amp; traces ship through Vector to Loki/Clickhouse; metrics scrape
+    via Prometheus. The console queries the same store the orchestrator does.
+  </p>
+
+  <div class="mermaid">
+flowchart LR
+  RT[Tenant runtime<br/>stdout + spans + counters] --> VEC[Vector agent<br/>per-node sidecar]
+  ORCH[Orchestrator<br/>deploy + provision events] --> VEC
+  R[Router<br/>access logs + 5xx] --> VEC
+  VEC -->|JSON lines| LOG[(Loki<br/>logs, 30-day hot)]
+  VEC -->|OTLP| TRACE[(Tempo<br/>traces)]
+  VEC -->|cold| COLD[(S3 — long-term, query via Athena)]
+  PROM[Prometheus<br/>scrape /metrics] --> TSDB[(Mimir / VictoriaMetrics)]
+  APP[app.buildlish.com] -->|query by env_id + time| LOG
+  APP --> TSDB
+  APP --> TRACE
+  ALERT[Alertmanager] --> NOTIFY[PagerDuty<br/>Slack]
+  TSDB --> ALERT
+  LOG --> ALERT
+  </div>
+
+  <h3>What customers see</h3>
+  <ul>
+    <li><strong>Per-env log stream</strong> — http, workflow, integration, scheduler sources. Live tail with filter + search.</li>
+    <li><strong>Per-deployment log slice</strong> — build, migration, rollout — frozen at the deployment in the deployment detail page.</li>
+    <li><strong>Metrics</strong> — RPS, p95 latency, error rate, DB connections per environment.</li>
+    <li><strong>Trace search</strong> — by trace id from an error toast in the runtime UI; jumps to the full trace.</li>
+  </ul>
+
+  <h3>Retention by plan</h3>
+  <table>
+    <thead><tr><th>Plan</th><th>Logs hot</th><th>Logs cold</th><th>Metrics</th><th>Traces sampling</th></tr></thead>
+    <tbody>
+      <tr><td>Free</td><td>24h</td><td>—</td><td>7d</td><td>1%</td></tr>
+      <tr><td>Starter</td><td>7d</td><td>30d</td><td>30d</td><td>5%</td></tr>
+      <tr><td>Growth</td><td>14d</td><td>90d</td><td>90d</td><td>25%</td></tr>
+      <tr><td>Business</td><td>30d</td><td>1y</td><td>1y</td><td>100% (head)</td></tr>
+      <tr><td>Enterprise</td><td>custom</td><td>custom</td><td>custom</td><td>custom</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ───────────────────────────────────────────── 10 · Billing -->
+<section id="billing">
+  <h2><span class="num">10</span>Billing &amp; metering</h2>
+  <p>
+    Subscription state lives in <code>platform_subscriptions</code> (mirrored from Stripe). Metered usage
+    streams into <code>platform_usage_records</code> from runtime + orchestrator; the billing service rolls
+    them up at period close into a usage invoice line item.
+  </p>
+
+  <div class="mermaid">
+flowchart LR
+  RT[Tenant runtime<br/>compute_seconds, ai_tokens, active_users] -->|idempotent emit| Q[(Metering queue)]
+  ORCH[Orchestrator<br/>deployments, storage_gb_hours] --> Q
+  Q --> ROLL[Aggregator<br/>1-min windows]
+  ROLL --> UR[(platform_usage_records)]
+  UR --> CLOSE[Period close job<br/>monthly / yearly]
+  CLOSE --> STR[Stripe<br/>usage records + base subscription]
+  STR -->|webhook: invoice.paid| ORCH2[Webhook handler]
+  ORCH2 --> SUB[(platform_subscriptions)]
+  SUB --> WS[(platform_workspaces.plan)]
+  </div>
+
+  <p>
+    <strong>Idempotency key</strong> on usage records means runtime restarts can re-emit without double-billing.
+    The aggregator dedupes by <code>(workspace, env, metric, period, idempotencyKey)</code>.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 11 · Data model -->
+<section id="data">
+  <h2><span class="num">11</span>Data model (control plane)</h2>
+
+  <div class="mermaid">
+erDiagram
+  WORKSPACE ||--o{ MEMBER : has
+  WORKSPACE ||--o{ INVITATION : has
+  WORKSPACE ||--o{ ENVIRONMENT : owns
+  WORKSPACE ||--|| BILLING_ACCOUNT : has
+  WORKSPACE ||--o{ SUBSCRIPTION : has
+  WORKSPACE ||--o{ API_KEY : has
+  WORKSPACE ||--o{ AUDIT_EVENT : emits
+  WORKSPACE ||--o{ USAGE_RECORD : emits
+
+  ENVIRONMENT ||--o{ DEPLOYMENT : has
+  ENVIRONMENT ||--o{ MODULE_INSTALL : has
+  ENVIRONMENT ||--o{ DOMAIN : has
+  ENVIRONMENT ||--o{ API_KEY : "scoped to"
+  ENVIRONMENT }o--|| DEPLOYMENT : "active"
+
+  DEPLOYMENT ||--o{ DEPLOYMENT : "rollback of"
+
+  USER ||--o{ MEMBER : "joined as"
+  USER ||--o{ WORKSPACE : "owns"
+
+  WORKSPACE {
+    uuid id
+    string slug
+    string name
+    enum plan
+    enum status
+    string region
+  }
+  ENVIRONMENT {
+    uuid id
+    string slug
+    enum kind
+    enum tier
+    enum status
+    string publicHost
+    uuid activeDeploymentId
+  }
+  DEPLOYMENT {
+    uuid id
+    int sequence
+    enum status
+    enum source
+    jsonb moduleVersions
+    string commitSha
+  }
+  MODULE_INSTALL {
+    uuid id
+    string moduleCode
+    string targetVersion
+    string installedVersion
+    enum status
+    bool autoUpdate
+  }
+  DOMAIN {
+    uuid id
+    string hostname
+    enum status
+    enum tlsManagedBy
+    timestamp tlsCertExpiresAt
+  }
+  SUBSCRIPTION {
+    uuid id
+    enum plan
+    enum status
+    timestamp currentPeriodEnd
+  }
+  USAGE_RECORD {
+    uuid id
+    string metric
+    decimal quantity
+    timestamp periodStart
+    string idempotencyKey
+  }
+  AUDIT_EVENT {
+    uuid id
+    string action
+    uuid actorUserId
+    jsonb diff
+  }
+  </div>
+
+  <p>
+    Source: <code>modules/platform/models/*.model.ts</code>. Every model carries <code>multiTenant</code>,
+    <code>audit</code>, and <code>acl</code> flags so the generated REST/GraphQL/MCP APIs respect
+    workspace boundaries automatically.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 12 · Security -->
+<section id="security">
+  <h2><span class="num">12</span>Security model</h2>
+
+  <div class="mermaid">
+flowchart TB
+  subgraph EDGE_S[Edge perimeter]
+    EX[mTLS at router edge<br/>WAF + rate-limit]
+  end
+  subgraph SESSION[Identity perimeter]
+    PSESS[Platform session<br/>httpOnly + sameSite=lax<br/>30-day rolling]
+    TSESS[Tenant session<br/>JWT signed per env<br/>5-min TTL, sliding]
+    APIK[API key<br/>scoped: workspace or env<br/>scopes are explicit]
+  end
+  subgraph ACL[Authorisation perimeter]
+    ROLE[Workspace role<br/>owner/admin/dev/billing/viewer]
+    RR[Tenant record rules<br/>module-defined ACL]
+    PERS[Persona scope<br/>portal/customer/admin]
+  end
+  subgraph DATA_S[Data perimeter]
+    SCH[Per-env Postgres schema<br/>runtime user has only this schema]
+    SECRETS[Per-env secrets<br/>encrypted at rest, KMS]
+    BYO[BYO key on isolated tier]
+  end
+
+  EX --> PSESS --> ROLE --> SCH
+  EX --> TSESS --> RR --> SCH
+  EX --> APIK --> ROLE
+  TSESS --> PERS
+  </div>
+
+  <h3>Auditability</h3>
+  <ul>
+    <li>Every control-plane mutation writes a <code>platform_audit_events</code> row with actor, IP, before/after diff.</li>
+    <li>Every tenant-side mutation writes per-row audit (modules/base) into the env's schema.</li>
+    <li>SOC 2-ready: append-only logs, immutable retention configurable per plan.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 13 · Scale -->
+<section id="scale">
+  <h2><span class="num">13</span>Scale &amp; reliability</h2>
+  <table>
+    <thead><tr><th>Layer</th><th>Scaling model</th><th>Failover</th></tr></thead>
+    <tbody>
+      <tr><td>Router</td><td>Stateless; horizontal; consistent-hash on host</td><td>Anycast across 3+ regions</td></tr>
+      <tr><td>app.buildlish.com</td><td>Next.js on serverless; cold start &lt; 200 ms</td><td>3 regions active/active</td></tr>
+      <tr><td>Platform API</td><td>Read replicas per region; writes route to primary</td><td>Multi-AZ Postgres</td></tr>
+      <tr><td>Orchestrator</td><td>Leader-elected; work queue is the source of truth</td><td>Reschedule from queue on crash</td></tr>
+      <tr><td>Tenant runtime (shared)</td><td>Pooled workers; HPA on CPU + queue depth</td><td>Replicas across AZs</td></tr>
+      <tr><td>Tenant runtime (dedicated)</td><td>2+ replicas; rolling deploy</td><td>Health-gated cutover</td></tr>
+      <tr><td>Tenant runtime (isolated)</td><td>Single tenant cluster, customer-region</td><td>Multi-AZ within region</td></tr>
+      <tr><td>Postgres pool</td><td>Schema bin-packed; split a pool when &gt; N tenants or &gt; T GB</td><td>PITR every 5 min, x-region replica</td></tr>
+    </tbody>
+  </table>
+
+  <h3>SLOs</h3>
+  <div class="grid-3">
+    <div class="panel"><div class="kpi-label">Router availability</div><div class="kpi">99.99%</div><p>Anycast + multi-region.</p></div>
+    <div class="panel"><div class="kpi-label">app.buildlish.com</div><div class="kpi">99.95%</div><p>Console + BFF.</p></div>
+    <div class="panel"><div class="kpi-label">Tenant runtime (dedicated)</div><div class="kpi">99.9%</div><p>Per-env. Free tier is best-effort.</p></div>
+  </div>
+</section>
+
+<!-- ───────────────────────────────────────────── 14 · Runtime cost shapes -->
+<section id="runtime">
+  <h2><span class="num">14</span>Runtime cost shapes</h2>
+  <p>How we keep the free tier viable while making dedicated/isolated cleanly priced.</p>
+
+  <div class="mermaid">
+flowchart LR
+  REQ[Request arrives at router] --> CHK{Env tier?}
+  CHK -->|shared| POOL["Find warm worker in pool<br/>set per-tenant schema<br/>O(microseconds)"]
+  CHK -->|dedicated| CONT["Send to dedicated container<br/>no schema swap"]
+  CHK -->|isolated| VM["Send to single-tenant VM"]
+  POOL --> RUN[Run request]
+  CONT --> RUN
+  VM --> RUN
+  RUN --> METER[Emit compute_seconds + ai_tokens]
+  METER --> AGG[Aggregator -- usage_records]
+  </div>
+
+  <h3>Sleeping &amp; waking (shared tier)</h3>
+  <p>
+    After 15 minutes of zero requests, the worker drops the env's open connections and pre-warmed state. On the
+    next request the router observes <code>status=sleeping</code> and triggers a wake — typical cold start is
+    400–800 ms on shared, &lt;50 ms on dedicated.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 15 · Roadmap -->
+<section id="roadmap">
+  <h2><span class="num">15</span>Build roadmap</h2>
+  <ol>
+    <li><strong>Today</strong>: control-plane models scaffolded (<code>modules/platform</code>), console UI scaffolded (<code>platfrom/app</code>), stub auth.</li>
+    <li><strong>Week 1</strong>: real platform API mounted via ApiRouter; swap stub-store for PlatformClient.</li>
+    <li><strong>Week 2</strong>: <code>services/orchestrator</code> — provisioning + deployment loop on top of Docker (Fly/Render adapter behind interface).</li>
+    <li><strong>Week 3</strong>: <code>services/router</code> — host-aware reverse proxy; wildcard TLS + ACME automation; sleep/wake.</li>
+    <li><strong>Week 4</strong>: observability — Vector → Loki/Tempo wired; console log + trace panels.</li>
+    <li><strong>Week 5</strong>: Stripe + metering; usage records aggregator; invoice rendering.</li>
+    <li><strong>Week 6</strong>: SOC 2 hardening — audit immutability, BYO key, region pinning.</li>
+  </ol>
+</section>
+
+<footer>
+  Buildlish · Platform v1 system design · generated alongside <code>modules/platform</code> + <code>platfrom/app</code>.
+</footer>
+
+</main>
+</div>
+
+<!--
+  Mermaid — load via the IIFE/UMD build (not ESM) so this file works when
+  opened directly as file:// in the browser. The ESM build is blocked by
+  CORS under file:// in Chrome/Safari and never executes, leaving every
+  diagram source visible as raw text.
+
+  jsdelivr is the primary CDN; unpkg the fallback. If both fail we paint
+  the source into a code block so the doc is still legible offline.
+-->
+<script>
+  // Normalise every .mermaid block before mermaid parses it.
+  //
+  // The mermaid source is authored as HTML, so the browser parses tags
+  // inside it. Two consequences we have to undo:
+  //   (a) <br/> in node labels gets stripped from .textContent — labels
+  //       collapse into a single line and can produce invalid syntax
+  //       (e.g. `pool` + `O(microseconds)` collide into `poolO(...)`
+  //       which mermaid reads as a new node opener).
+  //   (b) HTML entities like &amp; / &gt; come back encoded.
+  // Plus we always dedent the common leading indentation that comes from
+  // the HTML pretty-printing.
+  function decodeEntities(s) {
+    var ta = document.createElement('textarea');
+    ta.innerHTML = s;
+    return ta.value;
+  }
+  function dedentMermaidBlocks() {
+    document.querySelectorAll('.mermaid').forEach(function (el) {
+      var html = el.innerHTML || '';
+      // <br/> → mermaid's \n label-break (two literal chars: backslash + n).
+      html = html.replace(/<br\s*\/?>/gi, '\\n');
+      // Strip any other tags the browser inserted (defensive — there
+      // shouldn't be any).
+      html = html.replace(/<[^>]+>/g, '');
+      var raw = decodeEntities(html).replace(/^\n+/, '').replace(/\s+$/, '');
+      var lines = raw.split('\n');
+      var indent = lines
+        .filter(function (l) { return l.trim().length > 0; })
+        .reduce(function (min, l) {
+          var m = l.match(/^( +)/);
+          var n = m ? m[1].length : 0;
+          return n < min ? n : min;
+        }, Infinity);
+      if (indent === Infinity) indent = 0;
+      el.textContent = lines
+        .map(function (l) { return l.slice(indent); })
+        .join('\n');
+    });
+  }
+
+  function renderAll() {
+    if (!window.mermaid) return;
+    window.mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+        primaryColor: '#eef2ff',
+        primaryTextColor: '#1e1b4b',
+        primaryBorderColor: '#6366f1',
+        lineColor: '#a8a29e',
+        secondaryColor: '#fef2f7',
+        tertiaryColor: '#ecfeff',
+        noteBkgColor: '#fef9c3',
+        noteTextColor: '#713f12',
+        noteBorderColor: '#facc15',
+      },
+      sequence: { useMaxWidth: true, mirrorActors: false, actorMargin: 60, boxMargin: 10 },
+      flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+    });
+
+    dedentMermaidBlocks();
+
+    var blocks = document.querySelectorAll('.mermaid');
+    blocks.forEach(function (el, i) {
+      var src = el.textContent;
+      var id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 8);
+      try {
+        window.mermaid.render(id, src).then(function (out) {
+          el.innerHTML = out.svg;
+          el.classList.add('rendered');
+        }).catch(function (err) {
+          showError(el, src, err);
+        });
+      } catch (err) {
+        showError(el, src, err);
+      }
+    });
+  }
+
+  function showError(el, src, err) {
+    el.classList.add('error', 'rendered');
+    el.textContent = 'Mermaid render failed:\n' + (err && err.message ? err.message : String(err)) + '\n\n--- Source ---\n' + src;
+  }
+
+  function loadScript(src, onload, onerror) {
+    var s = document.createElement('script');
+    s.src = src;
+    s.onload = onload;
+    s.onerror = onerror;
+    document.head.appendChild(s);
+  }
+
+  // jsdelivr → unpkg fallback. If both fail, surface every block as
+  // a readable code block so the doc still reads end-to-end.
+  loadScript(
+    'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js',
+    renderAll,
+    function () {
+      loadScript(
+        'https://unpkg.com/mermaid@11/dist/mermaid.min.js',
+        renderAll,
+        function () {
+          dedentMermaidBlocks();
+          document.querySelectorAll('.mermaid').forEach(function (el) {
+            var src = el.textContent;
+            var pre = document.createElement('pre');
+            pre.textContent = src;
+            el.replaceWith(pre);
+          });
+        }
+      );
+    }
+  );
+</script>
+</body>
+</html>

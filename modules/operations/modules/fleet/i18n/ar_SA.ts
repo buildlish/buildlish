@@ -1,0 +1,15 @@
+export const ar_SA = {
+  'opsflt.menu.fleet':         'الأسطول',
+  'opsflt.menu.vehicles':      'المركبات',
+  'opsflt.menu.drivers':       'السائقون',
+  'opsflt.menu.assignments':   'التعيينات',
+  'opsflt.menu.maintenance':   'الصيانة',
+  'opsflt.menu.work_orders':   'أوامر العمل',
+  'opsflt.menu.schedules':     'جداول الصيانة',
+  'opsflt.menu.operations':    'العمليات',
+  'opsflt.menu.fuel_logs':     'سجلات الوقود',
+  'opsflt.menu.odometer':      'عدّاد المسافة',
+  'opsflt.menu.incidents':     'الحوادث',
+  'opsflt.menu.compliance':    'الامتثال',
+  'opsflt.menu.insurance':     'بوالص التأمين',
+}

@@ -1,0 +1,21 @@
+{
+  "name": "Learning & Development",
+  "code": "learning",
+  "version": "1.0.0",
+  "description": "Learning & development — course catalog with modular lessons, learning paths, employee enrollments + completion tracking, internal/external certifications with expiry, and skill outcomes that feed back into employee skills, performance KPIs, and competency ratings on appraisals.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "LearningModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_course_categories",
+    "hr_courses",
+    "hr_course_modules",
+    "hr_learning_paths",
+    "hr_learning_enrollments",
+    "hr_learning_records",
+    "hr_certifications",
+    "hr_employee_certifications"
+  ]
+}

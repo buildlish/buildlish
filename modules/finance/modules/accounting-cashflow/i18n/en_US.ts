@@ -1,0 +1,17 @@
+export default {
+  'details':'Details','code':'Code','name':'Name','description':'Description','signalKind':'Signal kind',
+  'direction':'Direction','sourceModel':'Source model','sourceField':'Source field',
+  'filterPredicate':'Filter predicate','projectionFormula':'Projection formula',
+  'confidence':'Confidence','isActive':'Active',
+  'forecastKind':'Forecast kind','horizonStartDate':'Horizon start','horizonEndDate':'Horizon end',
+  'bucketKind':'Bucket kind','baseScenarioId':'Base scenario','companyId':'Company',
+  'currencyCode':'Currency','state':'State','lastComputedAt':'Last computed at',
+  'totalProjectedInflow':'Total projected inflow','totalProjectedOutflow':'Total projected outflow',
+  'endingBalanceProjection':'Ending balance projection','runwayMonths':'Runway (months)',
+  'forecastId':'Forecast','bucketStartDate':'Bucket start','bucketEndDate':'Bucket end',
+  'signalId':'Signal','projectedAmount':'Projected amount',
+  'confidenceBandLow':'Confidence band (low)','confidenceBandHigh':'Confidence band (high)',
+  'notes':'Notes',
+  'scenarioKind':'Scenario kind','assumptions':'Assumptions',
+  'parentScenarioId':'Parent scenario','isBaseline':'Baseline',
+}

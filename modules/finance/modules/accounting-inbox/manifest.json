@@ -1,0 +1,22 @@
+{
+  "name": "Magic Inbox",
+  "code": "@accounting-inbox",
+  "version": "1.0.0",
+  "description": "Forward receipts and vendor bills to inbox@yourorg, OCR-extract amount/date/vendor/tax, and auto-match against bank transactions or open invoices with sub-scored AI confidence. Inspired by Midday, sharper naming + auditable per-field match scores.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingInboxModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
+  "models": [
+    "acc_inbox_items",
+    "acc_inbox_connections",
+    "acc_inbox_blocklist",
+    "acc_match_candidates"
+  ],
+  "menus_app": "accounting"
+}

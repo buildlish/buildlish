@@ -64,9 +64,20 @@ export const GraphView: React.FC<GraphViewProps> = ({ definition, token }) => {
     [fields]
   )
 
-  // Initialize from definition or auto-detect
+  // Initialize from definition or auto-detect.
+  // `definition.groupBy` is documented as `string[]`, but view authors
+  // routinely pass a bare string ('journalDate'). Indexing `[0]` on a
+  // string yields the *first character* ('j'), which then hits the
+  // aggregate endpoint as an unknown field. Normalize both shapes.
   const defaultChartType: ChartType = definition.chartType || 'bar'
-  const defaultGroupBy = definition.groupBy?.[0] || groupableFields[0]?.key || ''
+  const rawGroupBy = (definition as any).groupBy
+  const normalizedGroupBy: string =
+    Array.isArray(rawGroupBy)
+      ? rawGroupBy[0] ?? ''
+      : typeof rawGroupBy === 'string'
+        ? rawGroupBy
+        : ''
+  const defaultGroupBy = normalizedGroupBy || groupableFields[0]?.key || ''
   const defaultMeasureField = definition.measure?.field || numericFields[0]?.key || ''
   const defaultMeasureFn = definition.measure?.fn || (defaultMeasureField ? 'sum' : 'count')
 

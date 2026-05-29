@@ -1,0 +1,33 @@
+{
+  "name": "Products",
+  "code": "products",
+  "version": "1.0.0",
+  "description": "Universal product catalog — templates, variants, typed attributes (color/swatch/image/number/relation), categories, types, UoM, pricelists. Designed to beat Odoo's product.template/product.product split with a cleaner three-layer model (Template → Variant → Instance).",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "ProductsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [
+    "ops_product_categories",
+    "ops_product_types",
+    "ops_attribute_categories",
+    "ops_attributes",
+    "ops_attribute_values",
+    "ops_product_templates",
+    "ops_template_attribute_lines",
+    "ops_product_variants",
+    "ops_variant_attribute_values",
+    "ops_product_instances",
+    "ops_uoms",
+    "ops_pricelists",
+    "ops_pricelist_items"
+  ],
+  "data": [
+    "data/uoms.ts",
+    "data/product_types.ts"
+  ],
+  "demo": [
+    "data/demo_templates.ts"
+  ]
+}

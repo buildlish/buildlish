@@ -1,0 +1,12 @@
+{
+  "name": "Finance",
+  "code": "finance",
+  "version": "1.0.0",
+  "description": "Finance suite — accounting core + 14 accounting extensions (assets, banking, budgets, cashflow, close, consolidation, e-invoicing, expense, FX, inbox, lease, recurring, revenue, tax returns) + the standalone assets, invoicing, and ledger modules. Umbrella module that scans `./modules/` for first-class children.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "FinanceModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts"],
+  "submodules": true
+}

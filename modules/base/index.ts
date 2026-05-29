@@ -415,6 +415,14 @@ export class BaseModule {
       { name: 'Administration / Access Rights', code: 'admin_access', category: 'Administration', description: 'Manage users, groups, and permissions', sequence: 2 },
       { name: 'Internal User', code: 'internal_user', category: 'General', description: 'Basic internal user access', sequence: 3 },
       { name: 'Portal User', code: 'portal_user', category: 'General', description: 'External portal access', sequence: 4 },
+      // The `developer` group gates technical / debug UI behind both
+      // membership AND a session-scoped dev-mode toggle. Inspired by
+      // Odoo's `base.group_no_one` ("see No One"), which reveals
+      // technical fields, raw JSON, internal IDs, migration controls,
+      // and version-history detail. Membership alone is not enough —
+      // the user must also flip dev mode on, so admins can stay opted
+      // in long-term without cluttering the day-to-day UI.
+      { name: 'Developer', code: 'developer', category: 'Technical', description: 'Reveals technical UI, raw JSON, internal IDs, and version-history details when dev mode is on', sequence: 5 },
     ]
 
     for (const g of defaultGroups) {
@@ -469,6 +477,20 @@ export class BaseModule {
           SELECT 1 FROM user_groups WHERE user_id = users.id AND group_id = $1
         )
       `, [groupIds['admin_settings']])
+    }
+
+    // Admins are auto-enrolled in `developer` so the dev-mode toggle
+    // is actually usable on first boot. Other users join via the
+    // groups UI or by an admin's grant.
+    if (groupIds['developer']) {
+      await db.query(`
+        INSERT INTO user_groups (user_id, group_id)
+        SELECT id, $1 FROM users
+        WHERE type = 'admin'
+        AND NOT EXISTS (
+          SELECT 1 FROM user_groups WHERE user_id = users.id AND group_id = $1
+        )
+      `, [groupIds['developer']])
     }
 
     logger.info(`Seeded ${Object.keys(permissionIds).length} permissions, ${defaultRoles.length} roles, ${defaultGroups.length} groups`)

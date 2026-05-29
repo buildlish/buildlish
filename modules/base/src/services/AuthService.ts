@@ -1,7 +1,7 @@
 import { hash, compare } from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { User, Session, Language } from "../../models";
-import { config, logger } from "@buildlish/core";
+import { config, logger, db, DomainEngine } from "@buildlish/core";
 import { PermissionService } from "./PermissionService";
 import { TenantContext } from "@buildlish/core";
 
@@ -28,6 +28,7 @@ export interface UserProfile {
   avatar?: string;
   roles: string[];
   permissions: string[];
+  groups: string[];
   companyId: string;
   departmentId?: string;
   jobTitle?: string;
@@ -145,6 +146,18 @@ export class AuthService {
           PermissionService.resolveUserGroups(user.id),
         ]);
 
+      // Resolve persona once and reuse for both the JWT and the
+      // user-profile response, so server middleware (TenantContext) and
+      // the frontend (PersonaShellRegistry) agree on the active persona.
+      const resolvedPersona = await this.resolvePersonaForUser({
+        id: user.id,
+        type: (user as any).type || (user as any).usertype || null,
+        roles: resolvedRoles,
+        groups: resolvedGroups,
+        companyId: user.companyId,
+        departmentId: (user as any).departmentid || (user as any).departmentId,
+      }).catch(() => null);
+
       // Generate JWT tokens
       const tokenPayload = {
         userId: user.id,
@@ -156,6 +169,10 @@ export class AuthService {
         groups: resolvedGroups,
         type: "access",
         tenantId: TenantContext.getTenantId(),
+        // Optional — only present when personas module is installed
+        // and at least one persona matched this user.
+        personaCode: (resolvedPersona as any)?.code,
+        personaShellCode: (resolvedPersona as any)?.shellCode,
       };
 
       const refreshPayload = {
@@ -536,12 +553,24 @@ export class AuthService {
    */
   private static async formatUserProfile(user: any): Promise<UserProfile> {
     const langId = user.languageid || user.languageId;
+    const userType = user.type || user.usertype || null;
 
     // Each call is wrapped to prevent one failure from crashing the whole profile
-    const [permissions, roles, lang] = await Promise.all([
+    const [permissions, roles, groups, lang, persona] = await Promise.all([
       PermissionService.resolveUserPermissions(user.id).catch(() => []),
       PermissionService.resolveUserRoles(user.id).catch(() => []),
+      PermissionService.resolveUserGroups(user.id).catch(() => []),
       langId ? Language.findById<any>(langId).catch(() => null) : Promise.resolve(null),
+      // Persona resolution is optional — the personas module may not
+      // be installed. Dynamic import + try/catch keeps base independent.
+      this.resolvePersonaForUser({
+        id: user.id,
+        type: userType,
+        roles: user.roles || [],
+        groups: user.groups || [],
+        companyId: user.companyid || user.companyId,
+        departmentId: user.departmentid || user.departmentId,
+      }).catch(() => null),
     ]);
 
     return {
@@ -558,6 +587,10 @@ export class AuthService {
       avatar: user.avatar,
       roles,
       permissions,
+      // Group codes the user belongs to. Surfaced so the frontend can
+      // gate UI behind membership checks — e.g. the "Developer" group
+      // controls visibility of technical/dev-mode-only surfaces.
+      groups,
       companyId: user.companyid || user.companyId,
       departmentId: user.departmentid || user.departmentId,
       jobTitle: user.jobtitle || user.jobTitle,
@@ -566,7 +599,91 @@ export class AuthService {
       language: lang?.isocode || lang?.isoCode || "en_US",
       direction: lang?.direction || "ltr",
       fontFamily: lang?.fontfamily || lang?.fontFamily || "Inter",
-    };
+      // Persona fields — drive PersonaShellRegistry lookup on the
+      // frontend and ComponentRegistry persona-scoped overrides.
+      // null when no persona matches (frontend shows diagnostic shell).
+      type: userType,
+      personaCode: (persona as any)?.code || null,
+      personaShellCode: (persona as any)?.shellCode || null,
+      defaultRoute: (persona as any)?.defaultRoute || null,
+    } as any;
+  }
+
+  /**
+   * Best-effort persona resolution.
+   *
+   * Looks up the `personas` model in ModelRegistry rather than
+   * importing @buildlish/module-personas so base stays independent —
+   * the personas module is optional. If it isn't installed (no row
+   * in the registry), we return null and the user lands on the
+   * PersonaDiagnosticShell, which prompts the operator to install it.
+   *
+   * Match rules are Buildlish Domain expressions evaluated against a
+   * synthetic `user.*` projection (mirroring PersonaResolver's own
+   * userContext); same DomainEngine, same semantics — no fork.
+   */
+  private static async resolvePersonaForUser(user: {
+    id: string
+    type: string | null
+    roles: string[]
+    groups?: any[]
+    companyId?: string | null
+    departmentId?: string | null
+  }): Promise<{ code: string; shellCode: string; defaultRoute: string | null } | null> {
+    try {
+      // Query personas directly via SQL rather than ModelRegistry so
+      // resolution works even if the personas module's in-memory model
+      // hasn't been re-registered after a gateway restart (the install
+      // API creates the table but doesn't reload the model class on
+      // every boot). DB-of-record is the only source of truth needed.
+      const result = await db.query<any>(`
+        SELECT code, matchrules, shellcode, defaultroute
+        FROM personas
+        WHERE isactive = true
+          AND (deleted_at IS NULL)
+        ORDER BY priority ASC, code ASC
+        LIMIT 1000
+      `).catch((err: any) => { logger.warn(`[personas] SQL failed: ${err?.message}`); return null })
+
+      const personas = result?.rows ?? []
+      if (!personas.length) return null
+
+      // DomainEngine.evaluate resolves `user.type` via NESTED lookup
+      // (record.user.type), not a flat key, so we build a nested
+      // record. The DomainContext (2nd arg) carries $vars/$user
+      // substitutions, which we don't use here — leave it empty.
+      const record: Record<string, any> = {
+        user: {
+          id: user.id,
+          type: user.type,
+          companyId: user.companyId ?? null,
+          departmentId: user.departmentId ?? null,
+          roles: user.roles ?? [],
+          groups: user.groups ?? [],
+        },
+      }
+
+      for (const p of personas) {
+        const rules = p.matchrules
+        // Empty rules array = catch-all (matches everyone).
+        const matches = !rules || (Array.isArray(rules) && rules.length === 0)
+          ? true
+          : (() => {
+              try { return DomainEngine.evaluate(rules, record) }
+              catch { return false }
+            })()
+        if (matches) {
+          return {
+            code: p.code,
+            shellCode: p.shellcode,
+            defaultRoute: p.defaultroute ?? null,
+          }
+        }
+      }
+      return null
+    } catch {
+      return null
+    }
   }
 
   /**

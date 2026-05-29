@@ -1,0 +1,27 @@
+{
+  "name": "Employees",
+  "code": "employees",
+  "version": "1.0.0",
+  "description": "Employee directory — departments (tree), job positions, employees, employment contracts, skills. Foundation that the rest of HRMS builds on.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "EmployeesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts"],
+  "models": [
+    "hr_departments",
+    "hr_job_positions",
+    "hr_employees",
+    "hr_employment_contracts",
+    "hr_employee_skills",
+    "hr_settings",
+    "hr_employee_dependents",
+    "hr_employee_bank_accounts",
+    "hr_emergency_contacts",
+    "hr_government_ids"
+  ],
+  "data": [
+    "data/demo_departments.ts",
+    "data/demo_jobs.ts"
+  ]
+}

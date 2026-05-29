@@ -1,153 +1,131 @@
-// ─── AI Provider Interfaces ───────────────────────────────────
+/**
+ * Compatibility shim — the canonical LLM provider layer now lives in
+ * `@buildlish/module-ai`.
+ *
+ * Existing builder code still imports `AIProviderService`,
+ * `AIProviderInterface`, `AICompletionOptions`, etc. from here. This
+ * file re-exports those names from the new home so the migration
+ * doesn't require updating every call site at once.
+ *
+ * New code should import directly from `@buildlish/module-ai`.
+ */
 
-export interface AIMessage {
-  role: 'system' | 'user' | 'assistant' | 'tool'
-  content: string
-  toolName?: string
-  toolCallId?: string
-  toolInput?: any
-  /** For assistant messages that include tool calls (used to reconstruct proper API format) */
-  toolUses?: Array<{ id: string; name: string; input: any }>
-}
-
-export interface AIToolDefinition {
-  name: string
-  description: string
-  inputSchema: Record<string, any>
-}
-
-export interface AICompletionOptions {
-  messages: AIMessage[]
-  maxTokens?: number
-  temperature?: number
-  tools?: AIToolDefinition[]
-  stream?: boolean
-}
-
-export interface AICompletionResult {
-  content: string
-  toolCalls?: Array<{
-    id: string
-    name: string
-    input: Record<string, any>
-  }>
-  tokensUsed: {
-    input: number
-    output: number
-    total: number
-  }
-  finishReason: 'end_turn' | 'tool_use' | 'max_tokens' | 'stop'
-}
-
-export interface AIStreamChunk {
-  type: 'text' | 'tool_use_start' | 'tool_use_input' | 'tool_use_end' | 'message_done' | 'error'
-  content?: string
-  toolCallId?: string
-  toolName?: string
-  toolInput?: string
-  tokensUsed?: { input: number; output: number; total: number }
-  error?: string
-}
-
-export interface AIProviderInterface {
-  readonly providerName: string
-  complete(options: AICompletionOptions): Promise<AICompletionResult>
-  stream(options: AICompletionOptions): AsyncGenerator<AIStreamChunk>
-  validateConnection(): Promise<boolean>
-}
-
-// ─── Provider Factory ─────────────────────────────────────────
+import {
+  LLMProviderRegistry,
+  type AIMessage,
+  type AIToolDefinition,
+  type AICompletionOptions,
+  type AICompletionResult,
+  type AIStreamChunk,
+  type AIProviderInterface,
+} from '@buildlish/module-ai'
 
 import { BuilderProvider } from '../models/BuilderProvider.model'
 
+export type {
+  AIMessage,
+  AIToolDefinition,
+  AICompletionOptions,
+  AICompletionResult,
+  AIStreamChunk,
+  AIProviderInterface,
+}
+
+/**
+ * Builder-flavoured facade over LLMProviderRegistry that preserves the
+ * existing call shape (`AIProviderService.complete(providerId, opts)`)
+ * and continues to track usage on the `builder_providers` table.
+ *
+ * Resolution: when `providerId` references a `builder_providers` row,
+ * we look up the API key via `BuilderProvider.getDecryptedKey()` and
+ * call the adapter directly. When it references an `llm_providers`
+ * row, we defer entirely to LLMProviderRegistry. Either way the
+ * caller doesn't need to know which table the id came from.
+ */
 export class AIProviderService {
-  private static providerCache = new Map<string, AIProviderInterface>()
-
   static async getProvider(providerId?: string): Promise<AIProviderInterface> {
-    // Resolve provider record
-    let record: any
     if (providerId) {
-      record = await BuilderProvider.findById(providerId)
-    } else {
-      record = await BuilderProvider.getDefaultProvider()
+      const builderRow = await BuilderProvider.findById(providerId).catch(() => null)
+      if (builderRow) return this.resolveBuilderRow(builderRow)
     }
-
-    if (!record) {
-      throw new Error('No AI provider configured. Please add one in Builder > Configuration > AI Providers.')
-    }
-
-    if (!record.isActive) {
-      throw new Error(`AI provider "${record.name}" is not active.`)
-    }
-
-    // Check cache
-    const cacheKey = record.id
-    if (this.providerCache.has(cacheKey)) {
-      return this.providerCache.get(cacheKey)!
-    }
-
-    // Decrypt API key
-    const apiKey = await BuilderProvider.getDecryptedKey(record.id)
-    if (!apiKey) {
-      throw new Error(`Could not decrypt API key for provider "${record.name}".`)
-    }
-
-    // Instantiate provider
-    let provider: AIProviderInterface
-    switch (record.provider) {
-      case 'claude': {
-        const { ClaudeProvider } = await import('./providers/ClaudeProvider.js')
-        provider = new ClaudeProvider(apiKey, record.model, Number(record.maxTokens) || 16384, Number(record.temperature) || 0.7, record.baseUrl)
-        break
-      }
-      case 'openai': {
-        const { OpenAIProvider } = await import('./providers/OpenAIProvider.js')
-        provider = new OpenAIProvider(apiKey, record.model, Number(record.maxTokens) || 16384, Number(record.temperature) || 0.7, record.baseUrl)
-        break
-      }
-      case 'custom': {
-        const { CustomProvider } = await import('./providers/CustomProvider.js')
-        provider = new CustomProvider(apiKey, record.model, Number(record.maxTokens) || 16384, Number(record.temperature) || 0.7, record.baseUrl, record.headers, record.options)
-        break
-      }
-      default:
-        throw new Error(`Unknown provider type: ${record.provider}`)
-    }
-
-    this.providerCache.set(cacheKey, provider)
-    return provider
+    return LLMProviderRegistry.resolve(providerId || null)
   }
 
-  static async complete(providerId: string | undefined, options: AICompletionOptions): Promise<AICompletionResult> {
-    const provider = await this.getProvider(providerId)
-    const result = await provider.complete(options)
-
-    // Track usage
+  static async complete(
+    providerId: string | undefined,
+    options: AICompletionOptions,
+  ): Promise<AICompletionResult> {
     if (providerId) {
-      await BuilderProvider.trackUsage(providerId, result.tokensUsed.total).catch(() => {})
+      const builderRow = await BuilderProvider.findById(providerId).catch(() => null)
+      if (builderRow) {
+        const adapter = await this.resolveBuilderRow(builderRow)
+        const result = await adapter.complete(options)
+        BuilderProvider.trackUsage(providerId, result.tokensUsed.total).catch(() => {})
+        return result
+      }
     }
-
-    return result
+    return LLMProviderRegistry.complete(providerId, options)
   }
 
-  static async *stream(providerId: string | undefined, options: AICompletionOptions): AsyncGenerator<AIStreamChunk> {
-    const provider = await this.getProvider(providerId)
-    let totalTokens = 0
-
-    for await (const chunk of provider.stream(options)) {
-      if (chunk.tokensUsed) {
-        totalTokens = chunk.tokensUsed.total
+  static async *stream(
+    providerId: string | undefined,
+    options: AICompletionOptions,
+  ): AsyncGenerator<AIStreamChunk> {
+    if (providerId) {
+      const builderRow = await BuilderProvider.findById(providerId).catch(() => null)
+      if (builderRow) {
+        const adapter = await this.resolveBuilderRow(builderRow)
+        let totalTokens = 0
+        for await (const chunk of adapter.stream(options)) {
+          if (chunk.tokensUsed?.total) totalTokens = chunk.tokensUsed.total
+          yield chunk
+        }
+        if (totalTokens > 0) BuilderProvider.trackUsage(providerId, totalTokens).catch(() => {})
+        return
       }
-      yield chunk
     }
-
-    // Track usage after stream completes
-    if (providerId && totalTokens > 0) {
-      await BuilderProvider.trackUsage(providerId, totalTokens).catch(() => {})
-    }
+    yield* LLMProviderRegistry.stream(providerId, options)
   }
 
   static clearCache(): void {
-    this.providerCache.clear()
+    LLMProviderRegistry.clearCache()
+  }
+
+  /**
+   * Bridge a legacy `builder_providers` row through the ai-module
+   * registry by hand-constructing the adapter. The registry already
+   * has factories for each kind, so we reuse them — the only thing
+   * the legacy row needs to provide is the decrypted key.
+   */
+  private static async resolveBuilderRow(record: any): Promise<AIProviderInterface> {
+    if (!record.isActive) {
+      throw new Error(`AI provider "${record.name}" is not active.`)
+    }
+    const apiKey = await BuilderProvider.getDecryptedKey(record.id)
+    if (!apiKey && record.provider !== 'ollama') {
+      throw new Error(`Could not decrypt API key for provider "${record.name}".`)
+    }
+
+    const kindMap: Record<string, string> = {
+      claude: 'claude',
+      openai: 'openai',
+      custom: 'custom',
+    }
+    const kind = kindMap[record.provider]
+    if (!kind || !LLMProviderRegistry.hasKind(kind)) {
+      throw new Error(`Unknown provider kind "${record.provider}".`)
+    }
+    // The registry's factory map is keyed by `kind`; reach in to
+    // construct an adapter without persisting a temporary LlmProvider
+    // row. This keeps the legacy table fully functional during the
+    // transition.
+    return (LLMProviderRegistry as any).factories.get(kind)({
+      apiKey: apiKey || '',
+      model: record.model,
+      maxTokens: Number(record.maxTokens) || 16384,
+      temperature: Number(record.temperature) || 0.7,
+      baseUrl: record.baseUrl ?? null,
+      options: record.options ?? null,
+    })
   }
 }

@@ -1,0 +1,16 @@
+{
+  "name": "Total Rewards",
+  "code": "totalrewards",
+  "version": "1.0.0",
+  "description": "Total rewards visualisation + pay equity engine — per-employee Total Rewards Statement (one screen with base, variable, bonus, equity, benefits, perks, employer-paid taxes), market benchmark ingestion, and live pay-equity checks that fire on every increment proposal to flag widening gender/ethnicity/tenure gaps before approval.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "TotalRewardsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_total_rewards_statements",
+    "hr_pay_equity_checks",
+    "hr_market_benchmarks"
+  ]
+}

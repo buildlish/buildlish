@@ -1,0 +1,75 @@
+{
+  "name": "Projects",
+  "code": "projects",
+  "version": "1.0.0",
+  "description": "Complete project management — projects, sprints, milestones, kanban tasks, recurrence, dependencies, risks, documents, expenses, budgets, status updates, collaborators, comments, and 8 industry-preset templates. Powers analytic costing across accounting/sales/purchase/assets and exposes a client-facing portal.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "ProjectsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts"],
+  "models": [
+    "projects",
+    "project_stages",
+    "project_milestones",
+    "project_members",
+    "project_tasks",
+    "project_sprints",
+    "project_task_dependencies",
+    "project_risks",
+    "project_documents",
+    "project_expenses",
+    "project_tags",
+    "project_updates",
+    "project_task_recurrences",
+    "project_personal_stages",
+    "project_collaborators",
+    "project_templates",
+    "project_template_milestones",
+    "project_template_tasks",
+    "project_budgets",
+    "project_budget_lines",
+    "project_task_comments",
+    "project_task_watchers"
+  ],
+  "data": [
+    "data/stages.ts",
+    "data/templates.ts"
+  ],
+  "demo": [
+    "data/demo_projects.ts"
+  ],
+  "agent": {
+    "name": "Project Concierge",
+    "description": "Watches projects, sprints, budgets, and risks. Flags at-risk projects, drafts status updates and mitigation plans, suggests sprint scope, forecasts burndown.",
+    "handles": [
+      "analyze project health",
+      "draft mitigation plan",
+      "draft status update",
+      "suggest sprint scope",
+      "find blockers",
+      "summarise sprint review",
+      "burndown forecast",
+      "budget variance analysis",
+      "recommend template"
+    ],
+    "models": [
+      "projects",
+      "project_tasks",
+      "project_sprints",
+      "project_risks",
+      "project_milestones",
+      "project_budgets",
+      "project_updates"
+    ],
+    "entryPoint": "./agents/concierge.ts"
+  },
+  "app": {
+    "icon": "folder-kanban",
+    "color": "#f97316",
+    "sequence": 35,
+    "category": "Operations",
+    "description": "Plan, track, and bill projects — sprints, milestones, risks, expenses, budgets, status updates, templates, AI concierge"
+  }
+}

@@ -48,7 +48,8 @@ export const userViews = [
         gender: { type: 'enum', string: 'Gender' },
         type: { type: 'enum', string: 'User Type', required: true },
         status: { type: 'enum', string: 'Status', required: true },
-        companyId: { type: 'many2one', string: 'Company', relation: 'companies' },
+        companyId: { type: 'many2one', string: 'Default Company', relation: 'companies' },
+        companyIds: { type: 'many2many', widget: 'many2many_tags', string: 'Allowed Companies', relation: 'companies', displayField: 'name', secondaryField: 'code' },
         departmentId: { type: 'many2one', string: 'Department', relation: 'departments' },
         branchId: { type: 'many2one', string: 'Branch', relation: 'branches' },
         managerId: { type: 'many2one', string: 'Manager', relation: 'users' },
@@ -73,6 +74,7 @@ export const userViews = [
           ]},
           { name: 'Organization', groups: [
             { string: 'Assignment', columns: 2, fields: ['companyId', 'departmentId', 'branchId', 'managerId'] },
+            { string: 'Allowed Companies', columns: 1, fields: ['companyIds'] },
             { string: 'Employment', columns: 2, fields: ['employeeCode', 'jobTitle', 'employmentType', 'hireDate'] },
           ]},
           { name: 'Preferences', groups: [

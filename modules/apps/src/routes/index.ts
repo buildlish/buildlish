@@ -113,7 +113,9 @@ export function registerRoutes(app: Express): void {
         return res.status(400).json({ success: false, error: 'Cannot uninstall system modules' })
       }
 
-      if (module.status !== 'installed' && module.status !== 'disabled') {
+      // `missing` modules are eligible — the loader uses persisted
+      // `installedTables` to tear down even when the code is gone.
+      if (module.status !== 'installed' && module.status !== 'disabled' && module.status !== 'missing') {
         return res.status(400).json({ success: false, error: 'Module is not installed' })
       }
 
@@ -122,16 +124,73 @@ export function registerRoutes(app: Express): void {
         return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
       }
 
-      const result = await loader.uninstallModule(code)
+      // Allow opting out of the data backup with ?backup=false (rare —
+      // useful only for known-empty or test modules).
+      const backup = req.query.backup !== 'false'
+      const result = await loader.uninstallModule(code, { backup })
 
       if (!result.success) {
         return res.status(400).json({ success: false, error: result.message })
       }
 
-      res.json({ success: true, message: result.message })
+      res.json({
+        success: true,
+        message: result.message,
+        backup: result.backup
+          ? {
+              path: result.backup.backupDir,
+              tables: result.backup.manifest.tables.map((t) => ({
+                table: t.table, rowCount: t.rowCount, bytes: t.bytes,
+              })),
+              skipped: result.backup.skippedTables,
+            }
+          : null,
+      })
     } catch (error) {
       console.error('Error uninstalling module:', error)
       res.status(500).json({ success: false, error: 'Failed to uninstall module' })
+    }
+  })
+
+  // List backups for a module (or all modules when code is omitted).
+  app.get('/api/modules/backups', async (req: Request, res: Response) => {
+    try {
+      const loader = ModuleLoader.getInstance()
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
+      }
+      const code = typeof req.query.code === 'string' ? req.query.code : undefined
+      res.json({ success: true, backups: loader.listBackups(code) })
+    } catch (error) {
+      console.error('Error listing backups:', error)
+      res.status(500).json({ success: false, error: 'Failed to list backups' })
+    }
+  })
+
+  // Restore a module from a backup directory (POST body: { backupDir, createTables? })
+  app.post('/api/modules/:code/restore', async (req: Request, res: Response) => {
+    try {
+      const loader = ModuleLoader.getInstance()
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
+      }
+
+      const { backupDir, createTables } = req.body || {}
+      if (!backupDir || typeof backupDir !== 'string') {
+        return res.status(400).json({ success: false, error: 'backupDir is required' })
+      }
+
+      const result = await loader.restoreModule(backupDir, {
+        createTables: createTables !== false,
+      })
+
+      if (!result.success) {
+        return res.status(400).json({ success: false, error: result.message })
+      }
+      res.json({ success: true, message: result.message, rowsInserted: result.rowsInserted })
+    } catch (error) {
+      console.error('Error restoring module:', error)
+      res.status(500).json({ success: false, error: 'Failed to restore module' })
     }
   })
 

@@ -20,6 +20,14 @@ export interface StorageProvider {
   delete(path: string): Promise<boolean>;
   exists(path: string): Promise<boolean>;
   getUrl(path: string): string;
+  /** Time-limited URL the browser can fetch directly without an auth header.
+   *  Implementations should sign the URL natively (e.g. S3 presigned URLs)
+   *  so private buckets work. Returns null if signing is not supported and
+   *  the caller must fall back to a proxy URL. */
+  getSignedDownloadUrl?(path: string, ttlSeconds: number): Promise<string | null>;
+  /** Time-limited URL for direct PUT uploads from the browser, bypassing the
+   *  API server. Returns null if direct upload is not supported. */
+  getSignedUploadUrl?(path: string, ttlSeconds: number, contentType?: string): Promise<string | null>;
   list(prefix: string): Promise<StorageFile[]>;
   copy(source: string, destination: string): Promise<boolean>;
   move(source: string, destination: string): Promise<boolean>;
@@ -182,6 +190,51 @@ class S3StorageProvider implements StorageProvider {
       return `${this.endpoint}/${this.bucket}/${path}`;
     }
     return `https://${this.bucket}.s3.${this.region}.amazonaws.com/${path}`;
+  }
+
+  async getSignedDownloadUrl(
+    path: string,
+    ttlSeconds: number,
+  ): Promise<string | null> {
+    try {
+      const s3 = await this.getClient();
+      const { GetObjectCommand } = await import("@aws-sdk/client-s3");
+      const { getSignedUrl } = await import(
+        "@aws-sdk/s3-request-presigner"
+      );
+      const cmd = new GetObjectCommand({ Bucket: this.bucket, Key: path });
+      // Cast: dynamic imports produce structurally-identical but nominally-
+      // distinct types vs. the presigner's static type expectations.
+      return await getSignedUrl(s3, cmd as any, { expiresIn: ttlSeconds });
+    } catch (err) {
+      console.warn("S3 presigned download URL failed:", err);
+      return null;
+    }
+  }
+
+  async getSignedUploadUrl(
+    path: string,
+    ttlSeconds: number,
+    contentType?: string,
+  ): Promise<string | null> {
+    try {
+      const s3 = await this.getClient();
+      const { PutObjectCommand } = await import("@aws-sdk/client-s3");
+      const { getSignedUrl } = await import(
+        "@aws-sdk/s3-request-presigner"
+      );
+      const cmd = new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: path,
+        ContentType: contentType || "application/octet-stream",
+      });
+      // Cast: dynamic imports produce structurally-identical but nominally-
+      // distinct types vs. the presigner's static type expectations.
+      return await getSignedUrl(s3, cmd as any, { expiresIn: ttlSeconds });
+    } catch (err) {
+      console.warn("S3 presigned upload URL failed:", err);
+      return null;
+    }
   }
 
   async list(prefix: string): Promise<StorageFile[]> {
@@ -366,6 +419,49 @@ class SupabaseStorageProvider implements StorageProvider {
     return `${this.supabaseUrl}/storage/v1/object/public/${this.bucket}/${path}`;
   }
 
+  async getSignedDownloadUrl(
+    path: string,
+    ttlSeconds: number,
+  ): Promise<string | null> {
+    try {
+      const response = await fetch(
+        `${this.supabaseUrl}/storage/v1/object/sign/${this.bucket}/${path}`,
+        {
+          method: "POST",
+          headers: {
+            ...this.headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ expiresIn: ttlSeconds }),
+        },
+      );
+      if (!response.ok) return null;
+      const body: any = await response.json();
+      return body.signedURL
+        ? `${this.supabaseUrl}/storage/v1${body.signedURL}`
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async getSignedUploadUrl(
+    path: string,
+    _ttlSeconds: number,
+  ): Promise<string | null> {
+    try {
+      const response = await fetch(
+        `${this.supabaseUrl}/storage/v1/object/upload/sign/${this.bucket}/${path}`,
+        { method: "POST", headers: this.headers },
+      );
+      if (!response.ok) return null;
+      const body: any = await response.json();
+      return body.url || null;
+    } catch {
+      return null;
+    }
+  }
+
   async list(prefix: string): Promise<StorageFile[]> {
     const response = await fetch(
       `${this.supabaseUrl}/storage/v1/object/list/${this.bucket}`,
@@ -492,6 +588,25 @@ class StorageManager {
     return this.getProvider().getUrl(path);
   }
 
+  async getSignedDownloadUrl(
+    path: string,
+    ttlSeconds: number,
+  ): Promise<string | null> {
+    const fn = this.getProvider().getSignedDownloadUrl;
+    return fn ? fn.call(this.getProvider(), path, ttlSeconds) : null;
+  }
+
+  async getSignedUploadUrl(
+    path: string,
+    ttlSeconds: number,
+    contentType?: string,
+  ): Promise<string | null> {
+    const fn = this.getProvider().getSignedUploadUrl;
+    return fn
+      ? fn.call(this.getProvider(), path, ttlSeconds, contentType)
+      : null;
+  }
+
   async list(prefix: string): Promise<StorageFile[]> {
     return this.getProvider().list(prefix);
   }
@@ -602,3 +717,4 @@ class StorageManager {
 }
 
 export const storage = new StorageManager();
+export { MediaUrlSigner } from "./MediaUrlSigner";

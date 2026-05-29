@@ -5,6 +5,7 @@
   "description": "Social media management — scheduling, publishing, inbox, analytics, and paid ads",
   "category": "Marketing",
   "system": false,
+  "application": true,
   "moduleClass": "SocialModule",
   "entryPoint": "./index.ts",
   "dependencies": ["queue", "cron", "marketing"],

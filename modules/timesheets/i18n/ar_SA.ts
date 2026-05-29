@@ -1,0 +1,16 @@
+export const ar_SA = {
+  'timesheets.menu.time':         'الوقت',
+  'timesheets.menu.my_timer':     'مؤقّتي',
+  'timesheets.menu.entries':      'إدخالات الوقت',
+  'timesheets.menu.my_week':      'أسبوعي',
+  'timesheets.menu.timesheets':   'كشوف الدوام',
+  'timesheets.menu.approvals':    'الاعتمادات',
+  'timesheets.menu.leave':        'الإجازات',
+  'timesheets.menu.my_leave':     'إجازاتي',
+  'timesheets.menu.leave_approvals': 'اعتماد الإجازات',
+  'timesheets.menu.holidays':     'العطل الرسمية',
+  'timesheets.menu.capacity':     'السعة',
+  'timesheets.menu.allocations':  'التوزيعات',
+  'timesheets.menu.configuration':'الإعدادات',
+  'timesheets.menu.leave_types':  'أنواع الإجازات',
+}

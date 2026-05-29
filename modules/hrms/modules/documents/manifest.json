@@ -1,0 +1,18 @@
+{
+  "name": "HR Documents",
+  "code": "documents",
+  "version": "1.0.0",
+  "description": "Employee document vault — polymorphic attachments to any HR record (employee, contract, loan, expense, appraisal), document templates, expiry-tracked statutory docs, and self-service document requests with e-sign support.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "HrDocumentsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_document_categories",
+    "hr_document_templates",
+    "hr_documents",
+    "hr_document_requests",
+    "hr_document_acknowledgements"
+  ]
+}

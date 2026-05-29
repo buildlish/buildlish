@@ -1,0 +1,12 @@
+{
+  "name": "@buildlish/module-composio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-ai": "workspace:*"
+  }
+}

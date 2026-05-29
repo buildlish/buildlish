@@ -1,0 +1,20 @@
+{
+  "name": "E-Invoicing",
+  "code": "@accounting-einvoicing",
+  "version": "1.0.0",
+  "description": "Adapter-agnostic e-invoicing: ZATCA (KSA), Peppol (EU/UK), FatturaPA (IT), Egypt ETA, India IRP, Mexico CFDI. One EInvoiceSubmission model + pluggable certificates + audit log. Replaces a sprawl of per-country addons.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingEinvoicingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_einvoice_submissions",
+    "acc_einvoice_certificates",
+    "acc_einvoice_audit_logs"
+  ],
+  "menus_app": "accounting"
+}

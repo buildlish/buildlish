@@ -1,0 +1,21 @@
+{
+  "name": "Quality",
+  "code": "quality",
+  "version": "1.0.0",
+  "description": "Quality management — quality plans (master spec per item/process), reusable checkpoints (typed tests with limits/sample-size), inspections + per-checkpoint results, Non-Conformance Reports (NCR) with root-cause classification, Corrective + Preventive Actions (CAPA) workflow, process / vendor / internal audits with findings, and certification tracking (ISO 9001, GMP, HACCP).",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "QualityModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "operations.products", "operations.inventory"],
+  "models": [
+    "ops_quality_checkpoints",
+    "ops_quality_plans",
+    "ops_quality_inspections",
+    "ops_quality_inspection_lines",
+    "ops_non_conformance_reports",
+    "ops_corrective_actions",
+    "ops_quality_audits",
+    "ops_quality_certificates"
+  ]
+}

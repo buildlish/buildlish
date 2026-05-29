@@ -1,0 +1,898 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Buildlish Platform — Open-Source Service Stack</title>
+<style>
+  :root {
+    --bg: #fafaf9; --panel: #ffffff; --ink: #0a0a0a; --ink-2: #44403c; --ink-3: #78716c;
+    --line: rgba(10,10,10,0.08); --line-strong: rgba(10,10,10,0.16);
+    --brand-1: #6366f1; --brand-2: #d946ef; --brand-3: #06b6d4;
+    --ok: #16a34a; --warn: #ca8a04; --bad: #dc2626;
+    --code-bg: #0a0a0a; --code-ink: #e7e5e4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Inter", sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 100vh; }
+  aside {
+    border-right: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 22px;
+  }
+  aside .brand {
+    font-weight: 700; letter-spacing: -0.01em; font-size: 15px;
+    background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  aside .sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin-top: 4px; }
+  nav { margin-top: 28px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  nav a { color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+  nav a:hover { background: rgba(10,10,10,0.04); color: var(--ink); }
+  nav .group { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); padding: 14px 10px 4px; }
+  main { padding: 56px 64px; max-width: 1120px; }
+  main > section { margin-bottom: 80px; scroll-margin-top: 32px; }
+  h1 {
+    font-size: 40px; letter-spacing: -0.02em; margin: 0 0 12px;
+    background: linear-gradient(135deg, var(--ink) 30%, var(--brand-1) 75%, var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h2 { font-size: 22px; letter-spacing: -0.01em; margin: 0 0 8px; }
+  h3 { font-size: 16px; letter-spacing: -0.005em; margin: 28px 0 6px; }
+  h4 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 18px 0 6px; }
+  p, li { font-size: 14.5px; color: var(--ink-2); }
+  .lede { font-size: 17px; color: var(--ink-2); max-width: 72ch; }
+  .tagline {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ink-3); border: 1px solid var(--line); padding: 5px 10px; border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .tagline::before { content: ''; height: 6px; width: 6px; border-radius: 999px; background: var(--ok); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px; }
+  .panel + .panel { margin-top: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 960px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  thead th { background: rgba(10,10,10,0.025); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); border-top: none; }
+  tbody tr:hover { background: rgba(10,10,10,0.015); }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+  code { background: rgba(10,10,10,0.05); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 16px 18px; border-radius: 10px; overflow: auto; font-size: 12.5px; line-height: 1.55; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(10,10,10,0.04); color: var(--ink-2); }
+  .pill.ok   { background: rgba(22,163,74,0.08); color: var(--ok); }
+  .pill.warn { background: rgba(202,138,4,0.10); color: var(--warn); }
+  .pill.bad  { background: rgba(220,38,38,0.08); color: var(--bad); }
+  .pill.info { background: rgba(37,99,235,0.08); color: #2563eb; }
+  .pill.brand { background: rgba(99,102,241,0.10); color: var(--brand-1); }
+  .mermaid {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px 18px; margin: 18px 0; overflow: auto;
+    visibility: hidden; min-height: 80px;
+  }
+  .mermaid.rendered { visibility: visible; min-height: 0; }
+  .mermaid.error {
+    visibility: visible; background: #fee2e2; border-color: #fecaca; color: #7f1d1d;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+    white-space: pre-wrap;
+  }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center; height: 22px; min-width: 22px; padding: 0 6px;
+    border-radius: 6px; background: rgba(99,102,241,0.10); color: var(--brand-1); font-weight: 600; font-size: 11px;
+    margin-right: 8px;
+  }
+  .kpi { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+  .stamp { display:inline-flex; gap:6px; align-items:center; font-size:11px; padding:3px 8px; border-radius:6px; font-weight:600; }
+  .stamp.s-pick   { background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(217,70,239,0.15)); color: var(--brand-1); }
+  .stamp.s-watch  { background: rgba(202,138,4,0.10); color: var(--warn); }
+  .stamp.s-skip   { background: rgba(220,38,38,0.08); color: var(--bad); }
+  .lic-ok    { color: var(--ok);   font-weight: 600; }
+  .lic-warn  { color: var(--warn); font-weight: 600; }
+  .lic-bad   { color: var(--bad);  font-weight: 600; }
+  hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
+  footer { margin-top: 64px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+  <div class="brand">Buildlish · OSS Stack</div>
+  <div class="sub">Self-hosted services</div>
+
+  <nav>
+    <div class="group">Overview</div>
+    <a href="#tldr">TL;DR</a>
+    <a href="#picks">1 · The picks</a>
+    <a href="#integration">2 · Integration map</a>
+
+    <div class="group">Per service</div>
+    <a href="#trigger">3 · Background jobs · Trigger.dev</a>
+    <a href="#ai">4 · AI gateway + observability · LiteLLM + Langfuse</a>
+    <a href="#agents">5 · Agents · Mastra + Vercel AI SDK</a>
+    <a href="#automations">6 · Customer automations · Activepieces</a>
+    <a href="#accounting">7 · Accounting ledger · Tigerbeetle</a>
+
+    <div class="group">Operations</div>
+    <a href="#deploy">8 · Self-host deployment</a>
+    <a href="#budget">9 · Resource budget</a>
+    <a href="#licensing">10 · Licensing audit</a>
+    <a href="#fallback">11 · Managed fallbacks</a>
+    <a href="#checklist">12 · Wiring checklist</a>
+  </nav>
+</aside>
+
+<main>
+
+<span class="tagline">buildlish · oss self-host plan v1</span>
+
+<h1>Open-Source Service Stack</h1>
+<p class="lede">
+  Five self-hosted, open-source services that power Buildlish's
+  <strong>background jobs, AI &amp; agents, customer automations, and accounting</strong>.
+  All run on the same Hetzner cluster as the rest of the platform, all stay portable, all
+  have licenses that let us host them as part of our SaaS.
+</p>
+
+<div class="grid-3" style="margin-top: 28px;">
+  <div class="panel">
+    <div class="kpi-label">Services we add</div>
+    <div class="kpi">5</div>
+    <p>Trigger.dev · LiteLLM · Langfuse · Activepieces · Tigerbeetle.</p>
+  </div>
+  <div class="panel">
+    <div class="kpi-label">Combined RAM</div>
+    <div class="kpi">~14 GB</div>
+    <p>All five fit on one Phase 1 K3s node with headroom.</p>
+  </div>
+  <div class="panel">
+    <div class="kpi-label">Marginal monthly cost</div>
+    <div class="kpi">~€32</div>
+    <p>One extra CCX23 dedicated to "services" workloads. Zero per-tenant licensing.</p>
+  </div>
+</div>
+
+<!-- ───────────────────────────────────────────── TL;DR -->
+<section id="tldr">
+  <h2>TL;DR</h2>
+  <p>
+    Five OSS services, picked so that <em>every</em> license cleanly allows multi-tenant SaaS hosting and every
+    service is operable on a single Hetzner node at Phase 0–1.
+  </p>
+  <ol>
+    <li><strong>Trigger.dev</strong> (Apache 2.0) — durable background jobs &amp; scheduled work for every module.</li>
+    <li><strong>LiteLLM Proxy</strong> (MIT) — single API for OpenAI / Anthropic / Bedrock / local Ollama, with caching, fallback, cost tracking.</li>
+    <li><strong>Langfuse</strong> (MIT) — LLM traces, evals, prompt versioning, cost dashboards.</li>
+    <li><strong>Activepieces</strong> (MIT) — visual automation builder embedded for customers (the "Zapier" inside Buildlish).</li>
+    <li><strong>Tigerbeetle</strong> (Apache 2.0) — financial-grade double-entry ledger powering Buildlish accounting.</li>
+  </ol>
+  <p>
+    We <em>do not</em> pick: n8n (Sustainable Use License restricts embedded SaaS use), Helicone (great hosted,
+    OSS self-host less mature), ERPNext (whole-system replacement we don't want), Inngest (proprietary cloud
+    is excellent but self-host is not the focus).
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 1 · The picks -->
+<section id="picks">
+  <h2><span class="num">01</span>The picks at a glance</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Domain</th>
+        <th>Pick</th>
+        <th>License</th>
+        <th>Stack</th>
+        <th>Why it wins</th>
+        <th>Runner-up</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Background jobs</td>
+        <td><strong>Trigger.dev v3</strong></td>
+        <td class="lic-ok">Apache 2.0</td>
+        <td>Node + Postgres + Redis</td>
+        <td>TS-native DSL, durable runs, Realtime API for streaming progress to UI</td>
+        <td>Hatchet (MIT, Go)</td>
+      </tr>
+      <tr>
+        <td>AI gateway</td>
+        <td><strong>LiteLLM Proxy</strong></td>
+        <td class="lic-ok">MIT</td>
+        <td>Python + Postgres</td>
+        <td>Unified OpenAI-compatible API across 100+ providers, virtual keys, budgets, caching</td>
+        <td>Portkey (OSS gateway, paid features)</td>
+      </tr>
+      <tr>
+        <td>AI observability</td>
+        <td><strong>Langfuse</strong></td>
+        <td class="lic-ok">MIT (core)</td>
+        <td>Node + Postgres + ClickHouse</td>
+        <td>Traces, evals, prompt mgmt, datasets, cost dashboards. The Datadog of LLM apps.</td>
+        <td>Helicone (Apache 2.0)</td>
+      </tr>
+      <tr>
+        <td>Agent framework</td>
+        <td><strong>Mastra + Vercel AI SDK</strong></td>
+        <td class="lic-ok">Apache 2.0 / Apache 2.0</td>
+        <td>npm libraries (in-process)</td>
+        <td>Both TS-native, tree-shakeable, no extra service. Mastra for stateful agents, AI SDK for streaming UI.</td>
+        <td>LangGraph.js (MIT)</td>
+      </tr>
+      <tr>
+        <td>Customer automations</td>
+        <td><strong>Activepieces</strong></td>
+        <td class="lic-ok">MIT</td>
+        <td>Node + Postgres + Redis</td>
+        <td>True OSS license, embeddable, 200+ pieces, white-label ready</td>
+        <td>Windmill (AGPL — viral)</td>
+      </tr>
+      <tr>
+        <td>Accounting ledger</td>
+        <td><strong>Tigerbeetle</strong></td>
+        <td class="lic-ok">Apache 2.0</td>
+        <td>Zig binary + own data files</td>
+        <td>Financial-grade double-entry, 1M+ transfers/s, deterministic, formally tested</td>
+        <td>Plain Postgres tables (works, but bring-your-own correctness)</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ───────────────────────────────────────────── 2 · Integration map -->
+<section id="integration">
+  <h2><span class="num">02</span>How they plug into Buildlish</h2>
+  <p>One picture of who calls what.</p>
+
+  <div class="mermaid">
+flowchart TB
+  subgraph BL[Buildlish modules]
+    direction TB
+    AI[modules/ai<br/>assistant + agents]
+    INV[modules/invoicing<br/>accounting]
+    AUTOM[modules/automations<br/>customer automations]
+    ORCH[orchestrator<br/>deploy + provisioning]
+    INTG[modules/base<br/>integration hub]
+    OTHER[other modules<br/>crm · hrms · projects]
+  end
+
+  subgraph OSS[Self-hosted OSS services]
+    direction TB
+    TRG[Trigger.dev<br/>jobs · schedules · waits]
+    LLM[LiteLLM Proxy<br/>unified LLM API]
+    LF[Langfuse<br/>LLM traces + eval]
+    AP[Activepieces<br/>customer automations]
+    TB[(Tigerbeetle<br/>double-entry ledger)]
+  end
+
+  subgraph EXT[External / models]
+    OPENAI[OpenAI]
+    ANTHRO[Anthropic]
+    BEDROCK[AWS Bedrock]
+    OLLAMA[Ollama · self-host]
+    STRIPE[Stripe]
+  end
+
+  AI -->|tasks · streams| TRG
+  AI -->|chat · tools| LLM
+  AI -. traces .-> LF
+  AGENT_NOTE[ ] -. note .- AI
+
+  ORCH -->|deploy pipeline| TRG
+  INTG -->|sync schedules · webhook fan-out| TRG
+  OTHER -->|exports · long jobs| TRG
+  INV -->|period close · stripe sync| TRG
+
+  AUTOM -->|render builder · run flows| AP
+  AP -->|tasks · waits| TRG
+  AP -->|chat steps| LLM
+
+  INV -->|create_transfer · lookup_account| TB
+  INV -->|webhook| STRIPE
+
+  LLM --> OPENAI
+  LLM --> ANTHRO
+  LLM --> BEDROCK
+  LLM --> OLLAMA
+  LLM -. usage events .-> LF
+
+  classDef bl  fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef oss fill:#ecfeff,stroke:#06b6d4,color:#083344;
+  classDef ext fill:#fef2f7,stroke:#d946ef,color:#581c52;
+  class AI,INV,AUTOM,ORCH,INTG,OTHER bl
+  class TRG,LLM,LF,AP,TB oss
+  class OPENAI,ANTHRO,BEDROCK,OLLAMA,STRIPE ext
+  </div>
+
+  <p>
+    Three rules keep this clean: <strong>(a)</strong> nothing inside Buildlish talks to OpenAI/Anthropic
+    directly — always through LiteLLM. <strong>(b)</strong> any work that takes more than ~5 s or needs
+    retry/resume goes through Trigger.dev. <strong>(c)</strong> every customer-visible automation runs on
+    Activepieces, never as ad-hoc cron in a module.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 3 · Trigger -->
+<section id="trigger">
+  <h2><span class="num">03</span>Background jobs · Trigger.dev <span class="stamp s-pick">★ pick</span></h2>
+
+  <h3>What we use it for</h3>
+  <ul>
+    <li><strong>AI long jobs</strong> — multi-step agent runs, document ingestion, embedding generation, batch evals. Realtime API streams progress to the chat UI ("step 3 of 7…").</li>
+    <li><strong>Orchestrator deploy pipeline</strong> — <code>provision → build → migrate → rollout → health → cutover</code>. Each step a task, automatic retry, full audit log per deployment.</li>
+    <li><strong>Customer automation runs</strong> — Activepieces calls Trigger for the actual durable execution (Activepieces handles the UI/builder; Trigger handles the run).</li>
+    <li><strong>Integrations</strong> — scheduled CRM ↔ email sync, webhook fan-out with exponential backoff, third-party rate-limit handling via per-key concurrency.</li>
+    <li><strong>Invoicing &amp; billing</strong> — period close, Stripe webhook reconciliation, dunning emails, usage record roll-ups.</li>
+    <li><strong>Domain ops</strong> — DNS-poll loop for verification, ACME cert issuance, 60-day renewal cron.</li>
+    <li><strong>Exports</strong> — multi-minute CSV/PDF generation with progress events back to the UI.</li>
+  </ul>
+
+  <h3>Why this over rolling our own queue</h3>
+  <ul>
+    <li>Durable runs — a worker crashing mid-step resumes from the last checkpoint, no data lost.</li>
+    <li><code>wait.for({ minutes: 5 })</code> works across worker restarts (this is the killer feature).</li>
+    <li>Built-in observability dashboard means we don't build that ourselves.</li>
+    <li>Idempotency keys + concurrency controls solve real production problems out of the box.</li>
+  </ul>
+
+  <h3>Self-host shape</h3>
+  <pre><code># docker-compose.trigger.yml — uses our existing PG + Redis
+services:
+  trigger:
+    image: ghcr.io/triggerdotdev/trigger.dev:v3
+    environment:
+      DATABASE_URL: postgres://platform:***@pg/buildlish_trigger
+      REDIS_HOST: redis
+      LOGIN_ORIGIN: https://jobs.buildlish.internal
+      APP_ORIGIN:   https://jobs.buildlish.internal
+      MAGIC_LINK_SECRET: ...
+      SESSION_SECRET: ...
+    ports: ["3030:3030"]
+  trigger-worker:
+    image: ghcr.io/triggerdotdev/trigger.dev-worker:v3
+    deploy: { replicas: 2 }
+    environment:
+      DATABASE_URL: postgres://platform:***@pg/buildlish_trigger
+      REDIS_HOST: redis
+</code></pre>
+
+  <h3>Integration with our modules</h3>
+  <pre><code>// modules/ai/jobs/ingest-document.ts
+import { task } from '@trigger.dev/sdk/v3'
+
+export const ingestDocument = task({
+  id: 'ai.ingest-document',
+  retry: { maxAttempts: 5, factor: 2 },
+  run: async (payload: { tenantId: string; envId: string; docId: string }) =&gt; {
+    const text  = await extractText(payload.docId)        // step 1
+    const chunks = await chunkText(text)                  // step 2
+    const embeds = await embedBatch(chunks)               // step 3 (LiteLLM)
+    await pgvectorInsert(payload.envId, embeds)           // step 4
+    return { chunks: chunks.length }
+  },
+})
+
+// modules/ai/routes/assistant.ts
+import { ingestDocument } from '../jobs/ingest-document'
+await ingestDocument.trigger({ tenantId, envId, docId })
+</code></pre>
+</section>
+
+<!-- ───────────────────────────────────────────── 4 · AI gateway -->
+<section id="ai">
+  <h2><span class="num">04</span>AI gateway + observability · LiteLLM + Langfuse <span class="stamp s-pick">★ pick</span></h2>
+
+  <p>
+    Two services, one purpose: <strong>route every LLM call through one place</strong> so we can swap models,
+    track cost per tenant, cache aggressively, and see what the AI is actually doing.
+  </p>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h3>LiteLLM Proxy</h3>
+      <p>Drop-in OpenAI-compatible proxy. Buildlish modules import the OpenAI client pointed at our LiteLLM URL.</p>
+      <h4>Gives us</h4>
+      <ul>
+        <li>One API surface for OpenAI / Anthropic / Bedrock / Gemini / Mistral / Ollama (local).</li>
+        <li>Virtual keys per tenant with budgets &amp; rate limits.</li>
+        <li>Built-in cache (Redis) — duplicate prompts return instantly.</li>
+        <li>Fallback chains — Anthropic 5xx → automatic OpenAI retry.</li>
+        <li>Cost calculation per request → events emitted to Langfuse + our metering.</li>
+      </ul>
+      <h4>Why not call providers directly</h4>
+      <p>Multi-tenant rate limiting, BYO-key per tenant, model swapping, and audit trail are all painful to retrofit. Putting LiteLLM in from day one costs nothing and pays back the first time we change models.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Langfuse</h3>
+      <p>OpenTelemetry-compatible traces specifically for LLM apps. Sees every prompt, completion, tool call, agent step.</p>
+      <h4>Gives us</h4>
+      <ul>
+        <li>End-to-end traces of agent runs — every tool call &amp; intermediate prompt visible.</li>
+        <li>Prompt management with versioning, A/B, environment promotion.</li>
+        <li>Datasets &amp; evals — pin known-good answers, regression-test prompt changes.</li>
+        <li>Cost &amp; latency dashboards sliced by model, tenant, feature.</li>
+        <li>User feedback API — thumbs up/down on chat replies feeds future evals.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Request flow</h3>
+  <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant M as Module<br/>(e.g. assistant)
+  participant L as LiteLLM Proxy
+  participant C as Redis cache
+  participant P as Provider<br/>(OpenAI/Anthropic/Ollama)
+  participant F as Langfuse
+
+  M->>L: POST /v1/chat/completions<br/>headers: tenant=acme, feature=assistant
+  L->>C: cache lookup (prompt hash)
+  alt cache hit
+    C-->>L: cached completion
+  else miss
+    L->>P: forward
+    P-->>L: stream completion
+    L->>C: store (TTL)
+  end
+  L-->>M: stream completion
+  L-)F: trace + usage event (async)
+  M-)F: spans for agent steps (async)
+  </div>
+
+  <h3>Self-host shape</h3>
+  <pre><code># docker-compose.litellm.yml
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: --config /etc/litellm/config.yaml --port 4000
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      DATABASE_URL: postgres://platform:***@pg/buildlish_litellm
+    volumes:
+      - ./litellm.config.yaml:/etc/litellm/config.yaml:ro
+    ports: ["4000:4000"]
+
+# docker-compose.langfuse.yml
+services:
+  langfuse-web:
+    image: langfuse/langfuse:3
+    environment:
+      DATABASE_URL: postgres://platform:***@pg/buildlish_langfuse
+      CLICKHOUSE_URL: http://clickhouse:8123
+      NEXTAUTH_URL:   https://langfuse.buildlish.internal
+    ports: ["3000:3000"]
+  langfuse-worker:
+    image: langfuse/langfuse-worker:3
+    environment: { DATABASE_URL: ..., CLICKHOUSE_URL: ... }
+  clickhouse:
+    image: clickhouse/clickhouse-server:24-alpine
+    volumes: [ ch_data:/var/lib/clickhouse ]
+volumes: { ch_data: {} }
+</code></pre>
+</section>
+
+<!-- ───────────────────────────────────────────── 5 · Agents -->
+<section id="agents">
+  <h2><span class="num">05</span>Agents · Mastra + Vercel AI SDK <span class="stamp s-pick">★ pick</span></h2>
+
+  <p>
+    Agents are libraries, not services — they live in the module code. We pick a small in-process stack so
+    we don't pay a "ship another service" tax.
+  </p>
+
+  <div class="grid-2">
+    <div class="panel">
+      <h3>Vercel AI SDK</h3>
+      <p>The streaming layer between LLM provider and UI. <code>useChat</code>, <code>streamText</code>, structured-output via Zod schemas. Already used in Next.js stacks.</p>
+      <ul>
+        <li>Streams chat tokens to the React UI via SSE.</li>
+        <li>Tool calls with type-safe Zod schemas.</li>
+        <li>Provider-agnostic — points at LiteLLM, not OpenAI.</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Mastra</h3>
+      <p>Agent framework with memory, RAG, workflows, evals. TS-first. Plays nicely with Trigger.dev for long-running agent runs.</p>
+      <ul>
+        <li>First-class agent + tool + workflow abstractions.</li>
+        <li>Memory backends — Postgres (pgvector) works out of the box.</li>
+        <li>Designed to be deployed to durable runtimes (Trigger.dev integration exists).</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>Split of responsibilities</h3>
+  <table>
+    <thead><tr><th>Need</th><th>Use</th></tr></thead>
+    <tbody>
+      <tr><td>Stream LLM tokens to chat UI</td><td>Vercel AI SDK</td></tr>
+      <tr><td>Define agent + tools + memory</td><td>Mastra</td></tr>
+      <tr><td>Run agent as durable, resumable job</td><td>Trigger.dev hosting a Mastra agent</td></tr>
+      <tr><td>Route to provider, count tokens, cache</td><td>LiteLLM</td></tr>
+      <tr><td>Trace agent steps, eval over time</td><td>Langfuse (auto-instrumented)</td></tr>
+    </tbody>
+  </table>
+
+  <h3>What we deliberately don't do</h3>
+  <ul>
+    <li><strong>No LangChain.</strong> Heavy, leaky abstractions, churns aggressively. Mastra covers the same ground with a tenth of the surface area.</li>
+    <li><strong>No separate agent service.</strong> Agents are TS in our existing modules; they run on Trigger.dev workers when they need durability.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 6 · Activepieces -->
+<section id="automations">
+  <h2><span class="num">06</span>Customer automations · Activepieces <span class="stamp s-pick">★ pick</span></h2>
+
+  <p>
+    Customers need a "when X happens in Buildlish, do Y in Slack and Z in Google Sheets" builder.
+    Building this ourselves is 6+ months. Activepieces gives it to us — MIT-licensed, embeddable, white-label.
+  </p>
+
+  <h3>What we get</h3>
+  <ul>
+    <li>Drag-and-drop flow builder embeddable via iframe or React SDK.</li>
+    <li>200+ "pieces" (Slack, Gmail, Sheets, Notion, Stripe, OpenAI, …) and a piece SDK to ship our own (Buildlish CRM, HRMS, Invoicing pieces).</li>
+    <li>Built-in scheduler, retries, branching, loops, code steps.</li>
+    <li>Multi-tenant out of the box; users + projects model maps to our workspaces.</li>
+  </ul>
+
+  <h3>Why not n8n</h3>
+  <p>
+    n8n is more mature and has more integrations, but its <strong>Sustainable Use License</strong> restricts
+    use cases where users primarily interact with n8n's UI through our product — which is exactly what we'd
+    be doing. Activepieces is MIT: no licensing risk.
+  </p>
+
+  <h3>Why not Windmill</h3>
+  <p>
+    Excellent technical choice (Rust core, TS/Python/Go scripts), but core is <strong>AGPL</strong>. Hosting
+    AGPL software in a SaaS triggers source-disclosure obligations to users. Manageable but not worth the
+    legal weight when Activepieces solves the same problem under MIT.
+  </p>
+
+  <h3>How customers see it</h3>
+  <p>
+    A new "Automations" item in their environment's app launcher. We embed the Activepieces builder iframe
+    (white-labelled as "Buildlish Flows"). Their flows can trigger any module action via Buildlish-published
+    pieces and can be triggered by any Buildlish event.
+  </p>
+
+  <h3>Self-host shape</h3>
+  <pre><code># docker-compose.activepieces.yml
+services:
+  activepieces:
+    image: activepieces/activepieces:latest
+    environment:
+      AP_FRONTEND_URL: https://flows.buildlish.internal
+      AP_POSTGRES_DATABASE: buildlish_activepieces
+      AP_POSTGRES_HOST: pg
+      AP_POSTGRES_USERNAME: platform
+      AP_POSTGRES_PASSWORD: ${PG_PASSWORD}
+      AP_REDIS_HOST: redis
+      AP_API_KEY: ${AP_API_KEY}
+      AP_JWT_SECRET: ${AP_JWT_SECRET}
+      AP_EDITION: ce      # community edition, MIT
+      AP_EXECUTION_MODE: SANDBOXED
+    ports: ["8080:80"]
+</code></pre>
+</section>
+
+<!-- ───────────────────────────────────────────── 7 · Tigerbeetle -->
+<section id="accounting">
+  <h2><span class="num">07</span>Accounting ledger · Tigerbeetle <span class="stamp s-pick">★ pick</span></h2>
+
+  <p>
+    Accounting modules without a proper ledger end up with race conditions, off-by-cents,
+    and "why doesn't this balance" nightmares. Tigerbeetle is a purpose-built financial
+    transactions database — it gives us the ledger primitives so our accounting code only
+    has to handle business rules.
+  </p>
+
+  <h3>What it provides</h3>
+  <ul>
+    <li><strong>Strict double-entry</strong> — every transfer debits and credits two accounts atomically. The DB literally rejects unbalanced postings.</li>
+    <li><strong>Linked transfers</strong> — N postings commit together or none. Solves the "what if step 3 of 5 fails" problem.</li>
+    <li><strong>1M+ transfers/sec</strong> single-node; we are nowhere near a bottleneck.</li>
+    <li><strong>Deterministic + formally tested</strong> — fuzzed, jepsen-style tested, written in Zig with no GC.</li>
+    <li><strong>Native idempotency</strong> — each transfer has a user-supplied ID; submitting twice is a no-op.</li>
+  </ul>
+
+  <h3>What we build on top</h3>
+  <p>Tigerbeetle is the engine, not the application. We layer in <code>modules/accounting</code>:</p>
+  <ul>
+    <li>Chart of accounts (per tenant) → maps onto Tigerbeetle <code>accounts</code>.</li>
+    <li>Journal entries (UI for posting transfers) → emits Tigerbeetle <code>create_transfers</code>.</li>
+    <li>Trial balance / P&amp;L / balance sheet → derived from Tigerbeetle balance queries.</li>
+    <li>Invoice posting → invoice approve emits AR/Revenue/Tax linked transfer.</li>
+    <li>Payment posting → payment emits Cash/AR linked transfer.</li>
+  </ul>
+
+  <h3>Why not just Postgres tables</h3>
+  <p>
+    You can. Many SaaS accounting apps do. But you'll re-invent: atomic linked postings, idempotency,
+    correct-by-construction balances under concurrency, and the auditor-friendly invariant
+    "<em>sum of all debits = sum of all credits, always</em>". Tigerbeetle has done this and proved it
+    correct. <strong>For a product whose users will trust it with their books, this is worth one extra
+    binary on the cluster.</strong>
+  </p>
+
+  <h3>Why not ERPNext / Akaunting / Odoo</h3>
+  <p>
+    Those are full systems — they own the user, the UI, the data model. We're not replacing the
+    Buildlish UI; we're building accounting <em>inside</em> Buildlish. Tigerbeetle is a primitive we embed;
+    those are products we'd compete with.
+  </p>
+
+  <h3>Self-host shape</h3>
+  <pre><code># docker-compose.tigerbeetle.yml — single-replica for Phase 1
+services:
+  tigerbeetle:
+    image: ghcr.io/tigerbeetle/tigerbeetle:0.16
+    command:
+      - "start"
+      - "--addresses=0.0.0.0:3001"
+      - "/data/0_0.tigerbeetle"
+    volumes: [ tb_data:/data ]
+    ports: ["3001:3001"]
+volumes: { tb_data: {} }
+
+# Phase 2+: run a 3- or 5-node replica for HA.
+</code></pre>
+
+  <pre><code>// modules/accounting/services/LedgerService.ts
+import { createClient, id } from 'tigerbeetle-node'
+
+const tb = createClient({ cluster_id: 0n, replica_addresses: ['3001'] })
+
+export async function postInvoice(invoice: Invoice) {
+  await tb.createTransfers([
+    { id: id(), debit_account_id: AR(invoice.tenantId),
+      credit_account_id: Revenue(invoice.tenantId),
+      amount: BigInt(invoice.subtotal), ledger: 1, code: 100,
+      flags: { linked: true } },
+    { id: id(), debit_account_id: AR(invoice.tenantId),
+      credit_account_id: TaxPayable(invoice.tenantId),
+      amount: BigInt(invoice.tax), ledger: 1, code: 101,
+      flags: { linked: false } },
+  ])
+}
+</code></pre>
+</section>
+
+<!-- ───────────────────────────────────────────── 8 · Deploy -->
+<section id="deploy">
+  <h2><span class="num">08</span>How we self-host all five</h2>
+  <p>All five services share the cluster's existing Postgres, Redis, and object store. No new managed services.</p>
+
+  <div class="mermaid">
+flowchart TB
+  subgraph NODE[Hetzner CCX23 · "services" node · 4 vCPU / 16 GB]
+    TRG[Trigger.dev<br/>2 GB]
+    LLM[LiteLLM Proxy<br/>512 MB]
+    LF[Langfuse web + worker<br/>3 GB]
+    CH[(ClickHouse for Langfuse<br/>3 GB)]
+    AP[Activepieces<br/>2 GB]
+    TB[(Tigerbeetle<br/>512 MB + data)]
+  end
+
+  subgraph SHARED[Existing shared services]
+    PG[(Postgres<br/>one DB per service)]
+    RD[(Redis)]
+    R2[(R2 object store)]
+  end
+
+  TRG --> PG
+  TRG --> RD
+  LLM --> PG
+  LLM --> RD
+  LF --> PG
+  LF --> CH
+  AP --> PG
+  AP --> RD
+  CH -. backups .-> R2
+  TB -. snapshots .-> R2
+  </div>
+
+  <p>
+    Each service gets its own Postgres database (cheap — same cluster, just a separate
+    <code>CREATE DATABASE</code>). Redis is shared (per-service key prefix). ClickHouse is the only new
+    stateful dependency, and it's a single container that backs up to R2.
+  </p>
+
+  <h3>What gets added to the cluster</h3>
+  <ul>
+    <li>One extra Hetzner CCX23 node tagged <code>workload=services</code> — €32/mo.</li>
+    <li>K3s taints/tolerations pin the five services to it (control plane and tenant runtimes don't get scheduled there).</li>
+    <li>Five new Postgres databases on the existing PG cluster: <code>buildlish_trigger</code>, <code>buildlish_litellm</code>, <code>buildlish_langfuse</code>, <code>buildlish_activepieces</code> (Tigerbeetle uses its own file store, no PG).</li>
+    <li>Internal-only hostnames: <code>jobs.</code>, <code>llm.</code>, <code>traces.</code>, <code>flows.</code>, <code>ledger.</code> <code>buildlish.internal</code>.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 9 · Budget -->
+<section id="budget">
+  <h2><span class="num">09</span>Resource budget</h2>
+
+  <table>
+    <thead>
+      <tr><th>Service</th><th>RAM</th><th>CPU</th><th>Disk</th><th>External deps</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Trigger.dev (web + 2 workers)</td><td>~2 GB</td><td>1 vCPU</td><td>shared PG</td><td>Postgres, Redis</td></tr>
+      <tr><td>LiteLLM Proxy</td><td>~512 MB</td><td>0.25 vCPU</td><td>shared PG</td><td>Postgres, Redis</td></tr>
+      <tr><td>Langfuse (web + worker)</td><td>~3 GB</td><td>0.5 vCPU</td><td>—</td><td>Postgres, ClickHouse</td></tr>
+      <tr><td>ClickHouse (for Langfuse)</td><td>~3 GB</td><td>0.5 vCPU</td><td>20–100 GB local SSD; R2 backups</td><td>—</td></tr>
+      <tr><td>Activepieces</td><td>~2 GB</td><td>0.5 vCPU</td><td>shared PG</td><td>Postgres, Redis</td></tr>
+      <tr><td>Tigerbeetle</td><td>~512 MB</td><td>0.25 vCPU</td><td>local NVMe; R2 snapshots</td><td>—</td></tr>
+      <tr><td><strong>Total</strong></td><td><strong>~11 GB</strong></td><td><strong>~3 vCPU</strong></td><td><strong>~50 GB</strong></td><td></td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    Comfortably fits the CCX23 (4 vCPU / 16 GB / 160 GB) with headroom for spikes.
+    At Phase 2 we split per service onto dedicated nodes; the code path doesn't change.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 10 · Licensing -->
+<section id="licensing">
+  <h2><span class="num">10</span>Licensing audit</h2>
+  <p>Every license below explicitly permits multi-tenant SaaS hosting without source-disclosure obligations to our users.</p>
+
+  <table>
+    <thead><tr><th>Service</th><th>License</th><th>SaaS hosting OK?</th><th>Source-disclosure?</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Trigger.dev v3</td><td class="lic-ok">Apache 2.0</td><td>Yes</td><td>No</td><td>Cloud is separate; OSS self-host has feature parity.</td></tr>
+      <tr><td>LiteLLM</td><td class="lic-ok">MIT</td><td>Yes</td><td>No</td><td>Enterprise features (some) gated behind paid license — we don't need them.</td></tr>
+      <tr><td>Langfuse</td><td class="lic-ok">MIT (core)</td><td>Yes</td><td>No</td><td>Some "Langfuse EE" features (RBAC SSO/SAML, audit log) require commercial license at scale.</td></tr>
+      <tr><td>Mastra</td><td class="lic-ok">Apache 2.0</td><td>Yes</td><td>No</td><td>Library; bundled with our code.</td></tr>
+      <tr><td>Vercel AI SDK</td><td class="lic-ok">Apache 2.0</td><td>Yes</td><td>No</td><td>Library.</td></tr>
+      <tr><td>Activepieces (CE)</td><td class="lic-ok">MIT (CE)</td><td>Yes</td><td>No</td><td>Embedding the editor in our UI is explicitly supported.</td></tr>
+      <tr><td>Tigerbeetle</td><td class="lic-ok">Apache 2.0</td><td>Yes</td><td>No</td><td>Standalone binary.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Things we deliberately rejected on licensing grounds</h3>
+  <ul>
+    <li><strong>n8n</strong> — Sustainable Use License restricts use where the product UI <em>is</em> the value to end users.</li>
+    <li><strong>Windmill</strong> — AGPL on core triggers source-disclosure for changes shipped to users.</li>
+    <li><strong>MongoDB / Redis Stack / Elastic</strong> — SSPL / dual-license complications; we don't need them anyway.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 11 · Fallback -->
+<section id="fallback">
+  <h2><span class="num">11</span>Managed fallbacks (if/when we want one)</h2>
+  <p>Each of these has a hosted version on the same APIs. If we ever decide to defer ops on a single piece, we flip a config.</p>
+
+  <table>
+    <thead><tr><th>Service</th><th>Managed fallback</th><th>Pricing snapshot</th></tr></thead>
+    <tbody>
+      <tr><td>Trigger.dev</td><td>Trigger.dev Cloud</td><td>$20/mo + $0.0003/run (free 5k runs)</td></tr>
+      <tr><td>LiteLLM</td><td>OpenRouter / Portkey Cloud</td><td>OpenRouter passes through provider cost + 5%</td></tr>
+      <tr><td>Langfuse</td><td>Langfuse Cloud</td><td>Free 50k observations/mo, $59 Pro</td></tr>
+      <tr><td>Activepieces</td><td>Activepieces Cloud</td><td>$25/mo standard</td></tr>
+      <tr><td>Tigerbeetle</td><td>(none — always self-hosted)</td><td>—</td></tr>
+    </tbody>
+  </table>
+
+  <p>The recommendation stays <strong>self-host everything from Phase 0</strong>. The cloud fallback exists for confidence and for the day a service genuinely outgrows a single node.</p>
+</section>
+
+<!-- ───────────────────────────────────────────── 12 · Checklist -->
+<section id="checklist">
+  <h2><span class="num">12</span>Wiring checklist</h2>
+  <p>In order, what to actually do once the services are up.</p>
+
+  <ol>
+    <li>Add a <code>services</code> node group to Terraform (1 × CCX23). Add taints/tolerations so only OSS services schedule there.</li>
+    <li>Create five PG databases on the existing cluster. Provision a ClickHouse pod for Langfuse.</li>
+    <li>Deploy the five docker-compose / helm releases. Lock to internal hostnames behind the cluster Caddy.</li>
+    <li>Create <code>modules/jobs/</code> — shared Trigger.dev SDK setup + task registry. Other modules import tasks from here.</li>
+    <li>Create <code>modules/ai/services/llm.ts</code> wrapping the OpenAI client pointed at LiteLLM. <strong>Forbid direct provider imports</strong> via an ESLint rule.</li>
+    <li>Auto-instrument Langfuse: every <code>llm.ts</code> call wraps in a Langfuse trace; agent runs in Mastra emit spans.</li>
+    <li>Create <code>modules/automations/</code> — embeds the Activepieces builder iframe; publishes Buildlish-pieces for each existing module.</li>
+    <li>Create <code>modules/accounting/</code> — chart of accounts UI, journal entry form, reports. Wire to Tigerbeetle via <code>LedgerService</code>.</li>
+    <li>Migrate the orchestrator deploy pipeline to Trigger.dev tasks (one task per pipeline step). Keep the existing state machine as a thin wrapper until parity is proven.</li>
+    <li>Migrate domain-verification &amp; cert-renewal cron loops into Trigger.dev scheduled tasks. Delete the bespoke cron loop.</li>
+    <li>Build a "Cost &amp; Usage" panel in the admin console powered by Langfuse + LiteLLM cost data — sliced per tenant per feature.</li>
+    <li>Document the runbook: how to restart each service, where its data lives, how to restore.</li>
+  </ol>
+</section>
+
+<footer>
+  Buildlish · OSS service stack v1 · pair-companion to <code>docs/PLATFORM_ARCHITECTURE.html</code> &amp; <code>docs/PLATFORM_INFRASTRUCTURE.html</code>.
+</footer>
+
+</main>
+</div>
+
+<!-- Same hardened mermaid loader as the other docs. -->
+<script>
+  function decodeEntities(s) {
+    var ta = document.createElement('textarea');
+    ta.innerHTML = s;
+    return ta.value;
+  }
+  function dedentMermaidBlocks() {
+    document.querySelectorAll('.mermaid').forEach(function (el) {
+      var html = el.innerHTML || '';
+      html = html.replace(/<br\s*\/?>/gi, '\\n');
+      html = html.replace(/<[^>]+>/g, '');
+      var raw = decodeEntities(html).replace(/^\n+/, '').replace(/\s+$/, '');
+      var lines = raw.split('\n');
+      var indent = lines
+        .filter(function (l) { return l.trim().length > 0; })
+        .reduce(function (min, l) {
+          var m = l.match(/^( +)/);
+          var n = m ? m[1].length : 0;
+          return n < min ? n : min;
+        }, Infinity);
+      if (indent === Infinity) indent = 0;
+      el.textContent = lines.map(function (l) { return l.slice(indent); }).join('\n');
+    });
+  }
+  function renderAll() {
+    if (!window.mermaid) return;
+    window.mermaid.initialize({
+      startOnLoad: false, securityLevel: 'loose', theme: 'base',
+      themeVariables: {
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+        primaryColor: '#eef2ff', primaryTextColor: '#1e1b4b', primaryBorderColor: '#6366f1',
+        lineColor: '#a8a29e', secondaryColor: '#fef2f7', tertiaryColor: '#ecfeff',
+      },
+      sequence: { useMaxWidth: true, mirrorActors: false, actorMargin: 60, boxMargin: 10 },
+      flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+    });
+    dedentMermaidBlocks();
+    document.querySelectorAll('.mermaid').forEach(function (el, i) {
+      var src = el.textContent;
+      var id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 8);
+      try {
+        window.mermaid.render(id, src).then(function (out) {
+          el.innerHTML = out.svg;
+          el.classList.add('rendered');
+        }).catch(function (err) { showError(el, src, err); });
+      } catch (err) { showError(el, src, err); }
+    });
+  }
+  function showError(el, src, err) {
+    el.classList.add('error', 'rendered');
+    el.textContent = 'Mermaid render failed:\n' + (err && err.message ? err.message : String(err)) + '\n\n--- Source ---\n' + src;
+  }
+  function loadScript(src, onload, onerror) {
+    var s = document.createElement('script');
+    s.src = src; s.onload = onload; s.onerror = onerror;
+    document.head.appendChild(s);
+  }
+  loadScript(
+    'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js',
+    renderAll,
+    function () {
+      loadScript(
+        'https://unpkg.com/mermaid@11/dist/mermaid.min.js',
+        renderAll,
+        function () {
+          dedentMermaidBlocks();
+          document.querySelectorAll('.mermaid').forEach(function (el) {
+            var pre = document.createElement('pre');
+            pre.textContent = el.textContent;
+            el.replaceWith(pre);
+          });
+        }
+      );
+    }
+  );
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+  "name": "Cash Flow",
+  "code": "@accounting-cashflow",
+  "version": "1.0.0",
+  "description": "Cash flow forecasting, runway, burn rate, scenario modelling. Pulls signals from open AR (Invoices), AP (Bills), recurring subscriptions, scheduled lease/loan payments, payroll, and ML predictions; emits projected period balances by bank account or scenario.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingCashflowModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_cashflow_signals",
+    "acc_cashflow_forecasts",
+    "acc_cashflow_projections",
+    "acc_cashflow_scenarios"
+  ],
+  "menus_app": "accounting"
+}

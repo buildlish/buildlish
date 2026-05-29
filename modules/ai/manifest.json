@@ -1,0 +1,36 @@
+{
+  "name": "AI",
+  "code": "ai",
+  "version": "0.1.0",
+  "description": "AI harness for Buildlish — pluggable LLM providers, skill/agent/policy registry, security gate (allow-lists, approvals, budgets, audit), and the `ai/` subfolder convention any module can opt into.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": false,
+  "application": true,
+  "loadOrder": "first",
+  "moduleClass": "AiModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [
+    "llm_providers",
+    "llm_credentials",
+    "ai_skills",
+    "ai_agents",
+    "ai_policies",
+    "ai_runs",
+    "ai_tool_grants",
+    "ai_budgets",
+    "ai_memories",
+    "ai_insight_extractors",
+    "ai_memory_links",
+    "ai_suggestions",
+    "ai_plans"
+  ],
+  "app": {
+    "icon": "brain-circuit",
+    "color": "#6366f1",
+    "sequence": 20,
+    "category": "Foundation",
+    "description": "LLM providers, skills, agents, and reactive automation policies."
+  }
+}

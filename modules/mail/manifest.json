@@ -6,6 +6,7 @@
   "author": "Buildlish",
   "category": "Communication",
   "system": false,
+  "application": true,
   "moduleClass": "MailModule",
   "entryPoint": "./index.ts",
   "dependencies": ["notification"],

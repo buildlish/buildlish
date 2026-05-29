@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { modelToEndpoint } from '@/lib/utils'
 import { renderField } from '../fields'
+import { FormValidationProvider, type FormValidationApi } from '@/lib/validation/FormValidationContext'
 import type { ActionResponse } from '@/hooks/useServerActions'
 import { useTranslation } from '@/lib/i18n'
 
@@ -85,28 +86,22 @@ export const WizardDialog: React.FC<WizardDialogProps> = ({
     }
     return initial
   })
-  const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  // FormValidationProvider mirrors its api here so handleSubmit can run
+  // validateAll() without living inside the provider subtree. Inline
+  // errors render under each field via renderField's wrapper.
+  const validationApiRef = useRef<FormValidationApi | null>(null)
 
   const handleChange = useCallback((fieldName: string, value: any) => {
     setFormData(prev => ({ ...prev, [fieldName]: value }))
-    setErrors(prev => ({ ...prev, [fieldName]: '' }))
   }, [])
 
-  const validate = (): boolean => {
-    const newErrors: Record<string, string> = {}
-    for (const [name, def] of Object.entries(fields)) {
-      const fieldDef = def as any
-      if (fieldDef.required && (formData[name] === undefined || formData[name] === '' || formData[name] === null)) {
-        newErrors[name] = t('base.wizard.field_required', { field: fieldDef.string || name })
-      }
-    }
-    setErrors(newErrors)
-    return Object.keys(newErrors).length === 0
-  }
-
   const handleSubmit = async () => {
-    if (!validate()) return
+    const api = validationApiRef.current
+    if (api) {
+      const ok = await api.submit(formData, () => true)
+      if (ok === false) return
+    }
 
     setSubmitting(true)
     try {
@@ -167,9 +162,6 @@ export const WizardDialog: React.FC<WizardDialogProps> = ({
         {fieldDef.help && (
           <p className="text-xs text-muted-foreground mt-1">{fieldDef.help}</p>
         )}
-        {errors[fieldName] && (
-          <p className="text-sm text-destructive mt-1">{errors[fieldName]}</p>
-        )}
       </div>
     )
   }
@@ -211,35 +203,37 @@ export const WizardDialog: React.FC<WizardDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={sizeClass}>
-        <DialogHeader>
-          <DialogTitle>{t(title)}</DialogTitle>
-          {description && <DialogDescription>{t(description)}</DialogDescription>}
-        </DialogHeader>
+        <FormValidationProvider schema={fields} apiRef={validationApiRef}>
+          <DialogHeader>
+            <DialogTitle>{t(title)}</DialogTitle>
+            {description && <DialogDescription>{t(description)}</DialogDescription>}
+          </DialogHeader>
 
-        <ScrollArea className="max-h-[60vh]">
-          <div className="px-1 py-2">
-            {renderContent()}
-          </div>
-        </ScrollArea>
+          <ScrollArea className="max-h-[60vh]">
+            <div className="px-1 py-2">
+              {renderContent()}
+            </div>
+          </ScrollArea>
 
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={submitting}
-          >
-            {t('base.action.cancel')}
-          </Button>
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={submitting}
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('base.action.confirm')}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+            >
+              {t('base.action.cancel')}
+            </Button>
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t('base.action.confirm')}
+            </Button>
+          </DialogFooter>
+        </FormValidationProvider>
       </DialogContent>
     </Dialog>
   )

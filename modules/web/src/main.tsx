@@ -40,15 +40,26 @@ import { ComponentRegistry } from "@/core/ComponentRegistry";
 import { PersonaShellRegistry } from "@/core/PersonaShellRegistry";
 import { TranslationProvider } from "@/lib/TranslationContext";
 import { AppProvider, useAuth, useCurrentUser, useToken } from "@/core/AppContext";
+import { BrandProvider } from "@/core/BrandContext";
+import { SurfaceProvider, useSurfaceKey } from "@/core/SurfaceContext";
 import { useCustomizationStore } from "@/stores/customization";
 import { CustomizationPanel } from "@/components/customization";
 import { ErrorBoundary as RootErrorBoundary } from "@/components/dev/ErrorBoundary";
 import { ErrorDebugger } from "@/components/dev/ErrorDebugger";
 import { installErrorCapture } from "@/lib/errorCapture";
+import { installDeveloperShortcut } from "@/stores/developer";
+
+// Cmd/Ctrl+Shift+D toggles developer mode at runtime. Gating the
+// debugger UI + error capture behind a runtime flag means end users
+// see a clean app, engineers can flip it on to investigate without
+// rebuilding, and the same shortcut works in dev and prod builds.
+installDeveloperShortcut();
 
 // Install global error capture BEFORE the React tree mounts so every
 // uncaught error, unhandled rejection, console.error, and failed
-// fetch lands in the Error Debugger store.
+// fetch lands in the Error Debugger store — but the capture funnel
+// is gated on `isDeveloperModeEnabled()` per-event, so end users
+// never see anything until they hit the shortcut.
 installErrorCapture({
   devServerErrors: (import.meta as any).env?.DEV ?? true,
   getAuthToken: () => {
@@ -156,11 +167,12 @@ function PersonaAwareShell() {
   const user = useCurrentUser();
   const shellCode = (user as any)?.personaShellCode || null;
   const personaCode = (user as any)?.personaCode || undefined;
+  const surfaceKey = useSurfaceKey();
 
   const ShellByCode = PersonaShellRegistry.resolve(shellCode);
   if (ShellByCode) return <ShellByCode />;
 
-  const ShellByRegistry = ComponentRegistry.resolve("app.shell", { persona: personaCode });
+  const ShellByRegistry = ComponentRegistry.resolve("app.shell", { surface: surfaceKey, persona: personaCode });
   if (ShellByRegistry) return <ShellByRegistry />;
 
   // Last-resort fallback — ComponentRegistry always has a default
@@ -175,11 +187,15 @@ function PersonaAwareShell() {
 
 function AppRouter() {
   const { screen } = useAuth();
+  // Active surface is passed as scope to every ComponentRegistry
+  // lookup so a portal's custom login/setup/loader wins over the
+  // platform default without forking AppRouter per surface.
+  const surface = useSurfaceKey();
 
   switch (screen) {
     case "initializing":
     case "loading_profile": {
-      const LoaderComp = ComponentRegistry.resolve("app.loader");
+      const LoaderComp = ComponentRegistry.resolve("app.loader", { surface });
       if (LoaderComp) return <LoaderComp />;
       return (
         <div className="h-screen flex flex-col items-center justify-center bg-background gap-4">
@@ -194,12 +210,12 @@ function AppRouter() {
     }
 
     case "setup": {
-      const SetupComp = ComponentRegistry.resolve("app.setup")!;
+      const SetupComp = ComponentRegistry.resolve("app.setup", { surface })!;
       return <SetupComp />;
     }
 
     case "login": {
-      const LoginComp = ComponentRegistry.resolve("app.login")!;
+      const LoginComp = ComponentRegistry.resolve("app.login", { surface })!;
       return <LoginComp />;
     }
 
@@ -222,13 +238,22 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <LocaleInitializer />
         <RadixDirectionProvider>
           <TranslationProvider>
-            <AppProvider>
-              <CustomizationInitializer />
-              <AppRouter />
-              <CustomizationPanel />
-            </AppProvider>
-            <Toaster />
-            <ErrorDebugger />
+            <SurfaceProvider>
+              <BrandProvider>
+                <AppProvider>
+                  <CustomizationInitializer />
+                  <AppRouter />
+                  <CustomizationPanel />
+                </AppProvider>
+                <Toaster />
+                <RootErrorBoundary
+                  boundaryName="error-debugger"
+                  fallback={() => null}
+                >
+                  <ErrorDebugger />
+                </RootErrorBoundary>
+              </BrandProvider>
+            </SurfaceProvider>
           </TranslationProvider>
         </RadixDirectionProvider>
       </QueryClientProvider>

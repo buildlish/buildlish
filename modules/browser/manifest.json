@@ -1,0 +1,21 @@
+{
+  "name": "Browser",
+  "code": "browser",
+  "version": "0.1.0",
+  "description": "LLM-driven browser automation for SaaS/legacy systems without APIs. Wraps Playwright + Stagehand primitives (act/extract/observe) into a workflow node and a per-tenant session model. Selector caching makes repeated automations cost-zero after the first run.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": false,
+  "application": true,
+  "moduleClass": "BrowserModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "ai"],
+  "models": ["browser_sessions", "browser_action_logs"],
+  "app": {
+    "icon": "globe",
+    "color": "#0ea5e9",
+    "sequence": 29,
+    "category": "Foundation",
+    "description": "Automate any web app — including ones without an API — via a sandboxed browser the AI can drive."
+  }
+}

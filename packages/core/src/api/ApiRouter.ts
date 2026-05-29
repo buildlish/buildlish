@@ -18,7 +18,7 @@ import { handleSearch } from './handlers/search'
 import { handleReportExecute, handleReportExport, handleListExport } from './handlers/report'
 import { handleImportPreview, handleImportExecute } from './handlers/import'
 import { handleDocumentPrint, handleListPrintTemplates, handleBatchPrint, handlePrintPreview } from './handlers/print'
-import { handleAttachmentUpload, handleAttachmentDownload, handleAttachmentList, handleAttachmentDelete, handleAttachmentGet } from './handlers/attachment'
+import { handleAttachmentUpload, handleAttachmentDownload, handleAttachmentList, handleAttachmentDelete, handleAttachmentGet, handleAttachmentSignedUrl, attachmentDownloadAuth } from './handlers/attachment'
 import { handleBatch } from './handlers/batch'
 import { handleRpc, listRpcMethods } from './handlers/rpc'
 import { handleSSEStream, getSSEClients } from './handlers/sse'
@@ -479,11 +479,24 @@ export class ApiRouter {
     )
 
     // GET /api/v1/attachments/:id/download — Download file content
+    // Uses attachmentDownloadAuth instead of the global apiAuthenticate so
+    // signed-URL requests (?exp&sig) are accepted without an Authorization
+    // header. Bearer JWT requests still work via the same middleware's
+    // fallback path.
     app.get(
       `${prefix}/:id/download`,
-      ...authMiddleware,
+      attachmentDownloadAuth,
       asyncHandler(async (req: Request, res: Response) => {
         await handleAttachmentDownload(req, res)
+      })
+    )
+
+    // GET /api/v1/attachments/:id/url — Issue a signed download URL
+    app.get(
+      `${prefix}/:id/url`,
+      ...authMiddleware,
+      asyncHandler(async (req: Request, res: Response) => {
+        await handleAttachmentSignedUrl(req, res)
       })
     )
 

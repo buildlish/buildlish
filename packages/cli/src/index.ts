@@ -38,4 +38,8 @@ registerDockerCommands(program)
 import { registerInfoCommands } from './commands/info.js'
 registerInfoCommands(program)
 
+// MCP commands — Claude Desktop / Cursor / VS Code Copilot bridge
+import { registerMcpCommands } from './commands/mcp.js'
+registerMcpCommands(program)
+
 program.parse()

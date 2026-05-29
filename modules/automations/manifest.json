@@ -1,0 +1,22 @@
+{
+  "name": "Automations",
+  "code": "automations",
+  "version": "0.1.0",
+  "description": "Customer-facing visual automation builder backed by the self-hosted Activepieces (CE) instance. Provides AutomationsService for issuing per-tenant embed tokens, firing flows from Buildlish events, and publishing Buildlish-side pieces (CRM, HRMS, Invoicing, …) into the builder.",
+  "author": "Buildlish",
+  "category": "Productivity",
+  "system": false,
+  "application": true,
+  "loadOrder": "after-base",
+  "moduleClass": "AutomationsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "workflow"],
+  "models": [],
+  "app": {
+    "icon": "workflow",
+    "color": "#16a34a",
+    "sequence": 30,
+    "category": "Productivity",
+    "description": "When X happens in Buildlish, do Y in Slack, Sheets, Stripe, …"
+  }
+}

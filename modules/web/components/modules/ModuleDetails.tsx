@@ -11,6 +11,8 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { useTranslation } from '@/lib/i18n'
+import { VersionHistory } from '@/components/versions/VersionHistory'
+import { DevOnly } from '@/lib/devMode'
 
 interface Module {
   id: string
@@ -89,59 +91,68 @@ export const ModuleDetails: React.FC<ModuleDetailsProps> = ({ module, onClose, o
 
           <Separator />
 
-          {/* Dependencies */}
-          {module.dependencies.length > 0 && (
-            <>
-              <div>
-                <h3 className="text-base font-semibold mb-3">{t('base.module.dependencies')}</h3>
-                <div className="flex flex-wrap gap-2">
-                  {module.dependencies.map((dep) => (
-                    <Badge key={dep} variant="outline">{dep}</Badge>
-                  ))}
+          {/* Technical / developer-only sections. End users see the
+           *  description, version, category, and the install/uninstall
+           *  actions — they shouldn't have to make sense of internal
+           *  table names, view IDs, or migration history. Admins who
+           *  need this flip on Developer Mode from the user menu. */}
+          <DevOnly>
+            {module.dependencies.length > 0 && (
+              <>
+                <div>
+                  <h3 className="text-base font-semibold mb-3">{t('base.module.dependencies')}</h3>
+                  <div className="flex flex-wrap gap-2">
+                    {module.dependencies.map((dep) => (
+                      <Badge key={dep} variant="outline">{dep}</Badge>
+                    ))}
+                  </div>
                 </div>
+                <Separator />
+              </>
+            )}
+
+            <div>
+              <h3 className="text-base font-semibold mb-3">{t('base.module.data_models')}</h3>
+              <div className="space-y-3">
+                {module.models.map((model) => (
+                  <Card key={model}>
+                    <CardContent className="p-4">
+                      <h4 className="font-medium mb-2">{model}</h4>
+                      {module.fields[model] && (
+                        <div className="flex flex-wrap gap-2">
+                          {module.fields[model].map((field: string) => (
+                            <Badge key={field} variant="secondary" className="text-xs">
+                              {field}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
-              <Separator />
-            </>
-          )}
-
-          {/* Models */}
-          <div>
-            <h3 className="text-base font-semibold mb-3">{t('base.module.data_models')}</h3>
-            <div className="space-y-3">
-              {module.models.map((model) => (
-                <Card key={model}>
-                  <CardContent className="p-4">
-                    <h4 className="font-medium mb-2">{model}</h4>
-                    {module.fields[model] && (
-                      <div className="flex flex-wrap gap-2">
-                        {module.fields[model].map((field: string) => (
-                          <Badge key={field} variant="secondary" className="text-xs">
-                            {field}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </CardContent>
-                </Card>
-              ))}
             </div>
-          </div>
 
-          <Separator />
+            <Separator />
 
-          {/* Views */}
-          <div>
-            <h3 className="text-base font-semibold mb-3">{t('base.module.views')}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {module.views.map((view) => (
-                <Card key={view}>
-                  <CardContent className="p-3">
-                    <span className="font-medium text-sm">{view.replace(/_/g, ' ')}</span>
-                  </CardContent>
-                </Card>
-              ))}
+            <div>
+              <h3 className="text-base font-semibold mb-3">{t('base.module.views')}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {module.views.map((view) => (
+                  <Card key={view}>
+                    <CardContent className="p-3">
+                      <span className="font-medium text-sm">{view.replace(/_/g, ' ')}</span>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
             </div>
-          </div>
+
+            <Separator />
+
+            {/* Version History — universal timeline from /api/v1/versions */}
+            <VersionHistory resourceType="module" resourceId={module.code} />
+          </DevOnly>
         </div>
 
         <DialogFooter className="gap-2 sm:gap-0">

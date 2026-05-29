@@ -1,0 +1,27 @@
+{
+  "name": "Engagement",
+  "code": "engagement",
+  "version": "1.0.0",
+  "description": "Employee engagement — survey templates with question bank (eNPS, Q12-style, MAGIC, custom), survey campaigns with anonymity, response capture + composite engagement score over time, peer kudos feed, recognition awards, announcement broadcasts, and engagement-driver analytics that feed retention risk scoring.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "EngagementModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_survey_templates",
+    "hr_survey_questions",
+    "hr_survey_campaigns",
+    "hr_survey_responses",
+    "hr_engagement_scores",
+    "hr_engagement_drivers",
+    "hr_kudos",
+    "hr_recognition_awards",
+    "hr_announcements"
+  ],
+  "data": [
+    "data/engagement_drivers.ts",
+    "data/survey_templates.ts",
+    "data/survey_questions.ts"
+  ]
+}

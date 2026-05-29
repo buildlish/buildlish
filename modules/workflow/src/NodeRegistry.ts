@@ -19,6 +19,15 @@ export interface ExecutionContext {
   credentials: Record<string, any>
   expressionEngine: any
   depth: number  // Sub-workflow recursion depth (max 10)
+  /** Buildlish user this execution runs as. Nodes that mutate (AI agent
+   *  invocations, MCP tool calls, yahya sends) MUST pass this through so
+   *  SecurityGate evaluates permissions against a real identity rather
+   *  than running as an anonymous service account. */
+  userId?: string | null
+  tenantId?: string | null
+  /** Workflow code (not just id) — used by integration nodes for audit
+   *  trail and memory provenance ("episode from workflow X"). */
+  workflowCode?: string | null
 }
 
 export interface IWorkflowNode {

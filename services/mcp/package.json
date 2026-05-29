@@ -1,0 +1,27 @@
+{
+  "name": "@buildlish/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "stdio adapter that bridges Claude Desktop / Cursor / VS Code Copilot to a running Buildlish gateway's /mcp endpoint.",
+  "type": "commonjs",
+  "main": "./dist/index.js",
+  "bin": {
+    "buildlish-mcp": "./bin/buildlish-mcp.js"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "tsx": "^4.21.0",
+    "typescript": "^5.3.3",
+    "@types/node": "^20.11.19"
+  }
+}

@@ -41,6 +41,18 @@ export class UserPreference extends BaseModel {
 
     // UI state
     sidebarCollapsed: { type: 'boolean', default: false },
+
+    // Rail (CategoryAppRail) prefs — set from the Customise dialog.
+    // `railMode` toggles between 'icons' (compact 56px) and 'labels'
+    // (76px wide with text under each icon). `railHiddenApps` is an
+    // array of app codes the user has hidden from the rail.
+    railMode: {
+      type: 'enum',
+      enumName: 'user_pref_rail_mode_enum',
+      enum: ['labels', 'icons'],
+      default: 'labels',
+    },
+    railHiddenApps: { type: 'jsonb', default: '[]' },
   }
 
   /**
@@ -60,6 +72,8 @@ export class UserPreference extends BaseModel {
       direction: 'ltr',
       languageId: null,
       sidebarCollapsed: false,
+      railMode: 'labels',
+      railHiddenApps: [],
     }
   }
 
@@ -70,7 +84,13 @@ export class UserPreference extends BaseModel {
     const existing = await this.findOne<any>({ userid: userId })
 
     // Only allow known preference fields
-    const allowed = ['theme', 'primaryColor', 'radius', 'locale', 'direction', 'languageId', 'sidebarCollapsed']
+    const allowed = [
+      'theme', 'primaryColor', 'radius', 'locale', 'direction', 'languageId',
+      'sidebarCollapsed',
+      // Rail-customise dialog writes these. Anything else from the
+      // client is silently dropped so the API stays a closed schema.
+      'railMode', 'railHiddenApps',
+    ]
     const data: Record<string, any> = {}
     for (const key of allowed) {
       if (prefs[key] !== undefined) {

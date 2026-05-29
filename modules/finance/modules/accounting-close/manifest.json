@@ -1,0 +1,21 @@
+{
+  "name": "Period Close",
+  "code": "@accounting-close",
+  "version": "1.0.0",
+  "description": "Structured period-close workflow with task checklists, blocking gates, and auditable sign-off. Replaces the implicit close in Odoo/ERPNext.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingCloseModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_close_task_templates",
+    "acc_close_runs",
+    "acc_close_tasks",
+    "acc_close_exceptions"
+  ],
+  "menus_app": "accounting"
+}

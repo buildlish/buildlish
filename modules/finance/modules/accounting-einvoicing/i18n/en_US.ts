@@ -1,0 +1,18 @@
+export default {
+  'details':'Details','code':'Code','name':'Name','standard':'Standard','phase':'Phase','countryCode':'Country',
+  'companyId':'Company','issuerName':'Issuer','subjectName':'Subject','serialNumber':'Serial number',
+  'fingerprintSha256':'Fingerprint (SHA-256)','cryptographicStampId':'Cryptographic stamp id',
+  'issuedAt':'Issued at','notBefore':'Not before','notAfter':'Not after',
+  'renewalReminderAt':'Renewal reminder','state':'State',
+  'replacesCertificateId':'Replaces','replacedByCertificateId':'Replaced by',
+  'apiEndpoint':'API endpoint','portalUrl':'Portal URL','notes':'Notes',
+  'invoiceId':'Invoice','certificateId':'Certificate','documentType':'Document type',
+  'submissionUuid':'Submission UUID','authorityClearanceId':'Authority clearance id',
+  'authorityRegistrationNumber':'Authority registration #','previousInvoiceHash':'Previous invoice hash',
+  'currentInvoiceHash':'Current invoice hash','counterValue':'Counter value','qrImageUrl':'QR image URL',
+  'isCurrent':'Current','submittedAt':'Submitted at','clearedAt':'Cleared at','rejectedAt':'Rejected at',
+  'rejectionReason':'Rejection reason','retryCount':'Retry count','nextRetryAt':'Next retry at',
+  'submittedByUserId':'Submitted by','submissionId':'Submission',
+  'eventKind':'Event kind','occurredAt':'Occurred at','httpStatus':'HTTP status','durationMs':'Duration (ms)',
+  'errorCode':'Error code','errorMessage':'Error message','actorUserId':'Actor','actorKind':'Actor kind',
+}

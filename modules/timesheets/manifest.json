@@ -1,0 +1,39 @@
+{
+  "name": "Timesheets",
+  "code": "timesheets",
+  "version": "1.0.0",
+  "description": "Time tracking, weekly timesheet approvals, live timers, leave requests, holidays, and resource capacity. Drops actual hours into project tasks so billing, margin, and burn-down reports stay accurate.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "TimesheetsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "projects"],
+  "models": [
+    "ts_time_entries",
+    "ts_timesheets",
+    "ts_timers",
+    "ts_leave_types",
+    "ts_leave_requests",
+    "ts_holidays",
+    "ts_capacity_allocations"
+  ],
+  "data": [
+    "data/leave_types.ts",
+    "data/holidays.ts"
+  ],
+  "agent": {
+    "name": "Timesheet Bot",
+    "description": "Reminds users to submit timesheets, classifies free-text entries into projects/tasks, flags missing or implausible entries, and proposes reallocations based on capacity.",
+    "handles": ["classify time entry", "remind to submit", "flag anomalies", "summarise weekly hours", "auto-fill from calendar"],
+    "models": ["ts_time_entries", "ts_timesheets", "ts_timers", "ts_leave_requests", "ts_capacity_allocations"],
+    "entryPoint": "./agents/timesheet_bot.ts"
+  },
+  "app": {
+    "icon": "clock",
+    "color": "#06b6d4",
+    "sequence": 36,
+    "category": "Operations",
+    "description": "Track time, approve timesheets, manage leave, balance capacity"
+  }
+}

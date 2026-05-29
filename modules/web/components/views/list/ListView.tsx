@@ -200,6 +200,10 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
 
     if (value === null || value === undefined) return '-'
 
+    // fieldDef may be missing when callers pass a stale column key. Render
+    // the raw value rather than crash so the row stays usable.
+    if (!fieldDef) return String(value)
+
     if (fieldDef.widget === 'image' && value) {
       return <img src={value} alt="" className="h-8 w-8 rounded object-cover" />
     }
@@ -253,9 +257,13 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
       },
     ]
 
-    // Data columns from visible field defs
+    // Data columns from visible field defs.
+    // visibleColumns can come from persisted user state (localStorage),
+    // so it may contain keys that no longer exist in definition.fields
+    // after a view edit. Skip stale columns rather than crash.
     for (const col of visibleColumns) {
       const def = fieldDefs[col.key]
+      if (!def) continue
       cols.push({
         id: col.key,
         accessorFn: (row: any) => row[col.key],

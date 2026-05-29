@@ -62,5 +62,9 @@ function extractToken(req: Request): string | null {
   if (authHeader?.startsWith('Bearer ')) {
     return authHeader.substring(7)
   }
+  // No `?token=` fallback. Browser-direct fetches (window.open, <a href>,
+  // <img src>) use short-lived signed URLs issued by the relevant route
+  // handler — see MediaUrlSigner for the download path. Putting the raw
+  // JWT in a URL would leak it to access logs and history.
   return (req.cookies?.token as string) || null
 }

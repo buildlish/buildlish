@@ -1,0 +1,25 @@
+{
+  "name": "Expenses",
+  "code": "@accounting-expense",
+  "version": "1.0.0",
+  "description": "Employee expense claims, mileage, per-diem, corporate cards, mobile receipt capture, policy enforcement, multi-step approval, reimbursement via payroll or payment. Each approved line auto-posts a vendor-bill-equivalent journal entry.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingExpenseModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
+  "models": [
+    "acc_expense_policies",
+    "acc_expense_cards",
+    "acc_expense_card_txns",
+    "acc_expense_claims",
+    "acc_expense_lines",
+    "acc_expense_approvals",
+    "acc_expense_reimbursements"
+  ],
+  "menus_app": "accounting"
+}

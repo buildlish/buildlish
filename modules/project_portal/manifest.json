@@ -1,0 +1,42 @@
+{
+  "name": "Project Portal",
+  "code": "project_portal",
+  "version": "1.0.0",
+  "description": "Client-facing portal for projects: invited customers and stakeholders see their projects, tasks, milestones, documents, status updates, and invoices through a branded, persona-scoped shell. Granular access via ProjectCollaborator + PortalAccessToken for magic-link invites.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "ProjectPortalModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "projects", "timesheets"],
+  "models": [
+    "project_client_users",
+    "project_portal_access_tokens",
+    "project_portal_visits",
+    "project_portal_feedback"
+  ],
+  "data": [
+    "data/persona.ts",
+    "data/portal_settings.ts"
+  ],
+  "shells": {
+    "project-portal": "./components/shells/ProjectPortalShell.tsx"
+  },
+  "personas": [
+    {
+      "code": "project_client",
+      "name": "Project client",
+      "shellCode": "project-portal",
+      "defaultRoute": "/portal/projects",
+      "matchRules": [["user.type", "=", "portal"], ["user.tags", "in", ["project_client"]]],
+      "priority": 100
+    }
+  ],
+  "app": {
+    "icon": "panel-left",
+    "color": "#7c3aed",
+    "sequence": 38,
+    "category": "Operations",
+    "description": "Invite customers into a branded portal scoped to their projects only"
+  }
+}

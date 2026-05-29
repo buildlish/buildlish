@@ -1,0 +1,21 @@
+{
+  "name": "Retention",
+  "code": "retention",
+  "version": "1.0.0",
+  "description": "Predictive retention — risk signals (named rules over existing HR data: no-raise-in-18mo, mgr-change, engagement-drop, attendance-degradation, skipped-1:1s, etc.), per-employee composite retention score recomputed by scheduled job, retention alerts when scores cross thresholds, stay interviews (proactive vs reactive exit interviews), and retention-driver analysis.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "RetentionModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_retention_risk_signals",
+    "hr_employee_retention_scores",
+    "hr_retention_alerts",
+    "hr_stay_interviews",
+    "hr_retention_drivers"
+  ],
+  "data": [
+    "data/retention_signals.ts"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "Payments Gateway",
+  "code": "accounting-payments-gateway",
+  "version": "1.0.0",
+  "description": "Unified payment-provider abstraction: collect customer payments via Stripe / Adyen / HyperPay / Moyasar / Tap / PayTabs / Mada / STC Pay, and disburse via Stripe Connect / Adyen Marketplace / Tabby payouts. One PaymentSession lifecycle, one PaymentEvent log, provider adapters pluggable.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingPaymentsGatewayModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "accounting"],
+  "models": [
+    "acc_payment_providers",
+    "acc_processor_accounts",
+    "acc_payment_sessions",
+    "acc_payment_events",
+    "acc_payment_refund_ops",
+    "acc_payouts"
+  ],
+  "menus_app": "finance"
+}

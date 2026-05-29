@@ -1,21 +1,49 @@
-MIT License
+Buildlish — Proprietary Software License
 
-Copyright (c) 2026-present Buildlish Technologies
+Copyright (c) 2026-present Buildlish Technologies. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+This software, including all source code, documentation, designs, and
+related materials (collectively, the "Software"), is the confidential
+and proprietary information of Buildlish Technologies and its licensors.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+NO LICENSE IS GRANTED. The Software is made available to authorized
+employees, contractors, and customers solely under separate written
+agreement with Buildlish Technologies. In the absence of such an
+agreement, no rights of any kind are granted.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+Without limiting the generality of the foregoing, you may NOT, in whole
+or in part:
+
+  (a) copy, reproduce, distribute, publish, display, perform, transmit,
+      broadcast, or otherwise make the Software available to any third
+      party;
+
+  (b) modify, adapt, translate, prepare derivative works of, decompile,
+      reverse engineer, disassemble, or otherwise attempt to derive the
+      source code of any portion of the Software;
+
+  (c) rent, lease, lend, sell, sublicense, assign, transfer, or
+      otherwise commercialize the Software or any access thereto;
+
+  (d) remove, alter, or obscure any proprietary notices, labels, marks,
+      or other identifications on or in the Software;
+
+  (e) use the Software to provide services to any third party, including
+      as part of any software-as-a-service, hosting, outsourcing,
+      timesharing, application service provider, or similar arrangement,
+      except as expressly permitted by a written agreement with
+      Buildlish Technologies.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Unauthorized copying, distribution, modification, public display, or
+public performance of this Software is strictly prohibited and may be
+subject to civil and criminal penalties.
+
+For licensing inquiries, contact: legal@buildlish.com

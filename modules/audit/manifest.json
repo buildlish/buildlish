@@ -5,6 +5,7 @@
   "description": "Complete audit trail with compliance policies, automated checks, and compliance dashboard",
   "category": "Administration",
   "system": false,
+  "application": true,
   "moduleClass": "AuditModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base"],

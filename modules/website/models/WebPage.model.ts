@@ -31,7 +31,13 @@ export class WebPage extends BaseModel {
       default: 'draft'
     },
 
+    // Legacy block-list content. New pages use `rootNodeId` instead; the renderer
+    // falls back to this only when rootNodeId is null.
     content: { type: 'jsonb' },
+
+    // Root WebNode for the page's document tree. Loose uuid to avoid a circular
+    // FK chain with WebNode.pageId; integrity enforced in app code.
+    rootNodeId: { type: 'uuid' },
 
     projectId: {
       type: 'uuid',
@@ -51,6 +57,10 @@ export class WebPage extends BaseModel {
       type: 'uuid',
       reference: { table: 'web_themes', field: 'id', onDelete: 'SET NULL' }
     },
+    layoutId: {
+      type: 'uuid',
+      reference: { table: 'web_layouts', field: 'id', onDelete: 'SET NULL' }
+    },
     companyId: {
       type: 'uuid',
       reference: { table: 'companies', field: 'id', onDelete: 'SET NULL' }
@@ -69,6 +79,7 @@ export class WebPage extends BaseModel {
     project: { type: 'belongsTo', model: 'WebProject', foreignKey: 'projectId' },
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },
     theme: { type: 'belongsTo', model: 'WebTheme', foreignKey: 'themeId' },
+    layout: { type: 'belongsTo', model: 'WebLayout', foreignKey: 'layoutId' },
     headerNav: { type: 'belongsTo', model: 'WebNavigation', foreignKey: 'headerNavId' },
     footerNav: { type: 'belongsTo', model: 'WebNavigation', foreignKey: 'footerNavId' }
   }

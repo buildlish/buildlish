@@ -61,6 +61,9 @@ interface Attachment {
   mimeType: string
   createdAt: string
   createdBy?: any
+  /** Time-limited signed URL — no JWT in the URL. */
+  downloadUrl?: string
+  downloadUrlExpiresAt?: number
 }
 
 interface ActivityItem {
@@ -198,34 +201,41 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
   const fetchAttachments = async () => {
     try {
       const endpoint = modelToEndpoint(model)
-      const res = await fetch(`/api/data/attachments?domain=${encodeURIComponent(JSON.stringify([['model', '=', endpoint], ['recordId', '=', recordId]]))}`, {
+      // Attachment.model.ts uses Odoo-style `resModel` / `resId` for
+      // the polymorphic owner, not `model` / `recordId`. Sending the
+      // wrong column names made every form 500 on this call.
+      const res = await fetch(`/api/data/attachments?domain=${encodeURIComponent(JSON.stringify([['resModel', '=', endpoint], ['resId', '=', recordId]]))}`, {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (res.ok) {
         const result = await res.json()
-        setAttachments(result.data || [])
+        // Map API row shape (fileSize/fileName/created_at) onto the
+        // sidebar's Attachment interface so size / filename render
+        // instead of showing "NaN MB".
+        const rows: any[] = result.data || []
+        const items: Attachment[] = rows.map((r) => ({
+          id: r.id,
+          name: r.name ?? r.fileName ?? '',
+          filename: r.fileName ?? r.filename ?? '',
+          size: Number(r.fileSize ?? r.size ?? 0),
+          mimeType: r.mimeType ?? '',
+          createdAt: r.created_at ?? r.createdAt ?? '',
+          createdBy: r.created_by,
+          downloadUrl: r.downloadUrl,
+          downloadUrlExpiresAt: r.downloadUrlExpiresAt,
+        }))
+        setAttachments(items)
       }
     } catch {}
   }
 
   const fetchActivities = async () => {
-    try {
-      const endpoint = modelToEndpoint(model)
-      const res = await fetch(`/api/data/audit_logs?domain=${encodeURIComponent(JSON.stringify([['tableName', '=', endpoint], ['recordId', '=', recordId]]))}&limit=20&orderBy=${encodeURIComponent(JSON.stringify([{ field: 'createdAt', direction: 'desc' }]))}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      if (res.ok) {
-        const result = await res.json()
-        setActivities((result.data || []).map((log: any) => ({
-          id: log.id,
-          type: log.action || 'update',
-          description: `${log.action || 'Modified'} record`,
-          user: log.userId,
-          timestamp: log.createdAt,
-          changes: log.changes,
-        })))
-      }
-    } catch {}
+    // audit_logs table is created by AuditLogger via raw SQL (snake_case
+    // columns) without a corresponding BaseModel class, so the auto-API
+    // route doesn't exist and /api/data/audit_logs 404s every time.
+    // Skip the fetch entirely until a proper AuditLog model + endpoint
+    // ships — empty activities is the same UX as "no entries yet".
+    setActivities([])
   }
 
   const handleAddTag = () => {
@@ -262,8 +272,11 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
     for (const file of Array.from(files)) {
       const formData = new FormData()
       formData.append('file', file)
-      formData.append('model', modelToEndpoint(model))
-      formData.append('recordId', recordId)
+      // Match upload handler's expected field names (resModel/resId);
+      // sending `model`/`recordId` saved attachments with null owner refs,
+      // so they never appeared in the sidebar list afterward.
+      formData.append('resModel', modelToEndpoint(model))
+      formData.append('resId', recordId)
 
       try {
         const res = await fetch('/api/v1/attachments/upload', {
@@ -546,7 +559,17 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
                       </div>
                       <button
                         className="opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => window.open(`/api/v1/attachments/${att.id}/download`, '_blank')}
+                        onClick={async () => {
+                          // Ask for a fresh signed URL — list-embedded ones
+                          // may have expired by the time of click.
+                          const res = await fetch(`/api/v1/attachments/${att.id}/url`, {
+                            headers: { Authorization: `Bearer ${token}` },
+                          })
+                          if (!res.ok) return
+                          const body = await res.json()
+                          const target = body?.data?.downloadUrl
+                          if (target) window.open(target, '_blank')
+                        }}
                       >
                         <ExternalLink className="h-3 w-3 text-muted-foreground" />
                       </button>

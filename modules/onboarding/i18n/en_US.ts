@@ -1,0 +1,25 @@
+export default {
+  'onboarding.menu.root': 'Onboarding',
+  'onboarding.menu.consult': 'Talk to the consultant',
+  'onboarding.menu.profiles': 'Business profiles',
+  'onboarding.menu.plans': 'Configuration plans',
+  'onboarding.menu.recipes': 'Recipes',
+  'onboarding.menu.tours': 'UI tours',
+  'onboarding.menu.sessions': 'Sessions',
+
+  'onboarding.phase.greeting': 'Greeting',
+  'onboarding.phase.discovery': 'Discovery',
+  'onboarding.phase.deep_dive': 'Deep dive',
+  'onboarding.phase.recipe_match': 'Matching recipe',
+  'onboarding.phase.plan_review': 'Plan review',
+  'onboarding.phase.provisioning': 'Provisioning',
+  'onboarding.phase.tour': 'Guided tour',
+  'onboarding.phase.complete': 'Complete',
+
+  'onboarding.plan.status.draft': 'Draft',
+  'onboarding.plan.status.applied': 'Applied',
+  'onboarding.plan.status.failed': 'Failed',
+  'onboarding.plan.action.approve': 'Approve & apply',
+  'onboarding.plan.action.cancel': 'Cancel',
+  'onboarding.plan.action.replan': 'Replan',
+}

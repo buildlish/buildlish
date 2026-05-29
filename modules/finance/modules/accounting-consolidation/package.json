@@ -1,0 +1,11 @@
+{
+  "name": "@buildlish/module-accounting-consolidation",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-accounting": "workspace:*"
+  }
+}

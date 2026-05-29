@@ -22,7 +22,10 @@ export * from './workflow'
 export * from './addon/AddonLoader'
 export * from './websocket'
 export * from './module/ModuleLoader'
+export * from './module/ModuleBackup'
+export * from './module/ModuleMigrationRunner'
 export * from './module/validation'
+export * from './version'
 export * from './reporting'
 export * from './graphql'
 export * from './service'
@@ -33,13 +36,15 @@ export * from './webhooks'
 export * from './webrtc'
 export * from './soap'
 export * from './jsonrpc'
+export * from './mosaic'
+export * from './composer'
 
 // Context Engine — cross-module relationship graph and context providers
 export { ContextGraph, ContextProviderRegistry, ContextCache } from './context'
 export type { GraphEdge, GraphNode, ContextSection, ContextProviderFn, DeclarativeContextProvider } from './context'
 
 // MCP Server — auto-generates AI-accessible resources, tools, and prompts from ModelRegistry
-export { MCPServer, createMCPRouter, mcpNotify } from './mcp'
+export { MCPServer, createMCPRouter, mcpNotify, registerModuleAuthoringTools } from './mcp'
 export type { MCPResource, MCPTool, MCPPrompt, MCPToolResult } from './mcp'
 
 // Agent Graph — multi-agent runtime with StateGraph, Router, and specialized agents

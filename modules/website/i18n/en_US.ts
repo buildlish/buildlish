@@ -14,6 +14,153 @@ export default {
   'website.menu.submissions': 'Submissions',
   'website.menu.configuration': 'Configuration',
   'website.menu.domains': 'Domains',
+  'website.menu.studio': 'Studio',
+  'website.menu.nodes': 'Nodes',
+  'website.menu.symbols': 'Symbols',
+  'website.menu.style_tokens': 'Style Tokens',
+  'website.menu.classes': 'CSS Classes',
+  'website.menu.breakpoints': 'Breakpoints',
+
+  // ── WebNode ──
+  'website.field.node_type': 'Node Type',
+  'website.field.tag': 'HTML Tag',
+  'website.field.text_content': 'Text Content',
+  'website.field.parent': 'Parent',
+  'website.field.symbol_owner': 'Symbol Owner',
+  'website.field.instance_of': 'Instance Of',
+  'website.field.data_source': 'Data Source',
+  'website.field.classes': 'Classes',
+  'website.field.styles': 'Styles',
+  'website.field.props': 'Props',
+  'website.field.bindings': 'Data Bindings',
+  'website.field.slots': 'Slot Fills',
+  'website.field.conditions': 'Conditions',
+  'website.field.interactions': 'Interactions',
+  'website.field.hidden': 'Hidden',
+  'website.field.locked': 'Locked',
+  'website.field.legacy_block_code': 'Legacy Block Code',
+  'website.field.root_node': 'Root Node',
+  'website.group.tree_position': 'Position',
+  'website.group.tree_component': 'Component',
+  'website.group.tree_content': 'Content',
+  'website.group.classes': 'Classes',
+  'website.group.inline_styles': 'Inline Styles',
+  'website.group.element_props': 'Element Props',
+  'website.group.slot_fills': 'Slot Fills',
+  'website.group.conditional_render': 'Conditional Render',
+
+  // ── WebSymbol ──
+  'website.field.symbol_type': 'Symbol Type',
+  'website.group.typed_props': 'Typed Prop Schema',
+
+  // ── WebStyleToken ──
+  'website.field.token_type': 'Token Type',
+  'website.field.token_value': 'Value',
+  'website.group.token_value': 'Value',
+  'website.group.token_scope': 'Where this token lives',
+
+  // ── WebClass ──
+  'website.field.inherits_from': 'Inherits From',
+  'website.group.breakpoint_styles': 'Per-Breakpoint Styles',
+
+  // ── WebBreakpoint ──
+  'website.field.min_width': 'Min Width (px)',
+  'website.field.max_width': 'Max Width (px)',
+
+  // ── Phase 2 menus ──
+  'website.menu.growth': 'Growth',
+  'website.menu.funnels': 'Funnels',
+  'website.menu.funnel_steps': 'Funnel Steps',
+  'website.menu.automations': 'Automations',
+  'website.menu.deploy': 'Deploy',
+  'website.menu.deployments': 'Deployments',
+  'website.menu.layouts': 'Layouts',
+  'website.menu.routes': 'Routes',
+  'website.menu.code_components': 'Code Components',
+  'website.menu.data_sources': 'Data Sources',
+  'website.menu.ai_generations': 'AI Generations',
+
+  // ── WebLayout ──
+  'website.field.parent_layout': 'Parent Layout',
+
+  // ── WebRoute ──
+  'website.field.path': 'URL Path',
+  'website.field.method': 'HTTP Method',
+  'website.field.route_type': 'Route Type',
+  'website.field.collection_model': 'Collection Model',
+  'website.field.collection_slug_field': 'Slug Field',
+  'website.field.collection_filter': 'Collection Filter',
+  'website.field.redirect_target': 'Redirect/Rewrite Target',
+  'website.field.status_code': 'HTTP Status',
+  'website.field.specificity': 'Priority',
+  'website.field.middleware': 'Middleware',
+  'website.field.caching': 'Cache Strategy',
+  'website.field.cache_ttl': 'Cache TTL (s)',
+  'website.field.is_active': 'Active',
+
+  // ── WebCodeComponent ──
+  'website.field.language': 'Language',
+  'website.field.runtime': 'Runtime',
+  'website.field.source_code': 'Source Code',
+  'website.field.compiled_js': 'Compiled JS',
+  'website.field.source_hash': 'Source Hash',
+  'website.field.imports': 'Allowed Imports',
+
+  // ── WebDataSource ──
+  'website.field.source_type': 'Source Type',
+  'website.field.model_name': 'Model Name',
+  'website.field.endpoint': 'Endpoint URL',
+  'website.field.query': 'Query',
+  'website.field.select_fields': 'Select Fields',
+  'website.field.order_by': 'Order By',
+  'website.field.limit': 'Limit',
+  'website.field.variables': 'Variables',
+  'website.field.access_level': 'Access Level',
+
+  // ── WebFunnel / WebFunnelStep ──
+  'website.field.funnel_type': 'Funnel Type',
+  'website.field.goal': 'Goal Event',
+  'website.field.variants': 'Variants',
+  'website.field.session_schema': 'Session Schema',
+  'website.field.completion_redirect': 'Completion Redirect',
+  'website.field.step_type': 'Step Type',
+  'website.field.on_success': 'On Success',
+  'website.field.on_skip': 'On Skip',
+  'website.field.on_abandon': 'On Abandon',
+  'website.field.variant_weight': 'Variant Weight',
+
+  // ── WebAutomation ──
+  'website.field.trigger_type': 'Trigger Type',
+  'website.field.trigger_config': 'Trigger Config',
+  'website.field.actions': 'Action Graph',
+  'website.field.run_count': 'Runs',
+  'website.field.error_count': 'Errors',
+  'website.field.last_run_at': 'Last Run',
+
+  // ── WebDeployment ──
+  'website.field.deploy_target': 'Deploy Target',
+  'website.field.version': 'Version',
+  'website.field.snapshot': 'Snapshot',
+  'website.field.build_url': 'Build URL',
+  'website.field.public_url': 'Public URL',
+  'website.field.artifact_url': 'Artifact URL',
+  'website.field.build_log': 'Build Log',
+  'website.field.started_at': 'Started At',
+  'website.field.finished_at': 'Finished At',
+
+  // ── WebAIGeneration ──
+  'website.field.ai_kind': 'Kind',
+  'website.field.prompt': 'Prompt',
+  'website.field.context_summary': 'Context Summary',
+  'website.field.provider': 'Provider',
+  'website.field.model': 'Model',
+  'website.field.raw_response': 'Raw Response',
+  'website.field.output': 'Output',
+  'website.field.prompt_tokens': 'Prompt Tokens',
+  'website.field.completion_tokens': 'Completion Tokens',
+  'website.field.total_tokens': 'Total Tokens',
+  'website.field.cost_usd': 'Cost (USD)',
+  'website.field.latency_ms': 'Latency (ms)',
 
   // ── WebProject ──
   'website.field.name': 'Name',

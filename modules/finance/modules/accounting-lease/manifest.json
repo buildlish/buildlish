@@ -1,0 +1,23 @@
+{
+  "name": "Lease Accounting",
+  "code": "@accounting-lease",
+  "version": "1.0.0",
+  "description": "IFRS 16 / ASC 842 lease accounting. Recognize right-of-use assets and lease liabilities on the balance sheet, amortize with payment schedules, handle remeasurements and modifications. Right-of-use assets reuse the CapitalAsset table (assetKind='right_of_use').",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingLeaseModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting",
+    "accounting-assets"
+  ],
+  "models": [
+    "acc_leases",
+    "acc_lease_schedules",
+    "acc_lease_payments",
+    "acc_lease_modifications"
+  ],
+  "menus_app": "accounting"
+}

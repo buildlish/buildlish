@@ -1,0 +1,25 @@
+export const ar_SA = {
+  'hremp.menu.employees':    'الموظفون',
+  'hremp.menu.directory':    'الدليل',
+  'hremp.menu.all':          'جميع الموظفين',
+  'hremp.menu.organisation': 'الهيكل التنظيمي',
+  'hremp.menu.departments':  'الأقسام',
+  'hremp.menu.positions':    'المسميات الوظيفية',
+  'hremp.menu.contracts':    'العقود',
+  'hremp.menu.skills':       'المهارات',
+
+  'hremp.state.draft':       'مسودة',
+  'hremp.state.onboarding':  'قيد الانضمام',
+  'hremp.state.active':      'نشط',
+  'hremp.state.on_leave':    'في إجازة',
+  'hremp.state.notice':      'إشعار الاستقالة',
+  'hremp.state.terminated':  'منتهي',
+  'hremp.state.retired':     'متقاعد',
+
+  'hremp.contract.state.draft':             'مسودة',
+  'hremp.contract.state.pending_signature': 'بانتظار التوقيع',
+  'hremp.contract.state.running':           'ساري',
+  'hremp.contract.state.expired':           'منتهي الصلاحية',
+  'hremp.contract.state.terminated':        'منهي',
+  'hremp.contract.state.cancelled':         'ملغي',
+}

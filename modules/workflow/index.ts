@@ -28,6 +28,20 @@ export class WorkflowModule {
       const { WorkflowMCPBridge } = await import('./src/WorkflowMCPBridge.js')
       await WorkflowMCPBridge.registerAll()
 
+      // 5. Resume any executions interrupted by the previous process
+      // crash/restart. Inngest-style durability: each per-node result
+      // was persisted on the way through, so resume picks up at the
+      // first node that didn't complete. Errors are isolated per-run.
+      try {
+        const { WorkflowExecutor } = await import('./src/WorkflowExecutor.js')
+        const stats = await WorkflowExecutor.resumeInterrupted()
+        if (stats.resumed > 0 || stats.failed > 0) {
+          logger.info(`[Workflow] Resumed ${stats.resumed} interrupted execution(s), ${stats.failed} marked failed`)
+        }
+      } catch (resumeErr) {
+        logger.warn('[Workflow] Resume sweep failed; new runs will still work', resumeErr)
+      }
+
       this.initialized = true
       logger.info('[Workflow] Workflow module initialized')
     } catch (error) {

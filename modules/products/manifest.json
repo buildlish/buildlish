@@ -5,6 +5,7 @@
   "description": "Universal product catalog — goods, services, subscriptions, digital. Categories, units of measure, pricelists. The foundation for sales, inventory, and any module that sells something.",
   "category": "Business",
   "system": false,
+  "application": true,
   "moduleClass": "ProductsModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base"],

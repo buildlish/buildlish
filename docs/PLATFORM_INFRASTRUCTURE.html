@@ -1,0 +1,1153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Buildlish Platform — Infrastructure Plan</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --panel: #ffffff;
+    --ink: #0a0a0a;
+    --ink-2: #44403c;
+    --ink-3: #78716c;
+    --line: rgba(10,10,10,0.08);
+    --line-strong: rgba(10,10,10,0.16);
+    --brand-1: #6366f1;
+    --brand-2: #d946ef;
+    --brand-3: #06b6d4;
+    --ok: #16a34a;
+    --warn: #ca8a04;
+    --bad: #dc2626;
+    --code-bg: #0a0a0a;
+    --code-ink: #e7e5e4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Inter", sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); min-height: 100vh; }
+  aside {
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    position: sticky; top: 0; height: 100vh; overflow: auto;
+    padding: 28px 22px;
+  }
+  aside .brand {
+    font-weight: 700; letter-spacing: -0.01em; font-size: 15px;
+    background: linear-gradient(135deg, var(--brand-1), var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  aside .sub { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); margin-top: 4px; }
+  nav { margin-top: 28px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+  nav a { color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 6px; }
+  nav a:hover { background: rgba(10,10,10,0.04); color: var(--ink); }
+  nav .group { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); padding: 14px 10px 4px; }
+  main { padding: 56px 64px; max-width: 1120px; }
+  main > section { margin-bottom: 80px; scroll-margin-top: 32px; }
+  h1 {
+    font-size: 40px; letter-spacing: -0.02em; margin: 0 0 12px;
+    background: linear-gradient(135deg, var(--ink) 30%, var(--brand-1) 75%, var(--brand-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  h2 { font-size: 22px; letter-spacing: -0.01em; margin: 0 0 8px; }
+  h3 { font-size: 16px; letter-spacing: -0.005em; margin: 28px 0 6px; }
+  h4 { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); margin: 18px 0 6px; }
+  p, li { font-size: 14.5px; color: var(--ink-2); }
+  .lede { font-size: 17px; color: var(--ink-2); max-width: 72ch; }
+  .tagline {
+    display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.08em;
+    text-transform: uppercase; color: var(--ink-3); border: 1px solid var(--line); padding: 5px 10px; border-radius: 999px;
+    margin-bottom: 22px;
+  }
+  .tagline::before { content: ''; height: 6px; width: 6px; border-radius: 999px; background: var(--ok); }
+  .panel {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 22px 24px;
+  }
+  .panel + .panel { margin-top: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  @media (max-width: 960px) { .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+  thead th { background: rgba(10,10,10,0.025); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-3); border-top: none; }
+  tbody tr:hover { background: rgba(10,10,10,0.015); }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+  code { background: rgba(10,10,10,0.05); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code-bg); color: var(--code-ink); padding: 16px 18px; border-radius: 10px; overflow: auto; font-size: 12.5px; line-height: 1.55; }
+  .pill { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(10,10,10,0.04); color: var(--ink-2); }
+  .pill.ok   { background: rgba(22,163,74,0.08); color: var(--ok); }
+  .pill.warn { background: rgba(202,138,4,0.10); color: var(--warn); }
+  .pill.bad  { background: rgba(220,38,38,0.08); color: var(--bad); }
+  .pill.info { background: rgba(37,99,235,0.08); color: #2563eb; }
+  .pill.brand { background: rgba(99,102,241,0.10); color: var(--brand-1); }
+  .mermaid {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px 18px; margin: 18px 0; overflow: auto;
+    visibility: hidden; min-height: 80px;
+  }
+  .mermaid.rendered { visibility: visible; min-height: 0; }
+  .mermaid.error {
+    visibility: visible; background: #fee2e2; border-color: #fecaca; color: #7f1d1d;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px;
+    white-space: pre-wrap;
+  }
+  .num {
+    display: inline-flex; align-items: center; justify-content: center; height: 22px; min-width: 22px; padding: 0 6px;
+    border-radius: 6px; background: rgba(99,102,241,0.10); color: var(--brand-1); font-weight: 600; font-size: 11px;
+    margin-right: 8px;
+  }
+  .kpi { font-size: 28px; font-weight: 600; letter-spacing: -0.01em; }
+  .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .legend span { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: rgba(10,10,10,0.05); color: var(--ink-2); }
+  .provider { display: grid; grid-template-columns: 1fr; gap: 16px; }
+  .provider .panel h3 { margin-top: 0; }
+  .provider .panel .row {
+    display: grid; grid-template-columns: 110px 1fr; gap: 8px; font-size: 13px; padding: 6px 0;
+    border-top: 1px solid var(--line);
+  }
+  .provider .panel .row:first-of-type { border-top: none; }
+  .provider .panel .row span:first-child { color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding-top: 2px; }
+  .stamp { display:inline-flex; gap:6px; align-items:center; font-size:11px; padding:3px 8px; border-radius:6px; font-weight:600; }
+  .stamp.s-pick   { background: linear-gradient(135deg, rgba(99,102,241,0.15), rgba(217,70,239,0.15)); color: var(--brand-1); }
+  .stamp.s-watch  { background: rgba(202,138,4,0.10); color: var(--warn); }
+  .stamp.s-later  { background: rgba(10,10,10,0.05); color: var(--ink-3); }
+  hr { border: none; border-top: 1px solid var(--line); margin: 32px 0; }
+  footer { margin-top: 64px; font-size: 12px; color: var(--ink-3); border-top: 1px solid var(--line); padding-top: 18px; }
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside>
+  <div class="brand">Buildlish · Infrastructure</div>
+  <div class="sub">Provider plan + growth roadmap</div>
+
+  <nav>
+    <div class="group">Recommendation</div>
+    <a href="#tldr">TL;DR</a>
+    <a href="#inventory">1 · Infrastructure inventory</a>
+    <a href="#separation">2 · Buildlish vs customer infra</a>
+
+    <div class="group">Providers</div>
+    <a href="#hetzner">3 · Hetzner</a>
+    <a href="#cloudflare">4 · Cloudflare</a>
+    <a href="#do">5 · DigitalOcean</a>
+    <a href="#aws">6 · AWS</a>
+    <a href="#gcp">7 · GCP</a>
+    <a href="#fly">8 · Fly.io</a>
+    <a href="#render">9 · Render / Railway</a>
+    <a href="#dbproviders">10 · Postgres providers</a>
+    <a href="#matrix">11 · Comparison matrix</a>
+
+    <div class="group">Growth phases</div>
+    <a href="#phase0">Phase 0 · 0–10 customers</a>
+    <a href="#phase1">Phase 1 · 10–100</a>
+    <a href="#phase2">Phase 2 · 100–1k</a>
+    <a href="#phase3">Phase 3 · 1k+</a>
+    <a href="#byoc">Phase 4 · BYOC / enterprise</a>
+
+    <div class="group">Operations</div>
+    <a href="#network">12 · Network topology</a>
+    <a href="#data">13 · Data &amp; backups</a>
+    <a href="#obs">14 · Observability</a>
+    <a href="#iac">15 · IaC &amp; deploys</a>
+    <a href="#cost">16 · Cost projections</a>
+    <a href="#migration">17 · Provider migration</a>
+    <a href="#checklist">18 · Implementation checklist</a>
+  </nav>
+</aside>
+
+<main>
+
+<span class="tagline">buildlish · infrastructure v1</span>
+
+<h1>Infrastructure Plan</h1>
+<p class="lede">
+  What hardware, services, and providers Buildlish needs at each scale stage,
+  how Buildlish-owned infra stays cleanly separated from customer-owned
+  workloads, and how to grow from <em>one VPS in week one</em> to
+  <em>multi-region with BYOC enterprise tenants</em> without rewriting it.
+</p>
+
+<div class="grid-3" style="margin-top: 28px;">
+  <div class="panel">
+    <div class="kpi-label">Bootstrap monthly</div>
+    <div class="kpi">~$60</div>
+    <p>Phase 0: one Hetzner box + Cloudflare + R2 + a managed Postgres. Lasts to ~10 active customers.</p>
+  </div>
+  <div class="panel">
+    <div class="kpi-label">Recommended stack</div>
+    <div class="kpi">Hetzner + CF + R2</div>
+    <p>Hetzner Cloud for compute, Cloudflare for edge, R2 for storage, Neon (or self-host) for Postgres.</p>
+  </div>
+  <div class="panel">
+    <div class="kpi-label">Portable to</div>
+    <div class="kpi">Any K8s</div>
+    <p>Everything is Docker + Postgres + S3-compatible. No provider lock-in beyond DNS.</p>
+  </div>
+</div>
+
+<!-- ───────────────────────────────────────────── TL;DR -->
+<section id="tldr">
+  <h2>TL;DR</h2>
+  <h3>The recommendation</h3>
+  <ol>
+    <li><strong>Start on Hetzner Cloud + Cloudflare + R2.</strong> Best price/performance for European-priced compute, no egress fees on Cloudflare R2 (game-changer for a SaaS that streams views and logs), and a free-tier-friendly edge that gives you DDoS protection, DNS, and TLS termination on day one.</li>
+    <li><strong>Stay portable.</strong> Run everything as Docker containers behind a thin orchestrator. Postgres on a managed provider (Neon) for the first year — we don't need to be Postgres SREs while we're still finding product-market fit.</li>
+    <li><strong>Defer the hyperscaler.</strong> AWS / GCP / Azure are 2–4× the cost of Hetzner for raw compute and 50–100× the cost on egress. Only move workloads there when (a) a customer wants BYOC in their AWS account, or (b) compliance forces a region we can't get cleanly on Hetzner.</li>
+    <li><strong>Separate planes from day one.</strong> Buildlish's control plane and the customer runtimes are different Docker networks, different Postgres roles, different log channels — even when they share one host. Renting a second box later is then a config flip, not a rewrite.</li>
+  </ol>
+  <h3>What you do NOT need at the start</h3>
+  <ul>
+    <li>Kubernetes. Docker Compose handles &lt;10 customers and ~3 hosts cleanly. Move to K3s or managed K8s at Phase 2.</li>
+    <li>Multi-region. One region until you have a paying customer in another.</li>
+    <li>Your own Postgres operator. Use Neon / Supabase / Crunchy. Self-host at scale only when the bill stops making sense.</li>
+    <li>A service mesh, Kafka, Cassandra, ElasticSearch. Loki for logs, Postgres for data, NATS for queues — pick those when they're load-bearing, not before.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 1 · Inventory -->
+<section id="inventory">
+  <h2><span class="num">01</span>Infrastructure inventory</h2>
+  <p>What pieces actually exist, regardless of who hosts them.</p>
+
+  <table>
+    <thead>
+      <tr><th>Layer</th><th>What it does</th><th>Bootstrap form</th><th>Scale form</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Edge / CDN / DNS / TLS</td><td>Public entry. Cache, DDoS, TLS termination, WAF.</td><td>Cloudflare (free)</td><td>Cloudflare Pro/Biz, multi-region</td></tr>
+      <tr><td>Router</td><td>Host → environment mapping. Custom domain TLS via ACME.</td><td>Caddy single-binary</td><td>Caddy fleet / Traefik on K8s</td></tr>
+      <tr><td>Control plane (app.buildlish.com)</td><td>Console UI + BFF + auth.</td><td>Next.js on the box</td><td>Next.js on 2+ nodes behind LB</td></tr>
+      <tr><td>Platform API</td><td>CRUD over platform_* tables.</td><td>Express on the box</td><td>Replicas, regional</td></tr>
+      <tr><td>Orchestrator</td><td>Provisions schemas + runtimes, rolls deploys.</td><td>Single Node.js process</td><td>Leader-elected via NATS</td></tr>
+      <tr><td>Tenant runtimes</td><td>One container per environment (dedicated/isolated tiers) or pool (shared).</td><td>Docker containers on the box</td><td>K3s/K8s; HPA on CPU + queue</td></tr>
+      <tr><td>Control-plane Postgres</td><td>platform_* tables, sessions, audit.</td><td>Neon (free)</td><td>Self-host or AWS RDS multi-AZ</td></tr>
+      <tr><td>Tenant Postgres pool</td><td>schema-per-environment.</td><td>One Neon DB</td><td>Sharded pools, dedicated clusters for big tenants</td></tr>
+      <tr><td>Object storage</td><td>Attachments, build artifacts, exports, backups.</td><td>Cloudflare R2 (no egress)</td><td>R2 + per-region replication</td></tr>
+      <tr><td>Container registry</td><td>Runtime images.</td><td>GHCR (free, public)</td><td>GHCR private or self-host Harbor</td></tr>
+      <tr><td>Queue / pub-sub</td><td>Deploy jobs, metering events, webhooks.</td><td>Redis on the box</td><td>NATS JetStream cluster</td></tr>
+      <tr><td>Cache</td><td>Sessions, persona lookups, host→env map.</td><td>Redis on the box</td><td>Redis Cluster / KeyDB</td></tr>
+      <tr><td>Logs</td><td>App + runtime + access logs.</td><td>Loki (single-binary)</td><td>Loki S3-backed + Grafana</td></tr>
+      <tr><td>Metrics</td><td>RPS, p95, DB conns, queue depth.</td><td>Prometheus single node</td><td>VictoriaMetrics cluster</td></tr>
+      <tr><td>Traces</td><td>End-to-end request traces.</td><td>Tempo single node</td><td>Tempo + S3 backend</td></tr>
+      <tr><td>Email transactional</td><td>Invites, magic links, billing.</td><td>Postmark or Resend</td><td>Same; consider SES for cost at volume</td></tr>
+      <tr><td>Billing</td><td>Subscriptions, usage records, invoices.</td><td>Stripe</td><td>Stripe + own metering aggregator</td></tr>
+      <tr><td>Secrets</td><td>Per-env credentials, API keys, signing keys.</td><td>SOPS in git + .env on box</td><td>HashiCorp Vault or cloud KMS</td></tr>
+      <tr><td>Backups</td><td>PITR for Postgres, snapshots for object store.</td><td>Provider-managed (Neon, R2)</td><td>Off-provider replicas (DR posture)</td></tr>
+      <tr><td>Background jobs &amp; schedules</td><td>Durable, retryable, scheduled work for every module.</td><td>Trigger.dev self-host (Apache 2.0)</td><td>Trigger.dev + dedicated worker pool</td></tr>
+      <tr><td>LLM gateway</td><td>Unified API across providers; caching, fallback, budgets, per-tenant virtual keys.</td><td>LiteLLM Proxy self-host (MIT)</td><td>LiteLLM HA + per-region instance</td></tr>
+      <tr><td>LLM observability</td><td>Traces, evals, prompt versioning, cost dashboards.</td><td>Langfuse self-host (MIT)</td><td>Langfuse + ClickHouse cluster</td></tr>
+      <tr><td>Agent framework</td><td>In-process agent / tool / memory abstractions.</td><td>Mastra + Vercel AI SDK (Apache 2.0)</td><td>Same; runs inside Trigger.dev workers for durability</td></tr>
+      <tr><td>Customer automations</td><td>Customer-built "when X, do Y" flows; embedded visual builder.</td><td>Activepieces self-host (MIT)</td><td>Activepieces + dedicated worker pool</td></tr>
+      <tr><td>Accounting ledger</td><td>Double-entry transactional ledger powering invoicing &amp; accounting modules.</td><td>Tigerbeetle single replica (Apache 2.0)</td><td>Tigerbeetle 3- or 5-node replicated cluster</td></tr>
+    </tbody>
+  </table>
+
+  <p style="margin-top:14px">
+    The last six rows are detailed in their own document — see
+    <a href="./PLATFORM_OSS_STACK.html"><code>docs/PLATFORM_OSS_STACK.html</code></a>:
+    why each one was picked, license analysis, self-host docker-compose, and per-service resource budget.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 2 · Separation -->
+<section id="separation">
+  <h2><span class="num">02</span>Buildlish infra vs customer infra</h2>
+  <p>
+    Hard rule: Buildlish-owned services and customer-owned workloads never share a Postgres role, a Docker
+    network, or a log channel — <em>even on the same host</em>. This is the property that lets us host on one
+    cheap box at first and rent a second box later without code changes.
+  </p>
+
+  <div class="mermaid">
+flowchart TB
+  subgraph BL[Buildlish-owned plane]
+    direction TB
+    APP[app.buildlish.com<br/>Next.js]
+    PAPI[Platform API<br/>Express]
+    ORCH[Orchestrator]
+    PCTRL[(Postgres role: platform<br/>schema: platform_*)]
+    METR[Metering + billing<br/>Stripe]
+    OBS[Loki + Prom + Tempo]
+    REG[Container registry]
+  end
+
+  subgraph CUST[Customer-owned plane]
+    direction TB
+    R1[runtime: acme-prod]
+    R2[runtime: acme-staging]
+    R3[runtime: beta-dev]
+    PTEN[(Postgres role: tenant_acme<br/>schema: acme_prod, acme_staging)]
+    PTEN2[(Postgres role: tenant_beta<br/>schema: beta_dev)]
+    OBJ[(Object store prefix<br/>tenant_id/{env}/...)]
+  end
+
+  ROUTE[Router · public edge]
+  ROUTE --> APP
+  ROUTE --> R1
+  ROUTE --> R2
+  ROUTE --> R3
+
+  ORCH -->|provision + deploy| R1
+  ORCH -->|provision + deploy| R2
+  ORCH -->|provision + deploy| R3
+  ORCH --> PTEN
+  ORCH --> PTEN2
+  R1 --> PTEN
+  R2 --> PTEN
+  R3 --> PTEN2
+  R1 --> OBJ
+  R2 --> OBJ
+  R3 --> OBJ
+  R1 -. logs .-> OBS
+  R2 -. logs .-> OBS
+  R3 -. logs .-> OBS
+
+  classDef bl   fill:#eef2ff,stroke:#6366f1,color:#1e1b4b;
+  classDef cust fill:#ecfeff,stroke:#06b6d4,color:#083344;
+  classDef edge fill:#fef2f7,stroke:#d946ef,color:#581c52;
+  class APP,PAPI,ORCH,PCTRL,METR,OBS,REG bl
+  class R1,R2,R3,PTEN,PTEN2,OBJ cust
+  class ROUTE edge
+  </div>
+
+  <h3>How the separation is enforced</h3>
+  <table>
+    <thead><tr><th>Layer</th><th>Buildlish plane</th><th>Customer plane</th><th>Enforcement</th></tr></thead>
+    <tbody>
+      <tr><td>Postgres</td><td>Role <code>platform</code>, owns <code>platform_*</code> tables</td><td>One role per tenant, owns its env schemas</td><td>PG GRANTs. <code>SET ROLE</code> per request in tenant runtimes.</td></tr>
+      <tr><td>Docker network</td><td><code>buildlish_ctrl</code></td><td><code>buildlish_tenant_{id}</code></td><td>Separate Compose / K8s namespaces. No cross-net DNS.</td></tr>
+      <tr><td>Filesystem</td><td>R2 bucket <code>buildlish-platform</code></td><td>R2 bucket <code>buildlish-tenants</code> + prefix <code>{tenantId}/{envId}/</code></td><td>IAM keys scoped per prefix; runtime gets only its prefix.</td></tr>
+      <tr><td>Secrets</td><td>SOPS-encrypted in repo</td><td>Per-env, injected as env vars at container spawn</td><td>Orchestrator is the only thing that reads tenant secrets.</td></tr>
+      <tr><td>Logs</td><td>Stream <code>plane=buildlish</code></td><td>Stream <code>plane=tenant tenant_id={…} env_id={…}</code></td><td>Loki labels. Customer dashboards filter by labels.</td></tr>
+      <tr><td>Metrics</td><td>Series prefixed <code>buildlish_*</code></td><td>Series prefixed <code>tenant_{id}_*</code></td><td>Prom scrape configs target separate endpoints.</td></tr>
+      <tr><td>Billing</td><td>Cost of running the platform — internal P&amp;L</td><td>Usage records → invoice line items via Stripe</td><td>Aggregator only emits usage rows for the customer plane.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Why this matters early</h3>
+  <ul>
+    <li><strong>Day 1 you're on one host.</strong> The separation is logical (PG roles, Docker nets, R2 prefixes). It costs nothing extra.</li>
+    <li><strong>Day 90 you rent a second host for tenants only.</strong> Move the customer-plane Docker networks across. The Buildlish plane keeps running. No code touched.</li>
+    <li><strong>Day 365 a customer wants BYOC.</strong> You run the tenant plane in their AWS account. The Buildlish plane stays where it is and the orchestrator talks to their runtime over a private link. Same code path.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── 3 · Hetzner -->
+<section id="hetzner">
+  <h2><span class="num">03</span>Hetzner</h2>
+  <p><span class="stamp s-pick">★ Recommended bootstrap + Phase 2</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>Hetzner Cloud / Dedicated · Falkenstein, Nuremberg, Helsinki, Ashburn, Hillsboro, Singapore</h3>
+    <div class="row"><span>Strength</span><span>Lowest cost per CPU/RAM in the industry. Very fast SSDs. Predictable flat pricing. Free 20 TB/mo egress per VPS. EU-based (good for data residency in Europe).</span></div>
+    <div class="row"><span>Weakness</span><span>No managed Postgres or Redis. No serverless. Limited regions (no India, no LatAm yet). Support is by ticket, not white-glove.</span></div>
+    <div class="row"><span>Use for</span><span>Compute (Cloud VPS for control plane, Dedicated for big tenants), object storage (Hetzner Storage Box) for archive only, NOT for object store hot path.</span></div>
+    <div class="row"><span>Pricing snapshot</span><span>
+      Cloud CPX31 (4 vCPU AMD, 8 GB, 160 GB NVMe): <code>€15.59/mo</code><br>
+      Cloud CCX23 (4 dedicated vCPU, 16 GB, 160 GB NVMe): <code>€31.90/mo</code><br>
+      Dedicated AX42 (6 cores Ryzen 5, 64 GB, 2×512 GB NVMe): <code>€42/mo + €40 setup</code><br>
+      Dedicated AX102 (16c/32t Ryzen 9, 128 GB, 2×1.92 TB NVMe): <code>€115/mo</code><br>
+      Egress: <code>free up to 20 TB/mo per VPS, then €1/TB</code>
+    </span></div>
+    <div class="row"><span>SLA</span><span>99.9% Cloud, no formal SLA on Dedicated (single-server is your job to HA).</span></div>
+    <div class="row"><span>Compliance</span><span>ISO 27001, GDPR. No SOC 2 attestation, no HIPAA. (Mitigate with Hetzner-on-Vault BYOC for regulated tenants.)</span></div>
+  </div></div>
+</section>
+
+<!-- ───────────────────────────────────────────── 4 · Cloudflare -->
+<section id="cloudflare">
+  <h2><span class="num">04</span>Cloudflare</h2>
+  <p><span class="stamp s-pick">★ Recommended edge + storage from day 1</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>Cloudflare · global edge</h3>
+    <div class="row"><span>Strength</span><span>275+ PoPs, free DDoS protection, free DNS, free TLS, free CDN, generous free Workers (100k req/day), and — critically — <strong>R2 has zero egress fees</strong>. Cache rules + Page Rules let you offload massive read traffic.</span></div>
+    <div class="row"><span>Weakness</span><span>Workers run V8 isolates with limited APIs (no Node), so server-side rendering for our existing Next.js console needs another origin. Postgres connectivity from Workers is awkward (use Hyperdrive).</span></div>
+    <div class="row"><span>Use for</span><span>DNS, TLS termination at edge, WAF + DDoS, R2 object storage, Pages for the marketing site, Turnstile for sign-up captcha, Email Routing for support inbox, optionally Workers as the host-aware router.</span></div>
+    <div class="row"><span>Pricing snapshot</span><span>
+      DNS / CDN / TLS / DDoS: <code>free</code><br>
+      Pro plan (advanced WAF, image opt): <code>$25/mo</code><br>
+      R2 storage: <code>$0.015/GB-mo</code> · class A ops <code>$4.50/M</code> · <strong>egress: $0</strong><br>
+      Workers: 10M req/mo <code>$5</code> · Hyperdrive (PG connection pooler): <code>free</code> on Workers Paid<br>
+      Turnstile: <code>free</code> · Pages: <code>free + 500 builds/mo</code>
+    </span></div>
+    <div class="row"><span>SLA</span><span>100% uptime SLA on Enterprise; 99.9% on lower tiers.</span></div>
+    <div class="row"><span>Compliance</span><span>SOC 2 Type II, ISO 27001/27018, PCI DSS, FedRAMP Moderate, HIPAA on Enterprise.</span></div>
+  </div></div>
+
+  <p style="margin-top: 12px;">
+    Note on egress: a customer streaming a 5 MB dashboard view 1,000 times/day from R2 costs you literally
+    nothing. From S3 in <em>us-east-1</em> it's $0.45/day at $0.09/GB. <strong>Across hundreds of tenants that
+    delta is the difference between Free tier being viable and not.</strong>
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 5 · DO -->
+<section id="do">
+  <h2><span class="num">05</span>DigitalOcean</h2>
+  <p><span class="stamp s-watch">Reasonable Phase 1 alternative</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>DigitalOcean · 15 regions worldwide</h3>
+    <div class="row"><span>Strength</span><span>Predictable pricing, great managed Postgres + Redis + Kafka, simple UI, App Platform for serverless-ish workloads, K8s (DOKS) at $12/mo control plane. Better US/India/Asia coverage than Hetzner.</span></div>
+    <div class="row"><span>Weakness</span><span>2–3× pricier than Hetzner for raw compute. Egress at $0.01/GB after 1 TB. Object storage (Spaces) is older S3-compat that charges egress.</span></div>
+    <div class="row"><span>Use for</span><span>Operate in regions Hetzner doesn't cover (BLR, BOM, SYD, LON when needed). Managed Postgres if Neon doesn't fit.</span></div>
+    <div class="row"><span>Pricing snapshot</span><span>
+      Droplet 4 vCPU/8 GB/160 GB: <code>$48/mo</code> (regular) · <code>$84/mo</code> (premium AMD)<br>
+      DOKS: <code>$12/mo</code> control plane + node pool<br>
+      Managed Postgres 1 vCPU/1 GB: <code>$15/mo</code> · 2 vCPU/4 GB: <code>$60/mo</code><br>
+      Spaces: <code>$5/mo</code> for 250 GB + 1 TB egress
+    </span></div>
+    <div class="row"><span>Compliance</span><span>SOC 2/3, ISO 27001, PCI DSS, HIPAA (Premium support tier).</span></div>
+  </div></div>
+</section>
+
+<!-- ───────────────────────────────────────────── 6 · AWS -->
+<section id="aws">
+  <h2><span class="num">06</span>AWS</h2>
+  <p><span class="stamp s-later">Phase 3+ or BYOC only</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>Amazon Web Services · 33 regions, 100+ AZs</h3>
+    <div class="row"><span>Strength</span><span>Every service you could name. Best regional coverage. Required for enterprise BYOC. Strongest compliance stack (FedRAMP High, HIPAA, etc).</span></div>
+    <div class="row"><span>Weakness</span><span>Egregious egress ($0.09/GB then sliding scale) is poison for a SaaS that streams. Pricing is non-trivial to predict. Operationally heavy — IAM, VPC, SGs, NACLs are full-time work.</span></div>
+    <div class="row"><span>Use for</span><span>(a) BYOC tenants who want their workload in their AWS account; (b) when a customer needs an AWS-specific region; (c) RDS multi-AZ Postgres at scale; (d) compliance perimeters that need AWS Artifact paperwork.</span></div>
+    <div class="row"><span>Pricing snapshot (us-east-1)</span><span>
+      EC2 t3.large (2 vCPU, 8 GB): <code>~$60/mo</code> on-demand · <code>~$37/mo</code> with 1-yr no-upfront RI<br>
+      EKS control plane: <code>$73/mo</code> + nodes + Load Balancer ($16+/mo)<br>
+      RDS Postgres db.t3.medium (2 vCPU, 4 GB), Multi-AZ: <code>~$150/mo</code> + storage<br>
+      S3 standard: <code>$0.023/GB-mo</code> · egress: <code>$0.09/GB</code> (sliding)<br>
+      Data transfer between AZs in the same region: <code>$0.01/GB each way</code>
+    </span></div>
+    <div class="row"><span>SLA</span><span>99.99% on most managed services (Multi-AZ).</span></div>
+    <div class="row"><span>Compliance</span><span>SOC 1/2/3, ISO, PCI, HIPAA, FedRAMP High, IRAP, C5 — most complete in industry.</span></div>
+  </div></div>
+</section>
+
+<!-- ───────────────────────────────────────────── 7 · GCP -->
+<section id="gcp">
+  <h2><span class="num">07</span>Google Cloud</h2>
+  <p><span class="stamp s-later">Strong alternative to AWS</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>Google Cloud Platform · 40 regions</h3>
+    <div class="row"><span>Strength</span><span>Best networking (Andromeda), Cloud Run is excellent for stateless containers with cold-start &lt; 200 ms, BigQuery if you ever want a warehouse, Spanner if you ever truly outgrow Postgres. Egress is slightly cheaper than AWS.</span></div>
+    <div class="row"><span>Weakness</span><span>Smaller ecosystem than AWS, still expensive vs Hetzner, less compliance breadth than AWS.</span></div>
+    <div class="row"><span>Use for</span><span>Cloud Run as the runtime substrate when we want serverless scale-to-zero; GKE Autopilot at scale; BYOC for customers on GCP; CloudSQL for managed Postgres if AlloyDB feels overkill.</span></div>
+    <div class="row"><span>Pricing snapshot</span><span>
+      Cloud Run: <code>$0.00002400/vCPU-s</code> · scales to zero · free 2M req/mo<br>
+      e2-standard-2 VM: <code>~$48/mo</code><br>
+      CloudSQL Postgres 2 vCPU/7.5 GB HA: <code>~$235/mo</code><br>
+      Cloud Storage egress: <code>$0.08/GB</code> in NA
+    </span></div>
+  </div></div>
+</section>
+
+<!-- ───────────────────────────────────────────── 8 · Fly -->
+<section id="fly">
+  <h2><span class="num">08</span>Fly.io</h2>
+  <p><span class="stamp s-watch">Tempting for tenant runtimes — has risks</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>Fly.io · 35 regions, Firecracker VMs</h3>
+    <div class="row"><span>Strength</span><span>Per-tenant VM provisioning in &lt;1 s via Machines API — a perfect shape for "spin up an isolated runtime for this customer in their region". Built-in anycast routing solves the host-router problem for free. Postgres clusters are a few clicks. Generous free tier (3 shared-cpu-1x VMs).</span></div>
+    <div class="row"><span>Weakness</span><span>Had 2022–2023 reliability incidents that left a long memory; better now but still single-vendor for runtime + DB + network. No formal SLA on lower plans. Egress at $0.02/GB after 100 GB.</span></div>
+    <div class="row"><span>Use for</span><span>The Phase 1–2 tenant runtime substrate if we don't want to operate K8s ourselves. Worth a pilot — could replace "Hetzner box + Docker" with no operational burden.</span></div>
+    <div class="row"><span>Pricing snapshot</span><span>
+      shared-cpu-1x 256 MB: <code>~$1.94/mo</code><br>
+      shared-cpu-2x 4 GB: <code>~$31/mo</code><br>
+      performance-2x 4 GB: <code>~$62/mo</code><br>
+      Postgres cluster (2× shared-cpu-1x): <code>~$10/mo</code><br>
+      Egress: 100 GB free, then <code>$0.02/GB</code> (most regions)
+    </span></div>
+  </div></div>
+</section>
+
+<!-- ───────────────────────────────────────────── 9 · Render/Railway -->
+<section id="render">
+  <h2><span class="num">09</span>Render / Railway</h2>
+  <p><span class="stamp s-later">Convenient but expensive at our scale</span></p>
+
+  <div class="provider"><div class="panel">
+    <h3>Render &amp; Railway · managed PaaS</h3>
+    <div class="row"><span>Strength</span><span>Push-to-deploy git workflow, managed Postgres + Redis, predictable simple UI. Excellent for teams that want zero ops.</span></div>
+    <div class="row"><span>Weakness</span><span>3–5× the cost of Hetzner for equivalent compute. Egress is metered. Limited control over runtime networking, which becomes painful for a multi-tenant orchestrator.</span></div>
+    <div class="row"><span>Use for</span><span>The marketing site (buildlish.com) if Cloudflare Pages isn't enough. Not the tenant fleet — too expensive.</span></div>
+  </div></div>
+</section>
+
+<!-- ───────────────────────────────────────────── 10 · DB providers -->
+<section id="dbproviders">
+  <h2><span class="num">10</span>Postgres providers</h2>
+  <p>Where the tenant database lives is the single highest-leverage decision in the whole infra plan.</p>
+
+  <div class="grid-3">
+    <div class="panel">
+      <h3>Neon <span class="stamp s-pick">Pick</span></h3>
+      <p>Serverless Postgres with branching and scale-to-zero. Native multi-tenancy via projects+databases. Free tier covers ~10 small tenants.</p>
+      <ul>
+        <li>Storage decoupled from compute</li>
+        <li>Branch a DB in seconds — perfect for preview envs</li>
+        <li>$19/mo Pro · usage-priced compute + storage</li>
+        <li>AWS regions only (us-east-2, eu-central-1, ap-southeast-1, …)</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Supabase</h3>
+      <p>Excellent DX, hosted PG + Realtime + Auth + Storage. We don't need their auth or storage, but the PG layer is solid.</p>
+      <ul>
+        <li>Pro $25/mo per project</li>
+        <li>Connection limits on smaller tiers — needs PgBouncer / Supavisor</li>
+        <li>Self-hosting option exists</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Crunchy Bridge</h3>
+      <p>Postgres specialists, no opinion-layer on top. HA + PITR + replicas first-class.</p>
+      <ul>
+        <li>$0.04/hr (~$30/mo) entry tier</li>
+        <li>Cross-cloud (AWS / Azure / GCP)</li>
+        <li>SOC 2, HIPAA available</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Self-host on Hetzner</h3>
+      <p>Zalando postgres-operator on K3s, or just a dedicated AX42 box. Cheapest, full control.</p>
+      <ul>
+        <li>~$45/mo per dedicated box, can host hundreds of tenant schemas</li>
+        <li>You operate it — PITR, replicas, failover, upgrades</li>
+        <li>Worth doing at Phase 2 when bills cross ~$1000/mo on managed</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>AWS RDS / Aurora</h3>
+      <p>Battle-tested. Required for some BYOC tenants.</p>
+      <ul>
+        <li>Aurora Serverless v2: scales 0.5–128 ACUs, ~$0.12/ACU-hr</li>
+        <li>RDS Multi-AZ doubles cost vs single-AZ</li>
+        <li>Most expensive but most contractually solid</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Tembo / Xata / Turso</h3>
+      <p>Interesting newer entrants. Watch but don't bet the company on them yet.</p>
+    </div>
+  </div>
+
+  <h3>Recommendation</h3>
+  <p>
+    <strong>Phase 0–1: Neon Pro.</strong> Branch-per-preview-env is genuinely useful and the bill stays under
+    $100/mo for tens of tenants. <strong>Phase 2+: self-host on Hetzner</strong> using a dedicated AX102
+    (€115/mo) running Patroni or Stolon. Migrate tenants in waves, blue/green per environment. Keep Neon for
+    preview envs since branching there is unbeatable.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 11 · Matrix -->
+<section id="matrix">
+  <h2><span class="num">11</span>Comparison matrix</h2>
+  <p>Same workload (4 vCPU / 8 GB / 100 GB SSD / 1 TB egress / month) across providers, to a first approximation.</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Provider</th>
+        <th>Compute</th>
+        <th>Egress (1 TB)</th>
+        <th>Managed PG</th>
+        <th>Object store (100 GB + 1 TB egress)</th>
+        <th>Free-tier value</th>
+        <th>Buildlish fit</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Hetzner</td><td>€15</td><td>free</td><td>—</td><td>~€5 (Storage Box)</td><td>limited</td><td class="pill ok">★ bootstrap</td></tr>
+      <tr><td>Cloudflare</td><td>Workers $5/10M req</td><td>$0 (R2)</td><td>via Hyperdrive</td><td>$1.50 + $0</td><td>very high</td><td class="pill ok">★ edge + storage</td></tr>
+      <tr><td>DigitalOcean</td><td>$48</td><td>~$10</td><td>$15+</td><td>$5 + ~$10</td><td>moderate</td><td class="pill info">Phase 1 alt</td></tr>
+      <tr><td>Fly.io</td><td>$31–62</td><td>$0–18</td><td>$10+</td><td>via R2/S3</td><td>3 micro VMs</td><td class="pill info">Watch</td></tr>
+      <tr><td>Render</td><td>$85</td><td>metered</td><td>$25+</td><td>via S3</td><td>low</td><td class="pill warn">Pricey</td></tr>
+      <tr><td>AWS</td><td>$60 + LB</td><td>$90</td><td>$150+ (Multi-AZ)</td><td>$2.30 + $90</td><td>12-mo trial</td><td class="pill warn">BYOC only</td></tr>
+      <tr><td>GCP</td><td>$48</td><td>$80</td><td>$235+</td><td>$2 + $80</td><td>$300 credit</td><td class="pill warn">BYOC only</td></tr>
+    </tbody>
+  </table>
+
+  <p style="margin-top: 12px;">
+    Reading the table: <strong>Hetzner + Cloudflare</strong> sits at roughly 5–10× cheaper than AWS or GCP for the
+    same shape of workload, primarily because of the egress story. The trade is regional coverage and
+    enterprise-grade compliance paperwork — both of which we don't need until we have a customer asking
+    for them.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── Phase 0 -->
+<section id="phase0">
+  <h2><span class="num">P0</span>Phase 0 · 0–10 customers (week 1 → month 3)</h2>
+  <p class="lede">One Hetzner box, Docker Compose, Cloudflare in front. Built to fit on a free tier where possible.</p>
+
+  <div class="mermaid">
+flowchart LR
+  USER[Customers] --> CF[Cloudflare<br/>DNS + TLS + WAF + CDN]
+  CF -->|*.buildlish.app<br/>app.buildlish.com| BOX[Hetzner CCX23<br/>4 vCPU · 16 GB · 160 GB]
+
+  subgraph BOX_NET[Docker on the box]
+    CADDY[Caddy router]
+    APP[Next.js · app.buildlish.com]
+    PAPI[Platform API]
+    ORCH[Orchestrator]
+    R1[runtime: acme-dev]
+    R2[runtime: beta-dev]
+    RED[(Redis)]
+  end
+  BOX --> CADDY
+  CADDY --> APP
+  CADDY --> R1
+  CADDY --> R2
+  APP --> PAPI
+  PAPI --> NEON[(Neon Postgres<br/>platform + tenants)]
+  R1 --> NEON
+  R2 --> NEON
+  ORCH --> NEON
+  R1 --> R2OBJ[(R2 object store)]
+  R2 --> R2OBJ
+  ORCH --> R2OBJ
+  APP --> POSTM[Postmark · email]
+  PAPI --> STRIPE[Stripe · billing]
+  </div>
+
+  <h3>What you provision</h3>
+  <table>
+    <thead><tr><th>Item</th><th>Provider</th><th>Cost / mo</th></tr></thead>
+    <tbody>
+      <tr><td>Hetzner CCX23 (4 vCPU dedicated, 16 GB)</td><td>Hetzner</td><td>€32 (~$35)</td></tr>
+      <tr><td>Postgres (Neon Pro)</td><td>Neon</td><td>$19 + small usage</td></tr>
+      <tr><td>R2 (50 GB + ops)</td><td>Cloudflare</td><td>~$1</td></tr>
+      <tr><td>DNS / CDN / TLS / DDoS</td><td>Cloudflare</td><td>free</td></tr>
+      <tr><td>Email (Postmark Starter)</td><td>Postmark</td><td>$15</td></tr>
+      <tr><td>Stripe (per-transaction)</td><td>Stripe</td><td>2.9% + 30¢</td></tr>
+      <tr><td>Domain</td><td>any registrar</td><td>~$1</td></tr>
+      <tr><td>Container registry (GHCR private)</td><td>GitHub</td><td>free up to 500 MB</td></tr>
+      <tr><td>Observability (Grafana Cloud free tier)</td><td>Grafana</td><td>free (50 GB logs)</td></tr>
+      <tr><td><strong>Total</strong></td><td></td><td><strong>~$70/mo + Stripe %</strong></td></tr>
+    </tbody>
+  </table>
+
+  <h3>Operational shape</h3>
+  <ul>
+    <li>Everything is one <code>docker-compose.yml</code>. <code>caddy</code> sits in front with on-demand TLS for custom domains.</li>
+    <li>Tenant runtimes are Docker containers with a label <code>tenant=…</code> and a Postgres role per tenant.</li>
+    <li>Backups: Neon does PITR; R2 has 30-day deletion grace.</li>
+    <li>Deploys: GH Actions → GHCR → SSH into box → <code>docker compose pull &amp;&amp; up -d</code>. Orchestrator handles tenant runtime rollouts itself.</li>
+  </ul>
+
+  <h3>When to leave Phase 0</h3>
+  <p>Any of: <span class="pill warn">box CPU regularly &gt; 70%</span> · <span class="pill warn">10+ paying customers</span> · <span class="pill warn">first uptime incident</span> · <span class="pill warn">customer asks for staging environment</span>.</p>
+</section>
+
+<!-- ───────────────────────────────────────────── Phase 1 -->
+<section id="phase1">
+  <h2><span class="num">P1</span>Phase 1 · 10–100 customers</h2>
+  <p class="lede">Three Hetzner boxes, K3s, Neon still managed. Same code, more nodes.</p>
+
+  <div class="mermaid">
+flowchart TB
+  CF[Cloudflare · global edge]
+  CF --> LB[Hetzner LB · €5/mo]
+  LB --> N1[Node A · CCX33<br/>control plane pods]
+  LB --> N2[Node B · CCX33<br/>tenant runtime pods]
+  LB --> N3[Node C · CCX33<br/>tenant runtime pods]
+
+  subgraph K3S[K3s cluster across A/B/C]
+    direction TB
+    NS_BL[namespace: buildlish<br/>app, papi, orch, redis, loki, prom]
+    NS_T1[namespace: tenant-acme<br/>runtimes for acme]
+    NS_T2[namespace: tenant-beta<br/>runtimes for beta]
+    NSN[…namespaces…]
+  end
+
+  N1 -.-> NS_BL
+  N2 -.-> NS_T1
+  N3 -.-> NS_T2
+
+  NS_BL --> NEON[(Neon Postgres<br/>platform + small tenants)]
+  NS_T1 --> NEON
+  NS_T2 --> NEON
+  NS_T1 --> R2[(R2 object store)]
+  NS_T2 --> R2
+  </div>
+
+  <h3>What changes</h3>
+  <ul>
+    <li>Three Hetzner CCX33 nodes (8 vCPU, 32 GB each) running K3s. ~€85 × 3 = €255/mo. Roll a node without taking traffic down.</li>
+    <li>Hetzner Load Balancer in front (€5/mo) handling TLS for <code>*.buildlish.app</code> with the platform wildcard cert; Caddy on each node still terminates custom-domain TLS via ACME.</li>
+    <li>Namespace-per-tenant in K8s gives us network policies, resource quotas, and a clean "delete tenant" operation.</li>
+    <li>Loki + Prom + Tempo move from Grafana Cloud free tier to a self-hosted single-node Grafana stack (~€20/mo storage on R2 backend).</li>
+    <li>Redis becomes a small dedicated Hetzner Cloud CX21 (€5/mo) instead of an in-cluster pod, so it survives node reboots.</li>
+    <li>NATS replaces in-process job queue; 3-node JetStream cluster on the K3s nodes themselves.</li>
+  </ul>
+
+  <h3>Monthly bill</h3>
+  <table>
+    <tbody>
+      <tr><td>3× Hetzner CCX33</td><td>~€255</td></tr>
+      <tr><td>1× Hetzner CCX23 (OSS services node — Trigger / LiteLLM / Langfuse / Activepieces / Tigerbeetle)</td><td>~€32</td></tr>
+      <tr><td>Hetzner LB</td><td>€5</td></tr>
+      <tr><td>Hetzner Cloud CX21 (Redis)</td><td>€5</td></tr>
+      <tr><td>Hetzner Storage Box 1 TB (Loki + Tempo)</td><td>€11</td></tr>
+      <tr><td>Neon Pro + usage</td><td>~$50–150</td></tr>
+      <tr><td>R2 (200 GB + ops)</td><td>~$5</td></tr>
+      <tr><td>Cloudflare Pro</td><td>$25</td></tr>
+      <tr><td>Postmark Starter</td><td>$15</td></tr>
+      <tr><td>Sentry Team</td><td>$26</td></tr>
+      <tr><td><strong>Total</strong></td><td><strong>~$465–570/mo</strong></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ───────────────────────────────────────────── Phase 2 -->
+<section id="phase2">
+  <h2><span class="num">P2</span>Phase 2 · 100–1000 customers</h2>
+  <p class="lede">Pool nodes, dedicated nodes, self-hosted Postgres. Still one region.</p>
+
+  <div class="mermaid">
+flowchart TB
+  CF[Cloudflare]
+  CF --> LB[Hetzner LB · TCP+HTTP]
+
+  subgraph CTRL[Control plane · 2 nodes]
+    N1[CCX33 · control-A]
+    N2[CCX33 · control-B]
+  end
+
+  subgraph TPOOL[Shared tenant pool · 4 nodes, HPA]
+    P1[CCX43 · pool-A]
+    P2[CCX43 · pool-B]
+    P3[CCX43 · pool-C]
+    P4[CCX43 · pool-D]
+  end
+
+  subgraph TDED[Dedicated tenant runtimes · 2+ nodes]
+    D1[CCX43 · dedicated-A]
+    D2[CCX43 · dedicated-B]
+  end
+
+  subgraph DB[Postgres tier]
+    PGA[(AX102 · pg-primary)]
+    PGB[(AX102 · pg-replica + standby)]
+    PGC[(AX42 · barman + WAL archive)]
+  end
+
+  LB --> N1
+  LB --> N2
+  LB --> P1
+  LB --> P2
+  LB --> P3
+  LB --> P4
+  LB --> D1
+  LB --> D2
+
+  N1 --> PGA
+  N2 --> PGA
+  P1 --> PGA
+  P2 --> PGA
+  P3 --> PGA
+  P4 --> PGA
+  D1 --> PGA
+  D2 --> PGA
+  PGA <-->|stream| PGB
+  PGA --> PGC
+
+  P1 & P2 & P3 & P4 & D1 & D2 --> R2[(R2 object store<br/>per-tenant prefix)]
+  </div>
+
+  <h3>What changes</h3>
+  <ul>
+    <li><strong>Self-hosted Postgres</strong>. AX102 primary + AX102 hot standby + AX42 barman/WAL archive. Cost: €115 + €115 + €42 = ~€272/mo. Replaces a Neon bill that's by now ~$800+/mo.</li>
+    <li><strong>Schema bin-packing</strong>: an aggregator script that places tenant schemas on the cluster pool, splits a pool when it crosses ~200 tenants or ~500 GB.</li>
+    <li><strong>HPA-driven autoscaling</strong> on the shared tenant pool. Dedicated runtimes get a fixed 2 replicas + rolling deploys.</li>
+    <li><strong>Object-store tiering</strong>: hot in R2, cold (&gt;90 days) into a Hetzner Storage Box that we expose via a tiny S3 gateway. Cuts the R2 bill in half once usage exceeds 1 TB.</li>
+    <li><strong>Backup posture</strong>: WAL shipped to R2 every 60s, full base every 24h, retained 30 days. Tested restore monthly.</li>
+  </ul>
+
+  <h3>Monthly bill (one region, ~500 active environments)</h3>
+  <table>
+    <tbody>
+      <tr><td>2× CCX33 control plane</td><td>~€170</td></tr>
+      <tr><td>4× CCX43 tenant pool</td><td>~€340</td></tr>
+      <tr><td>2× CCX43 dedicated runtimes</td><td>~€170</td></tr>
+      <tr><td>AX102 + AX102 + AX42 Postgres tier</td><td>~€272</td></tr>
+      <tr><td>R2 (5 TB hot)</td><td>~$75</td></tr>
+      <tr><td>Cloudflare Pro + Workers</td><td>$30</td></tr>
+      <tr><td>Email (Postmark Pro)</td><td>$50</td></tr>
+      <tr><td>Misc (monitoring SaaS, on-call rotation)</td><td>$100</td></tr>
+      <tr><td><strong>Total</strong></td><td><strong>~$1,200–1,500/mo</strong></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ───────────────────────────────────────────── Phase 3 -->
+<section id="phase3">
+  <h2><span class="num">P3</span>Phase 3 · 1000+ customers, multi-region</h2>
+  <p class="lede">Replicate the Phase 2 stack per region. Cloudflare routes the user to the nearest one.</p>
+
+  <div class="mermaid">
+flowchart TB
+  USER[Global users] --> CF[Cloudflare anycast<br/>geo-aware routing]
+
+  subgraph EU[EU region · Falkenstein]
+    EU_LB[LB] --> EU_K[K3s 8 nodes]
+    EU_K --> EU_PG[(PG cluster · primary)]
+  end
+  subgraph US[US region · Ashburn]
+    US_LB[LB] --> US_K[K3s 8 nodes]
+    US_K --> US_PG[(PG cluster · primary)]
+  end
+  subgraph SG[APAC region · Singapore]
+    SG_LB[LB] --> SG_K[K3s 8 nodes]
+    SG_K --> SG_PG[(PG cluster · primary)]
+  end
+
+  CF --> EU_LB
+  CF --> US_LB
+  CF --> SG_LB
+
+  EU_PG -.async logical replication.-> US_PG
+  US_PG -.-> SG_PG
+  EU_K --> R2[(R2 global<br/>+ per-region replication)]
+  US_K --> R2
+  SG_K --> R2
+  </div>
+
+  <h3>Design rules</h3>
+  <ul>
+    <li>Each region is <strong>fully self-sufficient</strong>. Customers are anchored to a region at create-time (their data lives there).</li>
+    <li>Cross-region logical replication of <em>control-plane</em> tables only (workspaces, environments, billing) — keeps signed-in UX consistent globally without leaking tenant data across regions.</li>
+    <li>R2 is already global, so artifacts and customer files are reachable everywhere at zero egress.</li>
+    <li>Failover within a region: hot Postgres standby + 2 K8s zones inside Falkenstein/Ashburn.</li>
+    <li>Cross-region failover: rare. We accept a several-minute window of read-only mode if a whole region drops.</li>
+  </ul>
+</section>
+
+<!-- ───────────────────────────────────────────── BYOC -->
+<section id="byoc">
+  <h2><span class="num">P4</span>Phase 4 · BYOC for enterprise</h2>
+  <p class="lede">A tenant runs the runtime in <em>their</em> AWS / GCP / Azure account; we still operate it.</p>
+
+  <div class="mermaid">
+flowchart LR
+  subgraph BL[Buildlish-owned control plane · Hetzner]
+    APP[app.buildlish.com]
+    PAPI[Platform API]
+    ORCH[Orchestrator]
+    REG[Registry]
+  end
+
+  subgraph CUSTAWS[Customer's AWS account · us-east-1]
+    direction TB
+    EKS[EKS cluster]
+    RDS[(RDS Postgres · their KMS)]
+    S3[(S3 bucket · their KMS)]
+    PRIV[PrivateLink endpoint]
+  end
+
+  ORCH -->|terraform apply| EKS
+  ORCH -->|deploy + migrate| RDS
+  ORCH -. push artifacts .-> REG
+  EKS --> RDS
+  EKS --> S3
+  ORCH <-- mTLS over PrivateLink --> PRIV
+  PRIV --> EKS
+  </div>
+
+  <h3>How it works</h3>
+  <ul>
+    <li>Customer grants an IAM role + cross-account trust to a Buildlish AWS principal. Orchestrator assumes it.</li>
+    <li>Terraform plan is generated per environment and applied into the customer's account; they can review every change first.</li>
+    <li>The customer's runtime pulls Buildlish runtime images from our private registry over PrivateLink.</li>
+    <li>Logs/metrics stream to <em>their</em> CloudWatch by default; Buildlish only sees control-plane events (deploy, scale, status).</li>
+    <li>Data never leaves their account. Their KMS keys encrypt RDS + S3 + secrets.</li>
+  </ul>
+
+  <h3>What it costs them (and us)</h3>
+  <ul>
+    <li>Customer pays for the AWS bill directly — they own the account.</li>
+    <li>Buildlish charges a flat BYOC enterprise fee ($500–5000+/mo) for the management plane + SLA.</li>
+    <li>Our marginal cost is near zero — orchestrator + registry traffic only.</li>
+  </ul>
+
+  <p>Same pattern works for GCP (GKE + CloudSQL + Cloud Storage) and Azure (AKS + Postgres Flexible).</p>
+</section>
+
+<!-- ───────────────────────────────────────────── 12 · Network -->
+<section id="network">
+  <h2><span class="num">12</span>Network topology</h2>
+  <p>How a packet from a browser becomes a query against a tenant schema.</p>
+
+  <div class="mermaid">
+sequenceDiagram
+  autonumber
+  participant B as Browser (acme.buildlish.app)
+  participant CF as Cloudflare Edge
+  participant LB as Hetzner LB
+  participant CAD as Caddy router (node)
+  participant POD as Runtime pod (env_prod)
+  participant PG as Postgres (acme_prod schema)
+
+  B->>CF: TLS handshake (CF cert *.buildlish.app)
+  CF->>CF: WAF + cache check
+  CF->>LB: HTTPS (origin)
+  LB->>CAD: route by host header
+  CAD->>POD: HTTP/1.1 + persona, tenant headers
+  POD->>POD: SET ROLE tenant_acme; SET search_path acme_prod
+  POD->>PG: SELECT * FROM sale_orders WHERE …
+  PG-->>POD: rows
+  POD-->>CAD: HTML/JSON
+  CAD-->>LB: response
+  LB-->>CF: response (cacheable if marked)
+  CF-->>B: response + headers
+  </div>
+
+  <p>
+    Custom domains (e.g. <code>app.acmemotors.com</code>) bypass Cloudflare and hit Caddy directly via DNS the
+    customer points at us, so Caddy can do on-demand ACME issuance for them. We can move them behind
+    Cloudflare later via a one-click "proxy through CF" toggle.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 13 · Data -->
+<section id="data">
+  <h2><span class="num">13</span>Data &amp; backups</h2>
+
+  <table>
+    <thead><tr><th>Data class</th><th>Where</th><th>Backup</th><th>Restore RTO/RPO</th></tr></thead>
+    <tbody>
+      <tr><td>Control-plane Postgres (Phase 0–1)</td><td>Neon</td><td>Provider PITR, 7 days</td><td>~10 min / ~0 s</td></tr>
+      <tr><td>Tenant Postgres (Phase 0–1)</td><td>Neon</td><td>Provider PITR, 7 days</td><td>~10 min / ~0 s</td></tr>
+      <tr><td>Postgres (Phase 2+)</td><td>Self-hosted on Hetzner</td><td>WAL → R2 every 60s, base nightly, 30 days</td><td>~30 min / ≤60 s</td></tr>
+      <tr><td>Object storage</td><td>R2 (multi-region by default)</td><td>Versioning + lifecycle</td><td>seconds / 0</td></tr>
+      <tr><td>Container registry</td><td>GHCR (private)</td><td>Image SHAs in deployments table</td><td>rebuild from git</td></tr>
+      <tr><td>Logs / metrics / traces</td><td>R2-backed Loki/Tempo, Prom remote-write</td><td>R2 versioning</td><td>n/a — best-effort</td></tr>
+      <tr><td>Secrets</td><td>SOPS in private git repo + encrypted backup</td><td>git history</td><td>minutes</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Disaster posture</h3>
+  <p>
+    Test the restore monthly. Once a quarter, restore a full Postgres cluster into a new region and run
+    smoke tests. A backup you've never tested is not a backup.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 14 · Obs -->
+<section id="obs">
+  <h2><span class="num">14</span>Observability stack</h2>
+
+  <table>
+    <thead><tr><th>Signal</th><th>Phase 0</th><th>Phase 1–2</th><th>Phase 3</th></tr></thead>
+    <tbody>
+      <tr><td>Logs</td><td>Grafana Cloud free (50 GB)</td><td>Self-hosted Loki on R2</td><td>Loki cluster + R2 + cold archive</td></tr>
+      <tr><td>Metrics</td><td>Grafana Cloud free</td><td>Self-hosted Prometheus single node</td><td>VictoriaMetrics or Mimir cluster</td></tr>
+      <tr><td>Traces</td><td>Grafana Cloud free / Sentry</td><td>Tempo on R2</td><td>Tempo cluster</td></tr>
+      <tr><td>Errors</td><td>Sentry Free</td><td>Sentry Team ($26/mo)</td><td>Sentry Business</td></tr>
+      <tr><td>Uptime</td><td>UptimeRobot free</td><td>BetterStack ($29)</td><td>BetterStack + own status page</td></tr>
+      <tr><td>On-call</td><td>Slack notifications</td><td>incident.io free</td><td>PagerDuty + runbooks</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ───────────────────────────────────────────── 15 · IaC -->
+<section id="iac">
+  <h2><span class="num">15</span>IaC &amp; deploys</h2>
+  <p>Everything Buildlish runs is reproducible from git. Nothing lives only in a UI.</p>
+
+  <h3>Tooling</h3>
+  <ul>
+    <li><strong>Terraform</strong> (or Pulumi) for Hetzner Cloud, Cloudflare DNS, R2 buckets, Neon projects. Tracked in <code>infra/terraform</code>.</li>
+    <li><strong>Helm charts</strong> for control-plane services (<code>buildlish-app</code>, <code>buildlish-papi</code>, <code>buildlish-orchestrator</code>, <code>buildlish-router</code>). Tracked in <code>infra/charts</code>.</li>
+    <li><strong>Argo CD</strong> watches the helm repo and applies. Phase 0 substitutes a GH Actions <code>helm upgrade</code>.</li>
+    <li><strong>SOPS</strong> for secrets (encrypted with age keys; ops engineers each have their own).</li>
+    <li><strong>Renovate</strong> on dependencies including base images.</li>
+  </ul>
+
+  <h3>Bootstrap from zero</h3>
+  <pre><code># 1. terraform — provision the Hetzner project, R2 buckets, CF DNS
+cd infra/terraform &amp;&amp; terraform apply
+
+# 2. k3sup — install k3s onto the boxes
+k3sup install --ip $A --user root
+k3sup join     --ip $B --server-ip $A --user root
+
+# 3. argo — bootstrap GitOps
+kubectl apply -f infra/argo/bootstrap.yaml
+
+# 4. argo pulls every chart from infra/charts/{app,papi,orch,router}
+# 5. orchestrator picks up platform_* rows and provisions tenant runtimes
+</code></pre>
+</section>
+
+<!-- ───────────────────────────────────────────── 16 · Cost -->
+<section id="cost">
+  <h2><span class="num">16</span>Cost projections</h2>
+  <p>Approximate infra spend per phase, before any revenue.</p>
+
+  <div class="grid-4">
+    <div class="panel"><div class="kpi-label">Phase 0</div><div class="kpi">~$70</div><p>One box. 0–10 active customers.</p></div>
+    <div class="panel"><div class="kpi-label">Phase 1</div><div class="kpi">~$500</div><p>3 nodes, K3s, Neon. 10–100.</p></div>
+    <div class="panel"><div class="kpi-label">Phase 2</div><div class="kpi">~$1.3k</div><p>Self-host PG, pools + dedicated. 100–1000.</p></div>
+    <div class="panel"><div class="kpi-label">Phase 3</div><div class="kpi">~$5–8k</div><p>3 regions, multi-AZ. 1000+.</p></div>
+  </div>
+
+  <h3>Unit economics</h3>
+  <p>
+    At Phase 2 the average compute+DB+storage cost per active customer is roughly <strong>$2–4/mo</strong>.
+    Even on the $29/mo Starter plan that's a healthy gross margin. <strong>Egress cost is the variable that
+    breaks the model</strong> on AWS/GCP — keeping it on Cloudflare R2 is what makes the Starter plan viable.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 17 · Migration -->
+<section id="migration">
+  <h2><span class="num">17</span>Provider migration playbook</h2>
+  <p>If we ever need to leave Hetzner — or add a second provider in parallel — here's the order of operations.</p>
+
+  <ol>
+    <li><strong>Stand up the new region</strong> with the same Helm charts (control plane) and orchestrator binary. Empty.</li>
+    <li><strong>Migrate object storage</strong> first. R2 is already global, so this is often a no-op.</li>
+    <li><strong>Stand up a Postgres replica</strong> in the new region. Stream WAL until lag &lt; 2 s.</li>
+    <li><strong>Promote the new region</strong> for newly-created customers (route via Cloudflare geo rules).</li>
+    <li><strong>Move existing tenants in waves</strong>: pause their runtime, switch their <code>platform_environments.region</code>, redeploy, unpause. Per-tenant downtime: ~30 s.</li>
+    <li><strong>Decommission</strong> the old region after the last tenant is migrated.</li>
+  </ol>
+
+  <p>
+    Because the platform model treats <code>region</code> as a per-environment attribute, this is data work
+    plus a deploy — not a rewrite.
+  </p>
+</section>
+
+<!-- ───────────────────────────────────────────── 18 · Checklist -->
+<section id="checklist">
+  <h2><span class="num">18</span>Implementation checklist</h2>
+  <p>What to actually do, in order, for Phase 0.</p>
+
+  <ol>
+    <li>Register <code>buildlish.com</code>, <code>buildlish.app</code>, <code>buildlish.dev</code> with one registrar (e.g. Cloudflare Registrar).</li>
+    <li>Move DNS to Cloudflare. Turn on DNSSEC. Enable Universal SSL + HTTP/3.</li>
+    <li>Create R2 buckets: <code>buildlish-platform</code>, <code>buildlish-tenants</code>, <code>buildlish-artifacts</code>. Scoped API tokens for each.</li>
+    <li>Provision one Hetzner Cloud CCX23 (4 vCPU / 16 GB / 160 GB) in Falkenstein. Install Docker + Caddy + a small SSH bastion config.</li>
+    <li>Sign up for Neon Pro. Create one project; one branch for control plane, branches per tenant.</li>
+    <li>Set up Postmark (or Resend) for transactional email. Create sender for <code>noreply@buildlish.com</code>.</li>
+    <li>Set up Stripe in test mode. Wire webhooks to <code>orchestrator</code>.</li>
+    <li>Create GH org. Enable GHCR for the runtime image. Wire CI to push on tag.</li>
+    <li>Bootstrap the repo with Terraform configs for Cloudflare DNS + R2 + Hetzner instances.</li>
+    <li>Bring up <code>docker-compose.yml</code> on the box. Caddy proxies <code>app.buildlish.com</code> to the Next.js container and <code>*.buildlish.app</code> to the router container.</li>
+    <li>Sign up internally. Create the first workspace. Verify a tenant runtime gets provisioned end-to-end.</li>
+    <li>Set up Grafana Cloud free for logs + uptime + Sentry for errors.</li>
+    <li>Write a one-page runbook: "What to do if the box dies" (Hetzner snapshot restore, Cloudflare TTL, Neon failover).</li>
+    <li>Onboard the first 3 friendly customers. Watch CPU + memory + Postgres connections. Plan for Phase 1.</li>
+  </ol>
+</section>
+
+<footer>
+  Buildlish · Infrastructure plan v1 · pair-companion to <code>docs/PLATFORM_ARCHITECTURE.html</code>.
+</footer>
+
+</main>
+</div>
+
+<!--
+  Same hardened mermaid loader as PLATFORM_ARCHITECTURE.html.
+  UMD build via <script src> so file:// works; <br/> → \n preserved
+  via innerHTML read; HTML entities decoded; common indentation dedented.
+-->
+<script>
+  function decodeEntities(s) {
+    var ta = document.createElement('textarea');
+    ta.innerHTML = s;
+    return ta.value;
+  }
+  function dedentMermaidBlocks() {
+    document.querySelectorAll('.mermaid').forEach(function (el) {
+      var html = el.innerHTML || '';
+      html = html.replace(/<br\s*\/?>/gi, '\\n');
+      html = html.replace(/<[^>]+>/g, '');
+      var raw = decodeEntities(html).replace(/^\n+/, '').replace(/\s+$/, '');
+      var lines = raw.split('\n');
+      var indent = lines
+        .filter(function (l) { return l.trim().length > 0; })
+        .reduce(function (min, l) {
+          var m = l.match(/^( +)/);
+          var n = m ? m[1].length : 0;
+          return n < min ? n : min;
+        }, Infinity);
+      if (indent === Infinity) indent = 0;
+      el.textContent = lines.map(function (l) { return l.slice(indent); }).join('\n');
+    });
+  }
+  function renderAll() {
+    if (!window.mermaid) return;
+    window.mermaid.initialize({
+      startOnLoad: false,
+      securityLevel: 'loose',
+      theme: 'base',
+      themeVariables: {
+        fontFamily: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+        primaryColor: '#eef2ff',
+        primaryTextColor: '#1e1b4b',
+        primaryBorderColor: '#6366f1',
+        lineColor: '#a8a29e',
+        secondaryColor: '#fef2f7',
+        tertiaryColor: '#ecfeff',
+      },
+      sequence: { useMaxWidth: true, mirrorActors: false, actorMargin: 60, boxMargin: 10 },
+      flowchart: { useMaxWidth: true, htmlLabels: true, curve: 'basis' },
+    });
+    dedentMermaidBlocks();
+    document.querySelectorAll('.mermaid').forEach(function (el, i) {
+      var src = el.textContent;
+      var id = 'mmd-' + i + '-' + Math.random().toString(36).slice(2, 8);
+      try {
+        window.mermaid.render(id, src).then(function (out) {
+          el.innerHTML = out.svg;
+          el.classList.add('rendered');
+        }).catch(function (err) { showError(el, src, err); });
+      } catch (err) { showError(el, src, err); }
+    });
+  }
+  function showError(el, src, err) {
+    el.classList.add('error', 'rendered');
+    el.textContent = 'Mermaid render failed:\n' + (err && err.message ? err.message : String(err)) + '\n\n--- Source ---\n' + src;
+  }
+  function loadScript(src, onload, onerror) {
+    var s = document.createElement('script');
+    s.src = src; s.onload = onload; s.onerror = onerror;
+    document.head.appendChild(s);
+  }
+  loadScript(
+    'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js',
+    renderAll,
+    function () {
+      loadScript(
+        'https://unpkg.com/mermaid@11/dist/mermaid.min.js',
+        renderAll,
+        function () {
+          dedentMermaidBlocks();
+          document.querySelectorAll('.mermaid').forEach(function (el) {
+            var pre = document.createElement('pre');
+            pre.textContent = el.textContent;
+            el.replaceWith(pre);
+          });
+        }
+      );
+    }
+  );
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "Consolidation",
+  "code": "@accounting-consolidation",
+  "version": "1.0.0",
+  "description": "Multi-entity consolidation: intercompany matching, currency translation at period rates, equity/proportionate/full consolidation methods, eliminations, and group reports. Built on top of LedgerEntry so consolidation runs read the same source of truth as standalone reports.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingConsolidationModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_consolidation_groups",
+    "acc_consolidation_maps",
+    "acc_intercompany_transactions",
+    "acc_intercompany_eliminations",
+    "acc_consolidation_runs",
+    "acc_fx_translation_rates"
+  ],
+  "menus_app": "accounting"
+}

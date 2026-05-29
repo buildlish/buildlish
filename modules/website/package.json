@@ -11,9 +11,17 @@
   },
   "dependencies": {
     "@buildlish/core": "workspace:*",
+    "@buildlish/module-ai": "workspace:*",
     "next": "^16.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
+  },
+  "optionalDependencies": {
+    "@e2b/code-interpreter": "^1.0.0",
+    "@swc/core": "^1.7.0",
+    "@buildlish/module-jobs": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-secrets": "workspace:*"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.0.0",

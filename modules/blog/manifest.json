@@ -1,0 +1,23 @@
+{
+  "name": "Blog CMS",
+  "code": "blog",
+  "version": "1.0.0",
+  "description": "Content Management System for blog publishing with Pinterest-style features",
+  "author": "Buildlish",
+  "category": "Content",
+  "system": false,
+  "application": true,
+  "moduleClass": "BlogModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base"
+  ],
+  "app": {
+    "icon": "edit",
+    "color": "#e11d48",
+    "sequence": 10,
+    "category": "Content",
+    "description": "Content Management System for blog publishing with Pinterest-style features"
+  },
+  "data": []
+}

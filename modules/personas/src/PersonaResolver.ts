@@ -154,20 +154,25 @@ export class PersonaResolver {
 
   // ── Internals ─────────────────────────────────────────────
 
-  /** Project a User into the synthetic shape DomainEngine evaluates against. */
+  /** Project a User into the synthetic shape DomainEngine evaluates against.
+   *  Must be NESTED ({ user: { type, ... } }) — DomainEngine.evaluate
+   *  splits field paths on '.' and walks the record tree, so a flat
+   *  `'user.type'` key would never resolve. */
   private static userContext(user: UserLike): Record<string, any> {
     return {
-      'user.id':           user.id,
-      'user.email':        user.email,
-      'user.type':         user.type,
-      'user.status':       user.status,
-      'user.companyId':    user.companyId ?? null,
-      'user.departmentId': user.departmentId ?? null,
-      'user.branchId':     user.branchId ?? null,
-      'user.tenantId':     user.tenantId,
-      'user.groups':       user.groups ?? [],
-      'user.permissions':  user.permissions ?? [],
-      'user.metadata':     user.metadata ?? {},
+      user: {
+        id:           user.id,
+        email:        user.email,
+        type:         user.type,
+        status:       user.status,
+        companyId:    user.companyId ?? null,
+        departmentId: user.departmentId ?? null,
+        branchId:     user.branchId ?? null,
+        tenantId:     user.tenantId,
+        groups:       user.groups ?? [],
+        permissions:  user.permissions ?? [],
+        metadata:     user.metadata ?? {},
+      },
     }
   }
 

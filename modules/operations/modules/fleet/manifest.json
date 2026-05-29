@@ -1,0 +1,22 @@
+{
+  "name": "Fleet",
+  "code": "fleet",
+  "version": "1.0.0",
+  "description": "Vehicle + driver master, vehicle ↔ driver assignments, preventive maintenance schedules, on-demand maintenance work orders, fuel logs, odometer readings (manual + telematics), incident reports (accidents/citations), and insurance policy tracking. Owns the canonical Vehicle and Driver records that shipping, manufacturing, and service modules all reference.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "FleetModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "ops_vehicles",
+    "ops_drivers",
+    "ops_vehicle_assignments",
+    "ops_maintenance_schedules",
+    "ops_maintenance_work_orders",
+    "ops_fuel_logs",
+    "ops_odometer_readings",
+    "ops_incident_reports",
+    "ops_fleet_insurance_policies"
+  ]
+}

@@ -1,0 +1,15 @@
+export const ar_SA = {
+  'opsinv.menu.operations':    'العمليات',
+  'opsinv.menu.entries':       'حركات المخزون',
+  'opsinv.menu.moves':         'الحركات',
+  'opsinv.menu.reservations':  'الحجوزات',
+  'opsinv.menu.inventory':     'المخزون',
+  'opsinv.menu.units':         'الوحدات',
+  'opsinv.menu.levels':        'الأرصدة',
+  'opsinv.menu.lots':          'الدفعات',
+  'opsinv.menu.costing':       'طبقات التكلفة',
+  'opsinv.menu.configuration': 'الإعدادات',
+  'opsinv.menu.warehouses':    'المستودعات',
+  'opsinv.menu.locations':     'المواقع',
+  'opsinv.menu.tracking':      'أنواع التتبع',
+}

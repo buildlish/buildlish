@@ -1,0 +1,57 @@
+{
+  "name": "Accounting",
+  "code": "@accounting",
+  "version": "1.0.0",
+  "description": "AI-first, real-time accounting. Multi-dimensional GL with no period-end close required. Every JournalLine carries account+partner+project+department+product+campaign+custom dims for native pivot. Built-in PowerBI/Excel/JSON-RPC export and MCP-served natural-language ledger queries.",
+  "category": "Finance",
+  "system": false,
+  "application": true,
+  "moduleClass": "AccountingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "models": [
+    "acc_accounts",
+    "acc_account_types",
+    "acc_account_purposes",
+    "acc_journals",
+    "acc_journal_entries",
+    "acc_journal_lines",
+    "acc_taxes",
+    "acc_tax_groups",
+    "acc_fiscal_years",
+    "acc_accounting_periods",
+    "acc_bank_statements",
+    "acc_bank_statement_lines",
+    "acc_reconciliations",
+    "acc_analytic_accounts",
+    "acc_currencies_rates",
+    "acc_payment_terms",
+    "acc_fiscal_positions",
+    "acc_invoices",
+    "acc_invoice_lines",
+    "acc_payment_schedule_lines",
+    "acc_payments",
+    "acc_payment_allocations",
+    "acc_followup_actions",
+    "bank_accounts",
+    "acc_ledger_entries",
+    "acc_match_rules",
+    "acc_match_runs"
+  ],
+  "data": [
+    "data/account_types.ts",
+    "data/account_purposes.ts",
+    "data/payment_terms.ts",
+    "data/followup_actions.ts"
+  ],
+  "app": {
+    "icon": "calculator",
+    "color": "#10b981",
+    "sequence": 25,
+    "category": "Finance",
+    "description": "Real-time, AI-first accounting with multi-dimensional GL"
+  }
+}

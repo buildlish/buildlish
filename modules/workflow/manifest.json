@@ -1,21 +1,31 @@
 {
   "name": "Workflow",
   "code": "workflow",
-  "version": "1.0.0",
-  "description": "Visual workflow automation engine with MCP-native AI integration",
+  "version": "2.0.0",
+  "description": "Visual workflow automation engine with dynamic approvals, conditional logic, state-machine enforcement, AI agents, industry templates, and MCP-native integration",
   "category": "Technical",
   "system": false,
+  "application": true,
   "moduleClass": "WorkflowModule",
   "entryPoint": "./index.ts",
   "dependencies": ["cron", "queue"],
   "menus_app": "base",
-  "models": ["workflow_workflows", "workflow_executions", "workflow_node_executions", "workflow_credentials"],
+  "models": [
+    "workflow_workflows",
+    "workflow_executions",
+    "workflow_node_executions",
+    "workflow_credentials",
+    "workflow_approvals",
+    "workflow_audit_events",
+    "workflow_templates"
+  ],
   "app": {
     "icon": "workflow",
     "color": "#8b5cf6",
     "sequence": 35,
     "category": "Technical",
-    "description": "Visual workflow automation — build, trigger, and manage automations with n8n-level power"
+    "description": "Visual workflow automation — build, trigger, approve, and observe automations across every model in your tenant"
   },
+  "data": ["data/templates.ts"],
   "demo": ["data/demo.ts"]
 }

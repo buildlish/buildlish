@@ -3,6 +3,7 @@ import { BaseModel } from '../../model/BaseModel'
 import { ModelRegistry } from '../../model/registry'
 import { TenantContext } from '../../database/tenant'
 import { ApiValidationError, AccessDeniedError } from '../../security/errors'
+import { RemoteService } from '../../service/RemoteService'
 
 /**
  * Resolve the Action model from registry.
@@ -101,6 +102,25 @@ export async function handleAction(modelClass: typeof BaseModel, req: Request) {
             }
           }
         }
+      }
+
+      // Remote dispatch: action is implemented by a foreign-language service
+      // (Python, Go, etc.) registered in ServiceRegistry. Forward the call —
+      // RemoteService handles tenant/user propagation, internal-secret auth,
+      // tracing, circuit breaking. The remote endpoint mirrors the same REST
+      // contract (POST /api/v1/:model/action/:code) so TS and non-TS modules
+      // are call-site identical.
+      if (actionRecord.serviceCode) {
+        const tableName = modelClass.getTableName()
+        const remoteResult = await RemoteService.json<{ success: boolean; data?: any; error?: string }>(
+          actionRecord.serviceCode,
+          'POST',
+          `/api/v1/${tableName}/action/${actionCode}`,
+          { ids, params },
+        )
+        // The remote service returns the canonical envelope already — pass
+        // through unchanged so effects (notification/wizard/redirect) work.
+        return remoteResult
       }
 
       // Resolve method name from action record

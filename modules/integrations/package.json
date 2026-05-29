@@ -1,0 +1,12 @@
+{
+  "name": "@buildlish/module-integrations",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reverse-engineered API integrations — HAR-driven capture, replay, schedule.",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "express": "^4.18.2"
+  }
+}

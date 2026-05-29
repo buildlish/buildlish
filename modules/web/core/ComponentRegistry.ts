@@ -95,6 +95,13 @@ export interface ResolveContext {
    *  Adds a 3rd scope segment so modules can override per persona without
    *  branching at render time. */
   persona?: string
+  /** Active Surface key (admin / portal / website / custom). When set,
+   *  candidateKeys() yields `<base>:surface:<key>` first so a surface
+   *  override beats a persona override beats a model override beats the
+   *  global default. This is how the same engine renders a different
+   *  login screen for the customer portal vs the admin panel without
+   *  per-surface forks of the routing code. */
+  surface?: string
   [key: string]: any
 }
 
@@ -113,9 +120,30 @@ function personaKey(base: string, persona: string, model?: string): string {
   return `${base}:persona:${persona}`
 }
 
+/** Build a surface-scoped key: `<base>:surface:<key>`. Mirrors personaKey. */
+function surfaceKey(base: string, surface: string, model?: string): string {
+  if (model) return `${base}:${model}:surface:${surface}`
+  return `${base}:surface:${surface}`
+}
+
 /** Yield candidate lookup keys for a base key + context, most specific first.
- *  Callers iterate and stop on the first hit. */
+ *  Callers iterate and stop on the first hit.
+ *
+ *  Order (most specific → most generic):
+ *    1. surface + model
+ *    2. surface alone
+ *    3. persona + model
+ *    4. persona alone
+ *    5. model alone
+ *    6. base
+ *
+ *  Surface beats persona because a tenant who has registered a custom
+ *  login for their `portal` surface expects it to render regardless of
+ *  the visitor's persona.
+ */
 function* candidateKeys(base: string, context?: ResolveContext): Generator<string> {
+  if (context?.surface && context?.model) yield surfaceKey(base, context.surface, context.model)
+  if (context?.surface) yield surfaceKey(base, context.surface)
   if (context?.persona && context?.model) yield personaKey(base, context.persona, context.model)
   if (context?.persona) yield personaKey(base, context.persona)
   if (context?.model) yield scopedKey(base, context.model)

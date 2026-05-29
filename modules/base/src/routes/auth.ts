@@ -4,17 +4,38 @@ import { authRateLimit } from '../middleware/auth'
 import { UserPreference } from '../../models/UserPreference.model'
 import { db, config, TenantContext } from '@buildlish/core'
 import { User } from '../../models/User.model'
+import { Company } from '../../models/Company.model'
+import { CompanyTheme } from '../../models/CompanyTheme.model'
 import { z } from 'zod'
 
 const router = Router()
 
-// Setup admin schema
+// Setup admin schema — first-run wizard payload.
+// Creates a Company + active CompanyTheme + admin User atomically.
 const setupAdminSchema = z.object({
+  // Admin user
   username: z.string().min(1, 'Username is required'),
   email: z.string().email('Valid email is required'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
   firstName: z.string().min(1, 'First name is required').default('Admin'),
   lastName: z.string().min(1, 'Last name is required').default('User'),
+
+  // Company
+  companyName: z.string().min(1, 'Company name is required').default('My Company'),
+  companyCode: z.string().min(1).max(20).default('MAIN'),
+
+  // Locale defaults (stored on Company)
+  timezone: z.string().default('UTC'),
+  currency: z.string().default('USD'),
+  language: z.string().default('en_US'),
+
+  // White-label brand (stored on CompanyTheme). All optional — sensible
+  // defaults so deployers who skip branding still get a working install.
+  brandName: z.string().optional(),
+  brandLogoUrl: z.string().optional(),
+  brandLogoDarkUrl: z.string().optional(),
+  brandFaviconUrl: z.string().optional(),
+  brandPrimaryColor: z.string().optional(), // HSL "h s% l%"
 })
 
 // Login schema validation
@@ -108,8 +129,34 @@ router.post('/setup-admin', async (req: Request, res: Response) => {
 
     const data = setupAdminSchema.parse(req.body)
 
-    // Create admin user (password is auto-hashed by User.beforeCreate hook)
-    const admin = await User.create({
+    // 1. Create the Company (the tenant of this install).
+    const company = await Company.create({
+      code: data.companyCode,
+      name: data.companyName,
+      type: 'corporation',
+      status: 'active',
+      timezone: data.timezone,
+    } as any) as any
+
+    // 2. Create an active CompanyTheme carrying the white-label brand.
+    //    All brand fields are optional — if the wizard skipped them the
+    //    theme still exists with the platform defaults baked into the
+    //    schema, and the first /api/auth/brand response is well-formed.
+    await CompanyTheme.create({
+      name: `${data.companyName} brand`,
+      companyId: company.id,
+      isActive: true,
+      mode: 'light',
+      logoUrl: data.brandLogoUrl,
+      logoDarkUrl: data.brandLogoDarkUrl,
+      faviconUrl: data.brandFaviconUrl,
+      primaryColor: data.brandPrimaryColor || '271 76% 40%',
+      metadata: { brandName: data.brandName || data.companyName },
+    } as any)
+
+    // 3. Create admin user linked to the company.
+    //    Password is auto-hashed by User.beforeCreate hook.
+    const admin = await (User.create as any)({
       username: data.username,
       email: data.email,
       password: data.password,
@@ -117,14 +164,16 @@ router.post('/setup-admin', async (req: Request, res: Response) => {
       lastName: data.lastName,
       status: 'active',
       type: 'admin',
+      companyId: company.id,
       roles: ['admin'],
       permissions: ['*'],
-    }, { acl: false })
+    }, { acl: false }) as any
 
     return res.json({
       success: true,
       data: {
-        message: 'Admin user created successfully. You can now log in.',
+        message: 'Setup complete. You can now log in.',
+        company: { id: company.id, name: company.name, code: company.code },
         user: {
           id: admin.id,
           username: admin.username,
@@ -142,6 +191,89 @@ router.post('/setup-admin', async (req: Request, res: Response) => {
         message: error.message
       }
     })
+  }
+})
+
+/**
+ * GET /api/auth/brand
+ * Public — returns the active white-label brand for this install. Used
+ * by the frontend BrandContext to drive <title>, favicon, logo, and CSS
+ * variables before login. Falls back to platform defaults (so a freshly
+ * installed system shows "Buildlish" until the wizard rebrands it).
+ */
+router.get('/brand', async (_req: Request, res: Response) => {
+  const fallback = {
+    brandName: 'Buildlish',
+    logoUrl: '/logo.svg',
+    logoDarkUrl: '/logo-white.svg',
+    faviconUrl: '/icon.svg',
+    primaryColor: '271 76% 40%',
+    primaryForeground: '0 0% 100%',
+  }
+  try {
+    // Pick the first active theme. Joined with companies just to get
+    // the company name (used as the brand label when no explicit
+    // brandName was stored in CompanyTheme.metadata).
+    // Prefer a company-scoped theme over the platform default.
+    // ORDER puts companyid-NOT-NULL rows first; among ties, oldest wins
+    // (typically the wizard-created theme is the only one).
+    const row = await db.getOne<any>(`
+      SELECT
+        ct.id,
+        ct.name AS theme_name,
+        ct.metadata,
+        ct.logourl       AS "logoUrl",
+        ct.logodarkurl   AS "logoDarkUrl",
+        ct.faviconurl    AS "faviconUrl",
+        ct.primarycolor  AS "primaryColor",
+        ct.primaryforeground AS "primaryForeground",
+        ct.fontfamily    AS "fontFamily",
+        ct.borderradius  AS "borderRadius",
+        c.name           AS company_name
+      FROM company_themes ct
+      LEFT JOIN companies c ON c.id = ct.companyid
+      WHERE ct.isactive = true
+      ORDER BY (ct.companyid IS NULL) ASC, ct.created_at ASC
+      LIMIT 1
+    `)
+    if (!row) {
+      return res.json({ success: true, data: fallback })
+    }
+    // Company.name is translate:true so it's stored as JSONB
+    // ({ en_US: 'X', ... }). Reduce to a string before returning.
+    const pickCompanyName = (v: unknown): string | null => {
+      if (typeof v === 'string') return v
+      if (v && typeof v === 'object') {
+        const o = v as Record<string, unknown>
+        const preferred = (typeof o.en_US === 'string' && o.en_US)
+          || (typeof o.en === 'string' && o.en)
+          || (typeof o.default === 'string' && o.default)
+        if (preferred) return preferred
+        const first = Object.values(o).find((x) => typeof x === 'string')
+        if (typeof first === 'string') return first
+      }
+      return null
+    }
+    const brandName =
+      (row.metadata && (row.metadata.brandName || row.metadata.brand_name)) ||
+      pickCompanyName(row.company_name) ||
+      fallback.brandName
+    return res.json({
+      success: true,
+      data: {
+        brandName,
+        logoUrl: row.logoUrl || fallback.logoUrl,
+        logoDarkUrl: row.logoDarkUrl || row.logoUrl || fallback.logoDarkUrl,
+        faviconUrl: row.faviconUrl || fallback.faviconUrl,
+        primaryColor: row.primaryColor || fallback.primaryColor,
+        primaryForeground: row.primaryForeground || fallback.primaryForeground,
+        fontFamily: row.fontFamily,
+        borderRadius: row.borderRadius,
+      },
+    })
+  } catch {
+    // DB not yet initialized, table missing, etc. — show platform defaults.
+    return res.json({ success: true, data: fallback })
   }
 })
 

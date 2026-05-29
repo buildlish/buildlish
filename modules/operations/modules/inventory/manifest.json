@@ -1,0 +1,31 @@
+{
+  "name": "Inventory",
+  "code": "inventory",
+  "version": "1.0.0",
+  "description": "Multi-location inventory with unlimited-depth locations (warehouse → zone → aisle → rack → shelf → bin), pluggable tracking types (lot/serial/chassis/imei/custom), per-unit attachments and metadata, real-time stock views, and seven costing methods including SLV (specific lot valuation) and per-serial.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "InventoryModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "operations.products"],
+  "models": [
+    "ops_warehouses",
+    "ops_stock_locations",
+    "ops_tracking_types",
+    "ops_stock_lots",
+    "ops_stock_units",
+    "ops_stock_levels",
+    "ops_stock_moves",
+    "ops_stock_entries",
+    "ops_stock_entry_lines",
+    "ops_stock_reservations",
+    "ops_stock_valuations",
+    "ops_costing_layers",
+    "ops_stock_ledger_entries",
+    "ops_cycle_counts",
+    "ops_cycle_count_lines"
+  ],
+  "data": [
+    "data/tracking_types.ts"
+  ]
+}

@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { useErrorStore, type CapturedError, type ErrorKind } from '@/stores/errors'
+import { useDeveloperStore } from '@/stores/developer'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -247,8 +248,15 @@ function ErrorRow({ err, expanded, onToggle }: { err: CapturedError; expanded: b
  * copy buttons, stack frames, and per-error dismiss.
  */
 export const ErrorDebugger: React.FC = () => {
+  // Self-gate on developer mode so this component is safe to mount
+  // unconditionally from main.tsx. End users never see it; toggling
+  // dev mode with Cmd/Ctrl+Shift+D causes this to mount/unmount
+  // reactively.
+  const devMode = useDeveloperStore((s) => s.enabled)
   const { errors, panelOpen, filter, paused, unreadCount, setPanelOpen, setFilter, setPaused, clear } = useErrorStore()
   const [expandedId, setExpandedId] = useState<string | null>(null)
+
+  if (!devMode) return null
 
   const filtered = useMemo(() => {
     if (filter === 'all') return errors

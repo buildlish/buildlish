@@ -6,7 +6,24 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Separator } from '@/components/ui/separator'
 import { toast } from 'sonner'
-import { ArrowLeft, Pencil, Save, X, PanelRightOpen } from 'lucide-react'
+import { ArrowLeft, Pencil, Save, X, PanelRightOpen, MoreHorizontal, Copy, Trash2 } from 'lucide-react'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { saveAs } from 'file-saver'
 import { modelToEndpoint } from '@/lib/utils'
 import { useModelDetail, modelKeys } from '@/hooks/useModelQuery'
@@ -16,6 +33,7 @@ import { useServerActions } from '@/hooks/useServerActions'
 import { ActionToolbar } from '../shared/ActionToolbar'
 import type { ToolbarAction } from '../shared/ActionToolbar'
 import { PrintTemplateDialog } from '../shared/PrintTemplateDialog'
+import { FormValidationProvider, type FormValidationApi } from '@/lib/validation/FormValidationContext'
 import type { PrintTemplate } from '../shared/PrintTemplateDialog'
 import { renderField } from '../fields'
 import type { GroupDefinition, LayoutDefinition, DynamicTabDefinition } from '@/types/view.types'
@@ -220,6 +238,11 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
   // Keyboard shortcuts
   const formSubmitRef = React.useRef<HTMLFormElement>(null)
+  // FormValidationProvider mirrors its api into this ref so handleSubmit
+  // (defined in the same component, i.e. outside the provider subtree)
+  // can call `validationApiRef.current.submit(...)` to gate the save
+  // through client-side field validation.
+  const validationApiRef = React.useRef<FormValidationApi | null>(null)
   useFormShortcuts({
     onSave: () => {
       if (mode === 'edit' || mode === 'create') {
@@ -275,6 +298,79 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
   // Counter to force SmartButtons re-fetch after actions
   const [smartButtonRefreshKey, setSmartButtonRefreshKey] = useState(0)
+
+  // 3-dots overflow menu state (delete/duplicate/etc.). Each action has
+  // its own busy + confirm dialog so the toolbar stays responsive even
+  // during a slow round-trip.
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [actionBusy, setActionBusy] = useState<null | 'delete' | 'duplicate'>(null)
+
+  // Duplicate is opt-in via `definition.duplicate !== false` (default
+  // enabled). Models that ship `duplicate: false` (immutable records,
+  // ledger entries, etc.) hide the menu item.
+  const canDuplicate = !!recordId && mode !== 'create' && definition.duplicate !== false
+  const canDelete = !!recordId && mode !== 'create' && definition.delete !== false
+  const hasOverflow = canDuplicate || canDelete
+
+  const navigationStore = useNavigationStore.getState
+
+  const handleDelete = async () => {
+    if (!recordId) return
+    setActionBusy('delete')
+    try {
+      const res = await fetch(`/api/data/${definition.model}/${recordId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err?.error?.message || err?.error || 'Delete failed')
+      }
+      toast.success(t('base.action.deleted') || 'Deleted')
+      // modelKeys.list expects (model, params); pass an empty params
+      // object — we want to invalidate every list query for this model.
+      queryClient.invalidateQueries({ queryKey: modelKeys.list(definition.model, {}) })
+      // Return to the list view — the record we were viewing no longer exists.
+      if (onBack) onBack()
+      else navigationStore().navigateToList?.()
+    } catch (e: any) {
+      toast.error(typeof e?.message === 'string' ? e.message : 'Delete failed')
+    } finally {
+      setActionBusy(null)
+      setDeleteConfirmOpen(false)
+    }
+  }
+
+  const handleDuplicate = async () => {
+    if (!recordId || !formData) return
+    setActionBusy('duplicate')
+    try {
+      // Strip id + audit fields — let the server assign fresh ones.
+      // Anything else copies verbatim so the new record is a faithful
+      // clone the user can immediately edit.
+      const { id: _id, createdAt, updatedAt, createdBy, updatedBy, ...payload } = formData as any
+      const res = await fetch(`/api/data/${definition.model}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}))
+        throw new Error(err?.error?.message || err?.error || 'Duplicate failed')
+      }
+      const result = await res.json()
+      const newId = result?.data?.id || result?.id
+      toast.success(t('base.action.duplicated') || 'Duplicated')
+      queryClient.invalidateQueries({ queryKey: modelKeys.list(definition.model, {}) })
+      // navigateToForm derives the model from active app context, so we
+      // only pass the new record's id.
+      if (newId) navigationStore().navigateToForm?.(newId)
+    } catch (e: any) {
+      toast.error(typeof e?.message === 'string' ? e.message : 'Duplicate failed')
+    } finally {
+      setActionBusy(null)
+    }
+  }
 
   // Invalidation-based refetch (replaces manual fetchRecord)
   const fetchRecord = () => {
@@ -476,6 +572,17 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    // Client-side validation gate. The provider returns `false` (without
+    // throwing) when validation fails; it has already populated the
+    // errors map and scrolled to the first invalid field, so we just
+    // bail out quietly. The empty handler is a no-op — we only need
+    // the gate, not the success-path; the real save happens below.
+    const api = validationApiRef.current
+    if (api) {
+      const ok = await api.submit(formData, () => true)
+      if (ok === false) return
+    }
+
     try {
       const o2mFields = getOne2ManyFields()
 
@@ -576,10 +683,29 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     })
   }
 
-  // Check if this view has a chatter widget declared
-  const hasChatter = definition.fields && Object.entries(definition.fields).some(
-    ([_k, v]: [string, any]) => v?.widget === 'chatter'
-  )
+  // Chatter rendering rules — opt-OUT, not opt-IN.
+  //
+  // Old behaviour: only show when a field explicitly declared
+  // `widget: 'chatter'`. That meant 95% of auto-generated views never
+  // got it — which is the opposite of what the platform wants
+  // (audit-style activity feed is the default expectation).
+  //
+  // New rule:
+  //   1. Explicit `widget: 'chatter'` on a field → always show (legacy).
+  //   2. `definition.chatter === false` → never show (lookup tables /
+  //      lightweight ref data can disable cleanly).
+  //   3. Otherwise → show by default on existing records.
+  //
+  // Tenants can override per-view via the view definition's `chatter`
+  // field, per-model via `Model.chatter = false`, or globally by
+  // overriding ChatterWidget in ComponentRegistry.
+  const hasExplicitChatterField =
+    definition.fields &&
+    Object.entries(definition.fields).some(
+      ([_k, v]: [string, any]) => v?.widget === 'chatter',
+    )
+  const hasChatter =
+    hasExplicitChatterField || (definition as any).chatter !== false
 
   const renderFieldWrapper = (fieldName: string) => {
     const fieldDef = definition.fields?.[fieldName]
@@ -718,7 +844,8 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
 
   return (
     <div className="space-y-4">
-      <form ref={formSubmitRef} onSubmit={handleSubmit} data-studio-id={`view:${definition.id || 'form'}`} data-studio-type="view" data-view-id={definition.id} data-view-type="form" data-model={definition.model} data-studio-config={JSON.stringify({ name: definition.name, edit: definition.edit, search: definition.search, create: definition.create, delete: definition.delete })}>
+      <FormValidationProvider schema={definition.fields || {}} apiRef={validationApiRef}>
+      <form ref={formSubmitRef} onSubmit={handleSubmit} noValidate data-studio-id={`view:${definition.id || 'form'}`} data-studio-type="view" data-view-id={definition.id} data-view-type="form" data-model={definition.model} data-studio-config={JSON.stringify({ name: definition.name, edit: definition.edit, search: definition.search, create: definition.create, delete: definition.delete })}>
         {/* Header */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4" data-studio-id="component:form.header" data-studio-type="component" data-component-key="form.header">
           <div className="flex items-center gap-3">
@@ -809,6 +936,42 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
               slotProps={{ token, recordId, formData, mode, definition }}
               className="flex items-center gap-2"
             />
+            {/* Overflow menu — single-record actions that don't deserve
+                their own toolbar button (delete / duplicate / archive
+                / share). `hasOverflow` already collapses to false in
+                create mode because canDelete/canDuplicate both gate on
+                `mode !== 'create'`, so no extra check is needed here. */}
+            {hasOverflow && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" variant="ghost" size="icon" aria-label={t('base.action.more') || 'More actions'}>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  {canDuplicate && (
+                    <DropdownMenuItem
+                      onClick={handleDuplicate}
+                      disabled={actionBusy === 'duplicate'}
+                    >
+                      <Copy className="h-4 w-4" />
+                      {t('base.action.duplicate') || 'Duplicate'}
+                    </DropdownMenuItem>
+                  )}
+                  {canDelete && canDuplicate && <DropdownMenuSeparator />}
+                  {canDelete && (
+                    <DropdownMenuItem
+                      onClick={() => setDeleteConfirmOpen(true)}
+                      disabled={actionBusy === 'delete'}
+                      className="text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      {t('base.action.delete') || 'Delete'}
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             {/* Sidebar toggle — for existing records */}
             {recordId && mode !== 'create' && (
               <Button
@@ -888,6 +1051,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
           slotProps={{ token, recordId, formData, mode, definition }}
         />
       </form>
+      </FormValidationProvider>
 
       {/* Chatter Widget — shown for existing records when view declares chatter */}
       {hasChatter && recordId && mode !== 'create' && (
@@ -935,6 +1099,34 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
           definition={definition}
         />
       )}
+
+      {/* Delete confirmation — uses shadcn AlertDialog so it sits above
+          any open form, even if the user has the sidebar drawer open. */}
+      <AlertDialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('base.dialog.delete_title') || 'Delete this record?'}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('base.dialog.delete_desc') ||
+                'This record will be removed. Linked records will keep their references but lose the link.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={actionBusy === 'delete'}>
+              {t('base.action.cancel') || 'Cancel'}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => { e.preventDefault(); handleDelete() }}
+              disabled={actionBusy === 'delete'}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {actionBusy === 'delete'
+                ? (t('base.action.deleting') || 'Deleting…')
+                : (t('base.action.delete') || 'Delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

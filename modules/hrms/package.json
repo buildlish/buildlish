@@ -1,0 +1,15 @@
+{
+  "name": "@buildlish/module-hrms",
+  "version": "1.0.0",
+  "description": "HRMS suite umbrella — employees, attendance, leaves, payroll, recruitment",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "private": true,
+  "dependencies": {
+    "@buildlish/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3"
+  }
+}

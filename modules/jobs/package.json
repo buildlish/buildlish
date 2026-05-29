@@ -1,0 +1,20 @@
+{
+  "name": "@buildlish/module-jobs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./services": "./services/index.ts"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-queue": "workspace:*",
+    "@buildlish/module-cron": "workspace:*"
+  },
+  "optionalDependencies": {
+    "@buildlish/module-secrets": "workspace:*"
+  }
+}

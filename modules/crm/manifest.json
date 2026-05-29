@@ -1,0 +1,34 @@
+{
+  "name": "CRM",
+  "code": "crm",
+  "version": "1.0.0",
+  "description": "Universal customer relationship management — pipelines, leads, opportunities, activities, forecasting. Works for any industry: SaaS sales, real estate, agencies, recruiting, fundraising. Teams live in operations.sales (SalesTeam); attribution catalog lives in operations.utm (UtmSource/Medium/Campaign). Inspired by Salesforce, Monday, Odoo, Twenty.",
+  "author": "Buildlish",
+  "category": "Sales",
+  "system": false,
+  "application": true,
+  "moduleClass": "CrmModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "operations.sales", "operations.utm"],
+  "models": [
+    "crm_pipelines",
+    "crm_stages",
+    "crm_lost_reasons",
+    "crm_tags",
+    "crm_leads",
+    "crm_activities"
+  ],
+  "app": {
+    "icon": "trending-up",
+    "color": "#ec4899",
+    "sequence": 25,
+    "category": "Sales",
+    "description": "Track leads, run pipelines, close deals — for any industry"
+  },
+  "data": [
+    "data/pipelines.ts",
+    "data/stages.ts",
+    "data/lost_reasons.ts",
+    "data/tags.ts"
+  ]
+}

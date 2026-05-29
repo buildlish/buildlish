@@ -7,11 +7,21 @@ export interface ModuleInterface {
   description?: string
   version: string
   type: 'system' | 'application' | 'addon'
-  status: 'available' | 'installed' | 'disabled' | 'updating'
+  status: 'available' | 'installed' | 'disabled' | 'updating' | 'missing'
+  /** Odoo-style: true when this module is a top-level App (shows in App Launcher). */
+  application: boolean
   isActive: boolean
   isSystem: boolean
   path: string
   dependencies: string[]
+  /** Tables this module owns, captured at install time. Used by the
+   *  uninstaller to tear down even when the module's code has been
+   *  removed from disk. Populated from manifest.models on every sync. */
+  installedTables?: string[]
+  /** App codes this module extends (inheritance/extension). When
+   *  populated the module is an extension — it injects into other apps'
+   *  menu trees rather than rendering its own launcher tile. */
+  extends?: string[]
   author?: string
   category?: string
   icon?: string
@@ -25,6 +35,9 @@ export interface ModuleInterface {
   keywords?: string[]
   installDate?: Date
   updateDate?: Date
+  /** Last time this module was seen on disk during discovery. Used to
+   *  distinguish freshly-missing modules from long-disabled ones. */
+  lastSeenAt?: Date
   config?: Record<string, any>
   metadata?: Record<string, any>
   createdAt?: Date
@@ -47,11 +60,14 @@ export class ModuleModel extends BaseModel implements ModuleInterface {
   public description?: string
   public version!: string
   public type!: 'system' | 'application' | 'addon'
-  public status!: 'available' | 'installed' | 'disabled' | 'updating'
+  public status!: 'available' | 'installed' | 'disabled' | 'updating' | 'missing'
+  public application!: boolean
   public isActive!: boolean
   public isSystem!: boolean
   public path!: string
   public dependencies!: string[]
+  public installedTables?: string[]
+  public extends?: string[]
   public author?: string
   public category?: string
   public icon?: string
@@ -65,6 +81,7 @@ export class ModuleModel extends BaseModel implements ModuleInterface {
   public keywords?: string[]
   public installDate?: Date
   public updateDate?: Date
+  public lastSeenAt?: Date
   public config?: Record<string, any>
   public metadata?: Record<string, any>
 
@@ -131,6 +148,27 @@ export class ModuleModel extends BaseModel implements ModuleInterface {
     }
   }
 
+  /**
+   * Uninstall a module — works for both healthy (status='installed') and
+   * `status='missing'` rows. Missing rows are torn down using
+   * `installedTables` persisted at install time, so the action remains
+   * useful even after the module's code has been deleted from disk.
+   */
+  static async actionUninstall(ids: string[]) {
+    const loader = ModuleLoader.getInstance()
+    if (!loader) throw new Error('ModuleLoader not initialized')
+
+    const results = []
+    for (const id of ids) {
+      const record = await ModuleModel.findById<ModuleInterface>(id)
+      if (!record) continue
+
+      const result = await loader.uninstallModule(record.code)
+      results.push({ code: record.code, ...result })
+    }
+    return results
+  }
+
   static async actionReloadAll(_ids: string[]) {
     const loader = ModuleLoader.getInstance()
     if (!loader) throw new Error('ModuleLoader not initialized')
@@ -150,11 +188,14 @@ export class ModuleModel extends BaseModel implements ModuleInterface {
     description: { type: 'text' },
     version: { type: 'string', length: 20, required: true },
     type: { type: 'enum', enumName: 'module_type_enum', enum: ['system', 'application', 'addon'], default: 'application' },
-    status: { type: 'enum', enumName: 'module_status_enum', enum: ['available', 'installed', 'disabled', 'updating'], default: 'available' },
+    status: { type: 'enum', enumName: 'module_status_enum', enum: ['available', 'installed', 'disabled', 'updating', 'missing'], default: 'available' },
+    application: { type: 'boolean', default: false },
     isActive: { type: 'boolean', default: true },
     isSystem: { type: 'boolean', default: false },
     path: { type: 'string', length: 500, required: true },
     dependencies: { type: 'jsonb', default: '[]' },
+    installedTables: { type: 'jsonb', default: '[]' },
+    extends: { type: 'jsonb', default: '[]' },
     author: { type: 'string', length: 100 },
     category: { type: 'string', length: 50 },
     icon: { type: 'string', length: 50 },
@@ -168,8 +209,15 @@ export class ModuleModel extends BaseModel implements ModuleInterface {
     keywords: { type: 'jsonb' },
     installDate: { type: 'datetime' },
     updateDate: { type: 'datetime' },
+    lastSeenAt: { type: 'datetime' },
     config: { type: 'jsonb' },
     metadata: { type: 'jsonb' },
+    /** Admin override — hide this module from the app launcher even if
+     *  it has an icon. Useful for marking installed-but-infrastructure
+     *  modules ("base", "queue", "cron") so they don't clutter the
+     *  workspace. Defaults to false — backwards-compatible with the
+     *  pre-existing icon-as-proxy behaviour. */
+    hidden: { type: 'boolean', default: false },
   }
 
   static options = {
@@ -180,6 +228,7 @@ export class ModuleModel extends BaseModel implements ModuleInterface {
       { name: 'modules_status_idx', fields: ['status'] },
       { name: 'modules_type_idx', fields: ['type'] },
       { name: 'modules_active_idx', fields: ['isActive'] },
+      { name: 'modules_application_idx', fields: ['application'] },
       { name: 'modules_sequence_idx', fields: ['sequence'] },
     ],
   }

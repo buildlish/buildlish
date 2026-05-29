@@ -1,0 +1,16 @@
+export default {
+  'details':'Details','code':'Code','name':'Name','description':'Description','budgetStyle':'Budget style',
+  'direction':'Direction','fiscalYearId':'Fiscal year','startDate':'Start date','endDate':'End date',
+  'companyId':'Company','departmentId':'Department','projectId':'Project','parentBudgetId':'Parent budget',
+  'currencyCode':'Currency','totalPlannedAmount':'Total planned','totalActualAmount':'Total actual',
+  'totalCommittedAmount':'Total committed','totalRemainingAmount':'Total remaining',
+  'overallVariancePct':'Variance %','warnAtPct':'Warn at %','blockAtPct':'Block at %',
+  'enforceCommitments':'Enforce commitments','state':'State','approvedByUserId':'Approved by',
+  'approvedAt':'Approved at','ownerUserId':'Owner','budgetId':'Budget','sequence':'Seq','label':'Label',
+  'accountId':'Account','accountTypeId':'Account type','partnerId':'Partner','productVariantId':'Product variant',
+  'campaignId':'Campaign','periodicity':'Periodicity','periodId':'Period','periodStartDate':'Period start',
+  'periodEndDate':'Period end','plannedAmount':'Planned amount','committedAmount':'Committed',
+  'actualAmount':'Actual','remainingAmount':'Remaining','variancePct':'Variance %','isLocked':'Locked',
+  'notes':'Notes','revisionNumber':'Revision #','revisionKind':'Revision kind','effectiveDate':'Effective date',
+  'parentRevisionId':'Parent revision','submittedByUserId':'Submitted by','rationale':'Rationale',
+}

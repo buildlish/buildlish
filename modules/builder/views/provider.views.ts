@@ -22,14 +22,18 @@ export const providerViews = [
     definition: {
       id: 'builderprovider.form', name: 'AI Provider', type: 'form', model: 'BuilderProvider', edit: true,
       header: {
-        actions: ['test_provider'],
+        actions: ['test_provider', 'migrate_to_vault'],
       },
       fields: {
         name: { type: 'string', string: 'Name', required: true },
         code: { type: 'string', string: 'Code', required: true },
         provider: { type: 'enum', string: 'Provider Type', required: true },
         model: { type: 'string', string: 'Model ID', required: true },
-        apiKey: { type: 'password', string: 'API Key' },
+        // Plaintext input — automatically migrated to the vault on save.
+        // After save the value is empty and `secretCode` points at the vault entry.
+        apiKey: { type: 'password', string: 'API Key (paste to set)' },
+        secretCode: { type: 'string', string: 'Vault Code', readonly: true },
+        secretScope: { type: 'enum', string: 'Vault Scope' },
         baseUrl: { type: 'url', string: 'Base URL' },
         maxTokens: { type: 'integer', string: 'Max Tokens' },
         temperature: { type: 'decimal', string: 'Temperature' },
@@ -49,6 +53,7 @@ export const providerViews = [
         tabs: [
           { name: 'Configuration', groups: [
             { string: 'Authentication', columns: 2, fields: ['apiKey', 'baseUrl'] },
+            { string: 'Vault', columns: 2, fields: ['secretCode', 'secretScope'] },
             { string: 'Parameters', columns: 2, fields: ['maxTokens', 'temperature', 'isDefault', 'isActive', 'sequence'] },
           ]},
           { name: 'Advanced', groups: [

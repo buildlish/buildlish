@@ -28,6 +28,26 @@ export const productViews = [
     },
   },
   {
+    id: 'product.kanban',
+    name: 'Products Kanban',
+    model: 'Product',
+    type: 'kanban',
+    module: 'products',
+    is_default: false,
+    definition: {
+      id: 'product.kanban', name: 'Products Kanban', type: 'kanban', model: 'Product',
+      groupBy: 'type', limit: 30,
+      fields: {
+        name:        { type: 'string',   string: 'Name' },
+        sku:         { type: 'string',   string: 'SKU' },
+        categoryId:  { type: 'many2one', string: 'Category', reference: 'product_categories' },
+        salesPrice:  { type: 'decimal',  string: 'Sales price' },
+        image:       { type: 'url',      string: 'Image' },
+      },
+      card: { header: 'name', subtitle: 'categoryId', colorField: 'type', bodyFields: ['sku', 'salesPrice'] },
+    },
+  },
+  {
     id: 'product.form',
     name: 'Product',
     model: 'Product',
@@ -36,6 +56,11 @@ export const productViews = [
     is_default: true,
     definition: {
       id: 'product.form', name: 'Product', type: 'form', model: 'Product', edit: true,
+      header: {
+        smartButtons: [
+          { label: 'Pricelist rules', icon: 'list-tree', model: 'pricelist_items', domain: [['productId', '=', '{id}']] },
+        ],
+      },
       fields: {
         name:          { type: 'string',   string: 'Name', required: true },
         sku:           { type: 'string',   string: 'SKU' },

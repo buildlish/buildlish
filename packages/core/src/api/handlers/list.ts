@@ -43,14 +43,29 @@ export async function handleList(
     queryOptions.offset = (page - 1) * limit;
   }
 
-  // Sorting
-  if (options.enableSorting && req.query.sort) {
-    const sortFields = (req.query.sort as string).split(",");
-    queryOptions.orderBy = sortFields.map((field: string) => {
-      const isDesc = field.startsWith("-");
-      const fieldName = isDesc ? field.slice(1) : field;
-      return { field: fieldName, direction: isDesc ? "DESC" : "ASC" };
-    });
+  // Sorting — accept ?sort=, ?orderBy=, or ?order= (aliases).
+  // Field syntax: "-field" (DESC), "field" (ASC), or Postgres-style "field asc"/"field desc".
+  const sortParam = (req.query.sort || req.query.orderBy || req.query.order) as
+    | string
+    | undefined;
+  if (options.enableSorting && sortParam) {
+    const sortFields = sortParam.split(",");
+    queryOptions.orderBy = sortFields
+      .map((raw: string) => raw.trim())
+      .filter(Boolean)
+      .map((field: string) => {
+        if (field.startsWith("-")) {
+          return { field: field.slice(1), direction: "DESC" as const };
+        }
+        const [name, dir] = field.split(/\s+/);
+        if (name && dir && /^(asc|desc)$/i.test(dir)) {
+          return {
+            field: name,
+            direction: dir.toUpperCase() as "ASC" | "DESC",
+          };
+        }
+        return { field, direction: "ASC" as const };
+      });
   }
 
   // Filtering
@@ -59,6 +74,8 @@ export async function handleList(
       "page",
       "limit",
       "sort",
+      "orderBy",
+      "order",
       "fields",
       "cursor_after",
       "cursor_before",

@@ -1,0 +1,19 @@
+{
+  "name": "FX Revaluation",
+  "code": "@accounting-fx",
+  "version": "1.0.0",
+  "description": "Period-end multi-currency revaluation. Restates open monetary balances (AR/AP/cash) at period rates; posts unrealized gain/loss to the GL.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingFxModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_revaluation_runs",
+    "acc_revaluation_lines"
+  ],
+  "menus_app": "accounting"
+}

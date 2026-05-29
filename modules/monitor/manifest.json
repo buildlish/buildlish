@@ -5,6 +5,7 @@
   "description": "Website monitoring, uptime tracking, SEO auditing, keyword ranking, and performance analytics",
   "category": "Marketing",
   "system": false,
+  "application": true,
   "moduleClass": "MonitorModule",
   "entryPoint": "./index.ts",
   "dependencies": ["cron", "queue", "notification"],

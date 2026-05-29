@@ -1,0 +1,30 @@
+export const ar_SA = {
+  'hrrec.menu.recruitment':   'التوظيف',
+  'hrrec.menu.pipeline':      'خط الأنابيب',
+  'hrrec.menu.applicants':    'المتقدمون',
+  'hrrec.menu.interviews':    'المقابلات',
+  'hrrec.menu.openings':      'الوظائف الشاغرة',
+  'hrrec.menu.configuration': 'الإعدادات',
+  'hrrec.menu.stages':        'المراحل',
+
+  'hrrec.applicant.state.new':            'جديد',
+  'hrrec.applicant.state.in_progress':    'قيد التقدم',
+  'hrrec.applicant.state.offer_extended': 'عرض مقدّم',
+  'hrrec.applicant.state.offer_accepted': 'عرض مقبول',
+  'hrrec.applicant.state.hired':          'مُعيَّن',
+  'hrrec.applicant.state.rejected':       'مرفوض',
+  'hrrec.applicant.state.withdrawn':      'منسحب',
+
+  'hrrec.opening.state.draft':     'مسودة',
+  'hrrec.opening.state.published': 'منشور',
+  'hrrec.opening.state.on_hold':   'معلق',
+  'hrrec.opening.state.closed':    'مغلق',
+  'hrrec.opening.state.cancelled': 'ملغى',
+
+  'hrrec.interview.recommendation.strong_no':  'لا بشدة',
+  'hrrec.interview.recommendation.no':         'لا',
+  'hrrec.interview.recommendation.lean_no':    'أميل للا',
+  'hrrec.interview.recommendation.lean_yes':   'أميل لنعم',
+  'hrrec.interview.recommendation.yes':        'نعم',
+  'hrrec.interview.recommendation.strong_yes': 'نعم بشدة',
+}

@@ -137,6 +137,12 @@ export default {
   'base.shell.back_to_apps': 'العودة إلى التطبيقات',
   'base.shell.select_menu': 'اختر عنصراً من القائمة للبدء',
 
+  // ── Sidebar menu search ──
+  'base.search.search_menu': 'ابحث في القائمة…',
+  'base.search.no_results': 'لا توجد نتائج',
+  'base.search.pinned': 'المثبتة',
+  'base.search.recent': 'الحديثة',
+
   // ── App Launcher ──
   'base.app.search_apps': 'البحث في التطبيقات...',
   'base.app.no_match': 'لا توجد تطبيقات مطابقة',
@@ -337,6 +343,8 @@ export default {
   'base.kanban.pipeline': 'خط الأنابيب',
   'base.kanban.grid': 'شبكة',
   'base.kanban.board': 'لوحة',
+  'base.kanban.empty_hint': 'ستظهر السجلات هنا بمجرد إنشائها.',
+  'base.kanban.empty_hint_create': 'ابدأ بإنشاء أول سجل لك.',
 
   // ── Saved Filters ──
   'base.action.saved_filters': 'الفلاتر المحفوظة',
@@ -460,6 +468,15 @@ export default {
   'base.command.recent': 'الأخيرة',
   'base.command.navigation': 'التنقل',
   'base.command.records': 'السجلات',
+
+  // ── Home (greeting + hero) ──
+  'base.home.greeting.morning':       'صباح الخير',
+  'base.home.greeting.afternoon':     'مساء الخير',
+  'base.home.greeting.evening':       'مساء الخير',
+  'base.home.greeting.late_night':    'تعمل حتى وقت متأخر',
+  'base.home.greeting.late_evening':  'تعمل حتى وقت متأخر',
+  'base.home.hero.headline':    'ماذا تريد أن تفعل في {brand}؟',
+  'base.home.hero.placeholder': 'ابحث عن التطبيقات أو السجلات أو اكتب أمرًا…',
 
   // ── Export / Print ──
   'base.msg.exported': 'تم تصدير PDF',

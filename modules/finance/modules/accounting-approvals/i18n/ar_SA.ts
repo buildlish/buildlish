@@ -1,0 +1,16 @@
+export default {
+  'apr.tab.details':'التفاصيل','apr.field.code':'الرمز','apr.field.name':'الاسم','apr.field.description':'الوصف',
+  'apr.field.applies_to_models':'ينطبق على النماذج','apr.field.trigger_event':'الحدث المُحفِّز','apr.field.flow_kind':'نوع المسار',
+  'apr.field.steps':'الخطوات','apr.field.require_comment':'يتطلب تعليقًا','apr.field.allow_recall':'السماح بالاسترداد',
+  'apr.field.allow_delegation':'السماح بالتفويض','apr.field.default_sla_hours':'الساعات المعيارية للاستجابة',
+  'apr.field.priority':'الأولوية','apr.field.active':'نشط','apr.field.effective_from':'ساري من','apr.field.effective_to':'ساري إلى',
+  'apr.field.version':'الإصدار','apr.field.policy':'السياسة','apr.field.subject_model':'النموذج الخاضع','apr.field.subject_amount':'المبلغ',
+  'apr.field.currency':'العملة','apr.field.submitted_by':'قدّمه','apr.field.submitted_at':'تاريخ التقديم',
+  'apr.field.state':'الحالة','apr.field.final_outcome':'النتيجة النهائية','apr.field.completed_at':'اكتمل في',
+  'apr.field.elapsed_hours':'الساعات المنقضية','apr.field.run':'التشغيل','apr.field.sequence':'الترتيب',
+  'apr.field.step_kind':'نوع الخطوة','apr.field.title':'العنوان','apr.field.assigned_role':'الدور المُكلَّف',
+  'apr.field.due_at':'تاريخ الاستحقاق','apr.field.escalated_at':'تاريخ التصعيد','apr.field.decided_by':'قرّر بواسطة',
+  'apr.field.step':'الخطوة','apr.field.action_kind':'نوع الإجراء','apr.field.actor':'الفاعل',
+  'apr.field.comment':'التعليق','apr.field.from_user':'من مستخدم','apr.field.to_user':'إلى مستخدم',
+  'apr.field.delegation_kind':'نوع التفويض','apr.field.max_amount':'الحد الأقصى للمبلغ','apr.field.reason':'السبب',
+}

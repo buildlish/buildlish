@@ -1,0 +1,21 @@
+{
+  "name": "Composio",
+  "code": "composio",
+  "version": "0.1.0",
+  "description": "Bridge to Composio's 1000+ pre-built SaaS toolkits (Stripe, Salesforce, Slack, HubSpot, GitHub, etc.). One OAuth flow per service, then every tool the toolkit exposes is reachable as an MCP tool routed through Buildlish SecurityGate.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": false,
+  "application": true,
+  "moduleClass": "ComposioModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "ai"],
+  "models": ["composio_credentials", "composio_connections", "composio_toolkits"],
+  "app": {
+    "icon": "puzzle",
+    "color": "#10b981",
+    "sequence": 28,
+    "category": "Foundation",
+    "description": "Connect Stripe, Salesforce, Slack, HubSpot, GitHub and 1000+ more in one click."
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@buildlish/module-project-portal",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-projects": "workspace:*",
+    "@buildlish/module-timesheets": "workspace:*",
+    "@buildlish/module-web": "workspace:*"
+  }
+}

@@ -1,0 +1,53 @@
+export default {
+  model: 'marketing_forms',
+  noupdate: false,
+  records: [
+    {
+      xmlid: 'form_newsletter_signup',
+      name: 'Newsletter Signup',
+      code: 'newsletter_signup',
+      description: 'Default inline signup form for the newsletter',
+      type: 'inline',
+      optinMode: 'double',
+      submitLabel: 'Subscribe',
+      successMessage: 'Thanks! Please check your inbox to confirm your subscription.',
+      requireCaptcha: true,
+      captchaProvider: 'turnstile',
+      gdprEnabled: true,
+      consentText:
+        'I agree to receive newsletter emails and understand I can unsubscribe at any time. See our privacy policy for details.',
+      honeypotField: 'website',
+      rateLimit: 5,
+      rateLimitWindow: 60,
+      publicSlug: 'newsletter',
+      fields: [
+        { name: 'email', label: 'Email Address', type: 'email', required: true, placeholder: 'you@example.com' },
+        { name: 'firstName', label: 'First Name', type: 'text', required: false, placeholder: 'Jane' },
+      ],
+      theme: {
+        accentColor: '#ec4899',
+        background: '#ffffff',
+        borderRadius: 6,
+      },
+      status: 'active',
+    },
+    {
+      xmlid: 'form_product_updates',
+      name: 'Product Updates Popup',
+      code: 'product_updates_popup',
+      type: 'popup',
+      optinMode: 'single',
+      submitLabel: 'Keep Me Posted',
+      successMessage: "You're on the list. We'll let you know when we ship.",
+      requireCaptcha: false,
+      gdprEnabled: false,
+      rateLimit: 10,
+      rateLimitWindow: 60,
+      publicSlug: 'product-updates',
+      fields: [
+        { name: 'email', label: 'Email', type: 'email', required: true, placeholder: 'you@example.com' },
+      ],
+      status: 'draft',
+    },
+  ],
+}

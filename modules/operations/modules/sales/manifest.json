@@ -1,0 +1,26 @@
+{
+  "name": "Sales",
+  "code": "sales",
+  "version": "1.0.0",
+  "description": "Complete sales suite: CRM pipeline → CPQ quotations → confirmed orders → delivery handoff → AR invoicing → commission accrual. First-class UTM attribution via catalog (Source/Medium/Campaign/Content/Term), multi-touch via Touchpoint trail, sales-team analytical accounting, commission engine, returns.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "SalesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "operations.products",
+    "operations.utm",
+    "operations.sales-commission"
+  ],
+  "models": [
+    "ops_sales_orders",
+    "ops_sales_order_lines",
+    "ops_sales_touchpoints",
+    "ops_sales_teams"
+  ],
+  "data": [
+    "data/demo_teams.ts"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "name": "Integrations",
+  "code": "integrations",
+  "version": "0.1.0",
+  "description": "Reverse-engineer any web app into a Buildlish integration. Upload a HAR capture, mark the requests you care about, schedule them. The bridge to every SaaS your customers already use.",
+  "category": "Technical",
+  "system": false,
+  "application": true,
+  "moduleClass": "IntegrationsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["integration_flows", "integration_flow_steps", "integration_flow_runs", "captured_hars"],
+  "app": {
+    "icon": "plug-2",
+    "color": "#6366f1",
+    "sequence": 60,
+    "category": "Technical",
+    "description": "Capture, replay, and schedule any web API — even ones without a public spec."
+  }
+}

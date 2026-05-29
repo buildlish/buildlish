@@ -1,0 +1,47 @@
+export const en_US = {
+  'hratt.menu.attendance': 'Attendance',
+  'hratt.menu.sessions':   'Sessions',
+  'hratt.menu.today':      'Today',
+  'hratt.menu.scheduling': 'Scheduling',
+  'hratt.menu.shifts':     'Shifts',
+  'hratt.menu.rosters':    'Rosters',
+
+  'hratt.state.draft':    'Draft',
+  'hratt.state.open':     'Open',
+  'hratt.state.closed':   'Closed',
+  'hratt.state.approved': 'Approved',
+  'hratt.state.rejected': 'Rejected',
+
+  'hratt.source.manual':      'Manual',
+  'hratt.source.web':         'Web',
+  'hratt.source.mobile':      'Mobile',
+  'hratt.source.biometric':   'Biometric',
+  'hratt.source.badge':       'Badge',
+  'hratt.source.kiosk':       'Kiosk',
+  'hratt.source.integration': 'Integration',
+
+  'hratt.menu.checkins': 'Check-in events',
+  'hratt.menu.requests': 'Requests',
+
+  'hratt.checkin.state.captured':         'Captured',
+  'hratt.checkin.state.processed':        'Processed',
+  'hratt.checkin.state.rejected':         'Rejected',
+  'hratt.checkin.state.duplicate':        'Duplicate',
+  'hratt.checkin.state.requires_review':  'Requires review',
+  'hratt.checkin.state.archived':         'Archived',
+
+  'hratt.checkin.direction.in':           'Check-in',
+  'hratt.checkin.direction.out':          'Check-out',
+  'hratt.checkin.direction.break_start':  'Break start',
+  'hratt.checkin.direction.break_end':    'Break end',
+  'hratt.checkin.direction.lunch_start':  'Lunch start',
+  'hratt.checkin.direction.lunch_end':    'Lunch end',
+
+  'hratt.request.state.draft':            'Draft',
+  'hratt.request.state.submitted':        'Submitted',
+  'hratt.request.state.manager_approved': 'Manager approved',
+  'hratt.request.state.hr_approved':      'HR approved',
+  'hratt.request.state.applied':          'Applied',
+  'hratt.request.state.rejected':         'Rejected',
+  'hratt.request.state.cancelled':        'Cancelled',
+}

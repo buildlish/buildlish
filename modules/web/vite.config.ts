@@ -27,7 +27,19 @@ function monorepoResolve(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [monorepoResolve(), react()],
+  plugins: [
+    monorepoResolve(),
+    // @vitejs/plugin-react runs babel on every TSX file. Adding
+    // Lingui's macro plugin here is the cheapest way to enable
+    // `<Trans>` and the `t` macro across the codebase — no extra
+    // bundler step, no esbuild fork, just one babel transform per
+    // source file that contains a macro call.
+    react({
+      babel: {
+        plugins: ['@lingui/babel-plugin-lingui-macro'],
+      },
+    }),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./"),

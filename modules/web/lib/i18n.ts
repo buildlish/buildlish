@@ -1,19 +1,38 @@
 import { useLocaleStore } from '@/stores/locale'
+import { linguiI18n, hasLinguiCatalog } from '@/lib/lingui-bootstrap'
 
 /**
  * i18n Translation Registry — Auto-discovers translations from ALL modules.
  *
- * Convention:
- *   modules/<module>/i18n/<locale>.ts   (e.g. modules/base/i18n/en_US.ts)
- *   → export default { 'base.menu.dashboard': 'Dashboard', ... }
+ * Two formats co-exist during the Lingui migration:
  *
- * No manual registration needed. Just create i18n/<locale>.ts files in your
- * module folder and they're automatically loaded at startup.
+ *   1. **Legacy dotted keys** (this file) — `modules/<m>/i18n/<locale>.ts`
+ *      exports a flat map keyed `'base.menu.dashboard'`. Call sites use
+ *      `useTranslation().t('base.menu.dashboard')`. Still authoritative
+ *      for any key that contains a dot.
  *
- * Usage in components:
+ *   2. **Lingui catalogs** (compiled from `<Trans>` + `t` macro usage)
+ *      live at `modules/<m>/i18n/messages/<locale>.ts`, loaded by
+ *      `lib/lingui-bootstrap.ts`. The source string IS the key
+ *      ("Welcome back, {name}"), so call sites need no dotted-key
+ *      maintenance.
+ *
+ * The `t()` helper here picks the right backend per call:
+ *   - key contains a `.`  → legacy dotted lookup (preserves every
+ *                            existing call site exactly).
+ *   - key has no dots     → Lingui first, legacy second.
+ *
+ * Result: components can migrate to `<Trans>` one at a time. Both
+ * formats render translations for the entirety of the migration.
+ *
+ * Usage (legacy, still works):
  *   import { useTranslation } from '@/lib/i18n'
  *   const { t } = useTranslation()
  *   <span>{t('base.menu.dashboard')}</span>
+ *
+ * Usage (new — preferred for new code):
+ *   import { Trans } from '@lingui/macro'
+ *   <Trans>Welcome back, {firstName}</Trans>
  */
 
 type TranslationMap = Record<string, string>
@@ -52,20 +71,46 @@ export function registerTranslations(locale: string, map: TranslationMap): void 
 
 /**
  * Get a translated string for the given key and locale.
- * Falls back: current locale → en_US → key itself.
+ *
+ * Backend choice:
+ *   - key contains `.`  → legacy dotted-key catalog (`<locale>.ts`)
+ *   - key has no dots   → Lingui catalog first, then legacy
+ *
+ * Why this split: existing code uses `t('base.menu.dashboard')` —
+ * those keys MUST resolve from the legacy map. New code uses
+ * `t\`Welcome back\`` which becomes a lookup keyed on the English
+ * source string itself — those route through Lingui. The two
+ * never collide because dotted keys aren't valid English sentences.
  */
 export function translate(key: string, locale?: string): string {
   if (!key) return ''
   const currentLocale = locale || useLocaleStore.getState().locale || 'en_US'
 
-  // Try current locale
+  // Lingui-first path for unkeyed source strings.
+  const looksLikeDottedKey = key.includes('.') && !/\s/.test(key)
+  if (!looksLikeDottedKey && hasLinguiCatalog(currentLocale)) {
+    const linguiVal = linguiI18n._(key)
+    // Lingui returns the key itself when missing; treat that as a miss
+    // so the legacy map below still gets a chance.
+    if (linguiVal && linguiVal !== key) return linguiVal
+  }
+
+  // Legacy dotted-key catalog.
   const value = translations[currentLocale]?.[key]
   if (value) return value
 
-  // Fallback to en_US
+  // Fallback to en_US in the legacy map.
   if (currentLocale !== 'en_US') {
     const fallback = translations['en_US']?.[key]
     if (fallback) return fallback
+  }
+
+  // Lingui en_US source-string fallback (catches new code without a
+  // localised translation yet — they get the English source instead
+  // of the dev seeing a raw key).
+  if (!looksLikeDottedKey) {
+    const linguiSource = linguiI18n._(key)
+    if (linguiSource && linguiSource !== key) return linguiSource
   }
 
   // Return the key itself (strip module prefix for readability)

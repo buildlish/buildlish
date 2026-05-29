@@ -1,0 +1,11 @@
+{
+  "name": "@buildlish/module-projects",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*"
+  }
+}

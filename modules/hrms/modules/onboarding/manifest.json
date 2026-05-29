@@ -1,0 +1,22 @@
+{
+  "name": "Onboarding & Offboarding",
+  "code": "onboarding",
+  "version": "1.0.0",
+  "description": "Onboarding and offboarding journeys — templates (per role/dept/country), plans auto-spawned on hire/termination events, task checklists with multi-owner routing, milestone tracking, and exit-interview capture.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "OnboardingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_onboarding_templates",
+    "hr_onboarding_template_tasks",
+    "hr_onboarding_plans",
+    "hr_onboarding_tasks",
+    "hr_exit_interviews"
+  ],
+  "data": [
+    "data/onboarding_templates.ts",
+    "data/onboarding_template_tasks.ts"
+  ]
+}

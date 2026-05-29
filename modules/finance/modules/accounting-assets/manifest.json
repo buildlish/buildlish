@@ -1,0 +1,22 @@
+{
+  "name": "Capital Assets",
+  "code": "@accounting-assets",
+  "version": "1.0.0",
+  "description": "Fixed-asset register, depreciation plans (straight-line, declining-balance, units-of-production, custom), per-asset impairment and disposal, with automatic monthly LedgerEntry posting. Sibling of accounting; install only when your books carry tangible/intangible CapEx.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingAssetsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
+  "models": [
+    "acc_capital_assets",
+    "acc_depreciation_plans",
+    "acc_depreciation_steps",
+    "acc_asset_events"
+  ],
+  "menus_app": "accounting"
+}

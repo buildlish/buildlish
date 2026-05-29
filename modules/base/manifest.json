@@ -6,9 +6,10 @@
   "author": "Buildlish",
   "category": "Foundation",
   "system": true,
+  "application": true,
   "loadOrder": "first",
   "moduleClass": "BaseModule",
-  "models": ["companies", "users", "languages", "currencies", "countries", "states", "cities", "departments", "branches", "groups", "roles", "permissions", "role_permissions", "group_roles", "user_groups", "record_rules", "sessions", "activities", "log_messages", "settings", "sequences", "menus", "actions", "views", "configs", "module_data", "timezones", "user_preferences", "paper_sizes", "report_folders", "import_mappings", "report_templates", "attachments", "webhooks", "webhook_deliveries", "report_schedules", "report_deliveries", "oauth_clients", "oauth_tokens", "oauth_codes", "integrations", "integration_logs", "modules", "company_themes"],
+  "models": ["companies", "users", "languages", "currencies", "countries", "states", "cities", "departments", "branches", "groups", "roles", "permissions", "role_permissions", "group_roles", "user_groups", "record_rules", "sessions", "activities", "log_messages", "settings", "sequences", "menus", "actions", "views", "configs", "module_data", "module_migrations", "resource_versions", "timezones", "user_preferences", "paper_sizes", "report_folders", "import_mappings", "report_templates", "attachments", "webhooks", "webhook_deliveries", "report_schedules", "report_deliveries", "oauth_clients", "oauth_tokens", "oauth_codes", "integrations", "integration_logs", "modules", "company_themes", "app_categories"],
   "entryPoint": "./index.ts",
   "dependencies": [],
   "app": {
@@ -19,5 +20,6 @@
     "category": "Administration",
     "description": "System configuration, master data, and administration"
   },
-  "data": ["data/actions.ts", "data/papersizes.ts", "data/reportfolders.ts", "data/reports.ts", "data/demo_companies.ts", "data/default_theme.ts"]
+  "data": ["data/actions.ts", "data/papersizes.ts", "data/reportfolders.ts", "data/reports.ts", "data/default_theme.ts"],
+  "demo": ["data/demo_companies.ts"]
 }

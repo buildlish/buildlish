@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   Dialog,
   DialogContent,
@@ -10,10 +10,12 @@ import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Moon, Sun, LogOut, Loader2, Save, User } from 'lucide-react'
+import { Moon, Sun, LogOut, Loader2, Save, User, Wrench } from 'lucide-react'
 import { useThemeStore } from '@/stores/theme'
+import { useDevMode } from '@/lib/devMode'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/i18n'
+import { FormValidationProvider, type FormValidationApi } from '@/lib/validation/FormValidationContext'
 import { getWidget } from '@/lib/widgetRegistry'
 import {
   StringField,
@@ -47,6 +49,29 @@ interface MyAccountDialogProps {
   onUserUpdated: (user: any) => void
 }
 
+/** Single-row toggle. Hidden for non-developers so the dropdown stays
+ *  uncluttered for the typical end user — the row appears only after
+ *  an admin grants the user the `developer` group. */
+const DevModeToggleRow: React.FC = () => {
+  const { isDeveloper, isDevMode, toggleDevMode } = useDevMode()
+  if (!isDeveloper) return null
+  return (
+    <div className="flex items-center justify-between py-1">
+      <span className="text-sm font-medium flex items-center gap-2">
+        <Wrench className="h-4 w-4" />
+        Developer mode
+      </span>
+      <Button
+        variant={isDevMode ? 'default' : 'outline'}
+        size="sm"
+        onClick={toggleDevMode}
+      >
+        {isDevMode ? 'On' : 'Off'}
+      </Button>
+    </div>
+  )
+}
+
 export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
   open,
   onOpenChange,
@@ -59,6 +84,10 @@ export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
   const { theme, setTheme } = useThemeStore()
   const [saving, setSaving] = useState(false)
   const [loading, setLoading] = useState(false)
+  // FormValidationProvider mirrors its api here so handleSave can run
+  // validateAll() before sending PUT /api/auth/profile. Inline errors
+  // render under each field via renderField's wrapper.
+  const validationApiRef = useRef<FormValidationApi | null>(null)
   const [definition, setDefinition] = useState<any>(null)
   const [formData, setFormData] = useState<any>({})
 
@@ -129,6 +158,13 @@ export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
 
   const handleSave = async () => {
     if (!user?.id) return
+
+    const api = validationApiRef.current
+    if (api) {
+      const ok = await api.submit(formData, () => true)
+      if (ok === false) return
+    }
+
     setSaving(true)
     try {
       // Build update payload from defined fields only
@@ -167,12 +203,17 @@ export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
   // ── Field rendering (same logic as FormView) ──────────────────────────
 
   const renderField = (fieldName: string, fieldDef: any) => {
+    // Coerce null → '' so React doesn't warn about a controlled <input>
+    // receiving null. Most field types (text, number, email, phone, ...)
+    // bind `value` straight to a DOM input; BooleanField/UuidField below
+    // override `value` explicitly so they're unaffected.
+    const rawValue = formData[fieldName]
     const baseProps: any = {
       name: fieldName,
       label: fieldDef.string || fieldName,
       required: fieldDef.required,
       readonly: fieldDef.readonly,
-      value: formData[fieldName],
+      value: rawValue ?? '',
       onChange: (val: any) => handleInputChange(fieldName, val),
     }
 
@@ -324,6 +365,7 @@ export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[540px] max-h-[90vh] overflow-y-auto">
+        <FormValidationProvider schema={activeDefinition.fields || {}} apiRef={validationApiRef}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <User className="h-5 w-5" />
@@ -371,6 +413,12 @@ export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
               </Button>
             </div>
 
+            {/* Developer mode toggle — only members of the `developer`
+             *  group see this row; flipping it reveals technical UI
+             *  (module manager actions, raw JSON, internal IDs,
+             *  version-history detail) across the whole app. */}
+            <DevModeToggleRow />
+
             <Separator />
 
             {/* Actions */}
@@ -397,6 +445,7 @@ export const MyAccountDialog: React.FC<MyAccountDialogProps> = ({
             </div>
           </>
         )}
+        </FormValidationProvider>
       </DialogContent>
     </Dialog>
   )

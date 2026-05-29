@@ -28,6 +28,8 @@ export { Action } from './Action.model'
 export { View } from './View.model'
 export { Config } from './Config.model'
 export { ModuleData } from './ModuleData.model'
+export { ModuleMigration } from './ModuleMigration.model'
+export { ResourceVersion } from './ResourceVersion.model'
 export { Timezone } from './Timezone.model'
 export { UserPreference } from './UserPreference.model'
 export { PaperSize } from './PaperSize.model'
@@ -47,6 +49,8 @@ export { IntegrationLog } from './IntegrationLog.model'
 export { ModuleModel } from './Module.model'
 export type { ModuleInterface } from './Module.model'
 export { CompanyTheme } from './CompanyTheme.model'
+export { Surface } from './Surface.model'
+export { AppCategory } from './AppCategory.model'
 
 // Import for registration
 import { Company } from './Company.model'
@@ -75,6 +79,8 @@ import { Action } from './Action.model'
 import { View } from './View.model'
 import { Config } from './Config.model'
 import { ModuleData } from './ModuleData.model'
+import { ModuleMigration } from './ModuleMigration.model'
+import { ResourceVersion } from './ResourceVersion.model'
 import { Timezone } from './Timezone.model'
 import { UserPreference } from './UserPreference.model'
 import { PaperSize } from './PaperSize.model'
@@ -93,6 +99,8 @@ import { Integration } from './Integration.model'
 import { IntegrationLog } from './IntegrationLog.model'
 import { ModuleModel } from './Module.model'
 import { CompanyTheme } from './CompanyTheme.model'
+import { Surface } from './Surface.model'
+import { AppCategory } from './AppCategory.model'
 
 // Register all models with the registry
 export const registerBaseModels = async (): Promise<void> => {
@@ -123,6 +131,8 @@ export const registerBaseModels = async (): Promise<void> => {
     View,
     Config,
     ModuleData,
+    ModuleMigration,
+    ResourceVersion,
     Timezone,
     UserPreference,
     PaperSize,
@@ -141,6 +151,8 @@ export const registerBaseModels = async (): Promise<void> => {
     IntegrationLog,
     ModuleModel,
     CompanyTheme,
+    Surface,
+    AppCategory,
   ]
 
   for (const model of models) {

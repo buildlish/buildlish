@@ -16,6 +16,7 @@ import { DDLManager } from './base/DDLManager'
 import { HookRunner } from './base/HookRunner'
 import { FieldResolver } from './base/FieldResolver'
 import { RowTransformer } from './base/RowTransformer'
+import { assertNoReservedColumnNames } from './base/ReservedWords'
 import type { FieldDefinition, ModelMixin, ModelOptions, QueryOptions } from './base/types'
 import { DomainEngine } from '../domain/DomainEngine'
 import { ModelRegistry } from './registry'
@@ -120,6 +121,10 @@ export abstract class BaseModel<_T = unknown> {
       modelClass.schema = merged
       ;(modelClass as any)._mixinHooks = mixinHooks
     }
+
+    // Fail fast on PostgreSQL reserved-word column names — the DDL builder
+    // emits unquoted identifiers, so reserved words break CREATE TABLE.
+    assertNoReservedColumnNames(tableName, modelClass.schema || {})
 
     this.models.set(tableName, modelClass)
 
@@ -263,6 +268,21 @@ export abstract class BaseModel<_T = unknown> {
         continue
       }
 
+      // Relation pickers (many2one widgets, select-with-search components)
+      // commonly return `{ id, name }` objects. The DB column is a UUID, so
+      // PostgreSQL rejects the JSON. Unwrap to the id when the column is
+      // UUID-typed (with or without `reference` — covers self-FK and
+      // ad-hoc UUID columns alike).
+      if (
+        val !== null && val !== undefined &&
+        typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date)
+      ) {
+        if (def?.type === 'uuid' && typeof (val as any).id === 'string') {
+          record[key] = (val as any).id
+          continue
+        }
+      }
+
       if (val !== null && val !== undefined && typeof val === 'object' && !(val instanceof Date)) {
         // Check schema for this field (try exact key and lowercased)
         if (def && (def.type === 'jsonb' || def.type === 'json')) {
@@ -271,11 +291,18 @@ export abstract class BaseModel<_T = unknown> {
       }
     }
 
-    // Build INSERT query
-    const fields = Object.keys(record)
-    const columns = fields.map(f => this.toColumnName(f))
-    const values = Object.values(record)
-    const placeholders = fields.map((_, i) => `$${i + 1}`).join(', ')
+    // Build INSERT query — collapse keys that map to the same DB column
+    // (e.g. `deletedAt` + `deleted_at` both → `deleted_at`). This happens when
+    // a payload mixes camelCase (from a previous read) with snake_case
+    // (e.g. a duplicate-record handler explicitly clearing `deleted_at: null`).
+    // Last write wins, mirroring plain object-spread semantics.
+    const columnToValue = new Map<string, any>()
+    for (const field of Object.keys(record)) {
+      columnToValue.set(this.toColumnName(field), record[field])
+    }
+    const columns = [...columnToValue.keys()]
+    const values = [...columnToValue.values()]
+    const placeholders = columns.map((_, i) => `$${i + 1}`).join(', ')
 
     const sql = `
       INSERT INTO ${tableName} (${columns.join(', ')})
@@ -304,6 +331,27 @@ export abstract class BaseModel<_T = unknown> {
     // Cache
     if (this.options.cache !== false) {
       await cache.set(`${tableName}:${result.id}`, result, 3600)
+    }
+
+    // Versioning — opt-in per model via `versioned: true`. Records a
+    // ResourceVersion row with `action: 'created'` and the full snapshot
+    // so future rollback can return to this state. Lazy-imported so
+    // BaseModel doesn't pull the entire version subsystem at load time.
+    if (this.options.versioned === true && result?.id) {
+      try {
+        const { VersionService } = await import('../version/VersionService.js')
+        await VersionService.record({
+          resourceType: `record:${tableName}`,
+          resourceId: String(result.id),
+          action: 'created',
+          snapshot: result,
+          actorUserId: userId || undefined,
+          summary: 'Created',
+          metadata: { tenantId: tenantId || undefined },
+        })
+      } catch {
+        // Versioning failure must NEVER break the underlying write.
+      }
     }
 
     // Lifecycle hook: afterCreate (mixin hooks + model hook)
@@ -697,6 +745,18 @@ export abstract class BaseModel<_T = unknown> {
         continue
       }
 
+      // Unwrap relation-picker objects (`{ id, name }`) on UUID columns —
+      // see matching logic in create() above.
+      if (
+        val !== null && val !== undefined &&
+        typeof val === 'object' && !Array.isArray(val) && !(val instanceof Date)
+      ) {
+        if (def?.type === 'uuid' && typeof (val as any).id === 'string') {
+          updateData[key] = (val as any).id
+          continue
+        }
+      }
+
       if (val !== null && val !== undefined && typeof val === 'object' && !(val instanceof Date)) {
         if (def && (def.type === 'jsonb' || def.type === 'json')) {
           updateData[key] = JSON.stringify(val)
@@ -704,9 +764,15 @@ export abstract class BaseModel<_T = unknown> {
       }
     }
 
-    // Build UPDATE query
-    const fields = Object.keys(updateData)
-    const values = Object.values(updateData)
+    // Build UPDATE query — collapse keys that map to the same DB column
+    // (e.g. `deletedAt` + `deleted_at`). Last write wins, mirroring plain
+    // object-spread semantics. See the matching dedupe in create() above.
+    const dedupedByColumn = new Map<string, { field: string; value: any }>()
+    for (const field of Object.keys(updateData)) {
+      dedupedByColumn.set(this.toColumnName(field), { field, value: updateData[field] })
+    }
+    const fields = [...dedupedByColumn.values()].map(e => e.field)
+    const values = [...dedupedByColumn.values()].map(e => e.value)
     let paramCount = 2
 
     if (strategy === 'row' && this.options.multiTenant !== false) {
@@ -761,6 +827,25 @@ export abstract class BaseModel<_T = unknown> {
       if (this.options.cache !== false) {
         await cache.delete(`${tableName}:${id}`)
         await cache.set(`${tableName}:${id}`, updated, 3600)
+      }
+
+      // Versioning — record `updated` event with the post-write snapshot.
+      // We don't store the prior snapshot here because the previous
+      // version's row already carries it (this is the standard
+      // event-sourcing layout: each row is a point-in-time state).
+      if (this.options.versioned === true) {
+        try {
+          const { VersionService } = await import('../version/VersionService.js')
+          await VersionService.record({
+            resourceType: `record:${tableName}`,
+            resourceId: String(id),
+            action: 'updated',
+            snapshot: updated as any,
+            actorUserId: userId || undefined,
+            summary: 'Updated',
+            metadata: { tenantId: tenantId || undefined },
+          })
+        } catch {}
       }
 
       // Lifecycle hook: afterUpdate (mixin hooks + model hook)
@@ -855,6 +940,25 @@ export abstract class BaseModel<_T = unknown> {
       // Remove from cache
       if (this.options.cache !== false) {
         await cache.delete(`${tableName}:${id}`)
+      }
+
+      // Versioning — record the deletion. Snapshot is `null`; the prior
+      // version's row carries the last state, and `metadata.priorSnapshot`
+      // mirrors it inline so a restore can rebuild without re-querying
+      // the version log.
+      if (this.options.versioned === true) {
+        try {
+          const { VersionService } = await import('../version/VersionService.js')
+          await VersionService.record({
+            resourceType: `record:${tableName}`,
+            resourceId: String(id),
+            action: 'deleted',
+            snapshot: null,
+            actorUserId: userId || undefined,
+            summary: force ? 'Hard-deleted' : 'Deleted',
+            metadata: { tenantId: tenantId || undefined, priorSnapshot: record, force },
+          })
+        } catch {}
       }
 
       // Lifecycle hook: afterDelete (mixin hooks + model hook)

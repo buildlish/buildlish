@@ -6,9 +6,10 @@
   "author": "Buildlish",
   "category": "Tools",
   "system": false,
+  "application": true,
   "moduleClass": "BuilderModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base"],
+  "dependencies": ["base", "secrets"],
   "models": ["builder_projects", "builder_conversations", "builder_messages", "builder_providers", "builder_templates", "builder_artifacts", "builder_deployments", "builder_plans"],
   "app": {
     "icon": "sparkles",

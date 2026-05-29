@@ -9,7 +9,6 @@ import {
   SidebarMenuButton,
   SidebarMenuSkeleton,
   SidebarMenuSub,
-  SidebarMenuSubItem,
   SidebarMenuSubButton,
   SidebarMenuBadge,
   SidebarInput,
@@ -234,8 +233,18 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
 
   // ── Render helpers ──────────────────────────────────────────────────
 
-  const renderLeafItem = (item: MenuItem, indent = false) => {
+  // `compact` is used when this leaf is a direct child of a group
+  // section ("Configuration" → "Categories"): keep the icon but render
+  // it a step smaller than top-level menu icons so the visual hierarchy
+  // matches the structural nesting.
+  const renderLeafItem = (item: MenuItem, indent = false, compact = false) => {
     if (!item.isVisible || !item.isActive) return null;
+    // Hide leaves with no view/action: a leaf without view_id, view_type, or
+    // model has nothing to navigate to — clicking it would be a dead-end.
+    // Parent items (with children) bypass this check via renderParentItem /
+    // renderGroupSection, so collapsible groups still show.
+    const hasTarget = !!(item.view_id || item.view_type || item.model);
+    if (!hasTarget) return null;
     const isActive = activeMenuCode === item.code;
     const Icon = getIcon(item.icon);
     const badge = item.metadata?.badge;
@@ -255,14 +264,25 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
             tooltip={t(item.name)}
             isActive={isActive}
             onClick={() => navigateToMenu(item.code)}
+            className={compact ? "ps-4" : undefined}
           >
-            <Icon className="h-4 w-4" />
+            <Icon className={compact ? "h-3.5 w-3.5" : "h-4 w-4"} />
             <span>{t(item.name)}</span>
           </SidebarMenuButton>
         )}
         {badge != null && <SidebarMenuBadge>{badge}</SidebarMenuBadge>}
       </SidebarMenuItem>
     );
+  };
+
+  // A child is renderable if it has its own children (it'll be a parent),
+  // OR it has a navigation target (view_id / view_type / model). Anything
+  // else is dead weight and shouldn't expand its parent.
+  const isChildRenderable = (c: MenuItem): boolean => {
+    if (!c.isVisible || !c.isActive) return false;
+    const hasOwnRenderableChildren = (c.children || []).some(isChildRenderable);
+    if (hasOwnRenderableChildren) return true;
+    return !!(c.view_id || c.view_type || c.model);
   };
 
   const renderParentItem = (item: MenuItem) => {
@@ -272,9 +292,8 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
     );
     const isActive = activeMenuCode === item.code;
     const Icon = getIcon(item.icon);
-    const visibleChildren = (item.children || []).filter(
-      (c) => c.isVisible && c.isActive,
-    );
+    const visibleChildren = (item.children || []).filter(isChildRenderable);
+    if (visibleChildren.length === 0) return null;
 
     // If search is active, force open all collapsibles
     const forceOpen = !!query;
@@ -299,15 +318,17 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
           <CollapsibleContent>
             <SidebarMenuSub>
               {visibleChildren.map((child) => {
-                // Support 2-level nesting: if child has children, render recursively
+                // Recursive: any child that has its own children re-enters
+                // renderParentItem, so menu trees can be arbitrarily deep.
                 if (child.children && child.children.length > 0) {
                   return renderParentItem(child);
                 }
-                return (
-                  <SidebarMenuSubItem key={child.id}>
-                    {renderLeafItem(child, true)}
-                  </SidebarMenuSubItem>
-                );
+                // `renderLeafItem` returns a <SidebarMenuItem>, which IS
+                // an <li>. Wrapping it in <SidebarMenuSubItem> (also <li>)
+                // creates the nested-<li> hydration error. The leaf's
+                // own <li> is the only one needed inside <SidebarMenuSub>
+                // (which renders a <ul>).
+                return renderLeafItem(child, true);
               })}
             </SidebarMenuSub>
           </CollapsibleContent>
@@ -322,10 +343,13 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
       (c) => c.code === activeMenuCode,
     );
     const isActive = activeMenuCode === item.code;
-    const visibleChildren = (item.children || []).filter(
-      (c) => c.isVisible && c.isActive,
-    );
+    const visibleChildren = (item.children || []).filter(isChildRenderable);
+    if (visibleChildren.length === 0) return null;
     const forceOpen = !!query;
+    // Show the parent's icon next to the group label when the menu
+    // definition declares one. Without this, top-level groups like
+    // "Invoicing" rendered as text-only headers.
+    const GroupIcon = item.icon ? getIcon(item.icon) : null;
 
     return (
       <Collapsible
@@ -338,8 +362,9 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
       >
         <SidebarGroup className="p-0 py-0">
           <SidebarGroupLabel asChild>
-            <CollapsibleTrigger className="px-2">
-              {t(item.name)}
+            <CollapsibleTrigger className="px-2 flex items-center gap-2">
+              {GroupIcon && <GroupIcon className="h-4 w-4 shrink-0" />}
+              <span className="truncate">{t(item.name)}</span>
               <ChevronRight className="ms-auto h-4 w-4 transition-transform duration-200 rtl:rotate-180 group-data-[state=open]/collapsible:rotate-90" />
             </CollapsibleTrigger>
           </SidebarGroupLabel>
@@ -350,7 +375,9 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
                   if (child.children && child.children.length > 0) {
                     return renderParentItem(child);
                   }
-                  return renderLeafItem(child);
+                  // Group → leaf: render compact so the icon visually
+                  // recedes relative to the group header.
+                  return renderLeafItem(child, false, true);
                 })}
               </SidebarMenu>
             </SidebarGroupContent>

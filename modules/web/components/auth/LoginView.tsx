@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { AlertCircle, CheckCircle2, Cloud } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
 import { useAuth } from '@/core/AppContext'
+import { useBrand } from '@/core/BrandContext'
 
 // ── Schemas ──
 
@@ -63,6 +64,9 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 }
 
 function LogoBlock({ logo, title }: { logo?: string; title: string }) {
+  // Render the brand mark. If the deployer supplied a logo URL we show
+  // it; otherwise the title is the wordmark and a coloured tile stands
+  // in for a graphic. Either way it's driven by BrandContext.
   return (
     <div className="flex flex-col items-center mb-8">
       {logo ? (
@@ -72,9 +76,7 @@ function LogoBlock({ logo, title }: { logo?: string; title: string }) {
           <Cloud className="h-7 w-7 text-primary-foreground" />
         </div>
       )}
-      <h2 className="text-lg font-bold tracking-tight">
-        build<span className="text-primary">lish</span>
-      </h2>
+      <h2 className="text-lg font-bold tracking-tight">{title}</h2>
     </div>
   )
 }
@@ -85,15 +87,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
   onForgotPassword,
   onSignup,
   logo,
-  title = 'Buildlish',
+  title,
   subtitle,
 }) => {
-  const { t } = useTranslation()
   const { login } = useAuth()
+  const { brand } = useBrand()
+
+  // Caller-supplied props win (lets a host app override per-route);
+  // otherwise we read from the active CompanyTheme.
+  const effectiveTitle = title ?? brand.brandName
+  const effectiveLogo = logo ?? brand.logoUrl
 
   return (
     <AuthShell>
-      <LogoBlock logo={logo} title={title} />
+      <LogoBlock logo={effectiveLogo} title={effectiveTitle} />
       <LoginForm
         onLogin={login}
         onForgotPassword={onForgotPassword}
@@ -101,7 +108,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
         subtitle={subtitle}
       />
       <p className="mt-8 text-center text-xs text-muted-foreground/60">
-        &copy; {new Date().getFullYear()} Buildlish Technologies
+        &copy; {new Date().getFullYear()} {effectiveTitle}
       </p>
     </AuthShell>
   )

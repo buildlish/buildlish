@@ -33,6 +33,7 @@ import {
   stopPreferenceSync,
 } from "@/stores/preferences";
 import { useNavigationStore } from "@/stores/navigation";
+import { DevModeProvider } from "@/lib/devMode";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -53,6 +54,9 @@ export interface AppUser {
   username: string;
   displayName?: string;
   email?: string;
+  /** Group codes the user belongs to. Empty array when not loaded yet.
+   *  Used by useDevMode() / <DevOnly> to gate technical UI. */
+  groups?: string[];
   [key: string]: any;
 }
 
@@ -317,5 +321,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setupAdmin,
   };
 
-  return <SessionCtx.Provider value={value}>{children}</SessionCtx.Provider>;
+  // DevModeProvider must sit INSIDE SessionCtx because it reads the
+  // current user's groups. Mounted here (not at the app root) so every
+  // child of <AppProvider> has access to <DevOnly> and useDevMode().
+  return (
+    <SessionCtx.Provider value={value}>
+      <DevModeProvider>{children}</DevModeProvider>
+    </SessionCtx.Provider>
+  );
 }

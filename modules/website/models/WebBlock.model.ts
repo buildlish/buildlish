@@ -27,6 +27,11 @@ export class WebBlock extends BaseModel {
     schema: { type: 'jsonb' },
     thumbnail: { type: 'string' },
 
+    // Node-tree template — a snapshot subtree cloned into a page when this block
+    // is inserted via the Studio. When null the block renders via the legacy
+    // BlockRenderer keyed by `blockType`.
+    templateNodes: { type: 'jsonb' },
+
     isSystem: { type: 'boolean', default: false },
 
     status: {

@@ -5,6 +5,7 @@
   "description": "Admin UI for distributed module federation — service registry, health, saga execution history, route map",
   "category": "Administration",
   "system": false,
+  "application": true,
   "moduleClass": "FederationModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base"],

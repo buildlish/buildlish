@@ -1,0 +1,25 @@
+export default {
+  'onboarding.menu.root': 'الإعداد',
+  'onboarding.menu.consult': 'تحدّث مع المستشار',
+  'onboarding.menu.profiles': 'بروفايلات النشاط',
+  'onboarding.menu.plans': 'خطط التهيئة',
+  'onboarding.menu.recipes': 'القوالب',
+  'onboarding.menu.tours': 'الجولات الإرشادية',
+  'onboarding.menu.sessions': 'الجلسات',
+
+  'onboarding.phase.greeting': 'الترحيب',
+  'onboarding.phase.discovery': 'الاستكشاف',
+  'onboarding.phase.deep_dive': 'التعمق',
+  'onboarding.phase.recipe_match': 'مطابقة القالب',
+  'onboarding.phase.plan_review': 'مراجعة الخطة',
+  'onboarding.phase.provisioning': 'التطبيق',
+  'onboarding.phase.tour': 'الجولة',
+  'onboarding.phase.complete': 'اكتمل',
+
+  'onboarding.plan.status.draft': 'مسودة',
+  'onboarding.plan.status.applied': 'مطبق',
+  'onboarding.plan.status.failed': 'فشل',
+  'onboarding.plan.action.approve': 'موافقة وتطبيق',
+  'onboarding.plan.action.cancel': 'إلغاء',
+  'onboarding.plan.action.replan': 'إعادة التخطيط',
+}

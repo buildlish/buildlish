@@ -419,12 +419,26 @@ export class MCPServer {
     for (const [name, def] of Object.entries(schema) as [string, any][]) {
       if (['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'tenantId', 'deletedAt'].includes(name)) continue
       const aiField = ai?.fields?.[name] || {}
+      // Hidden fields are intentionally excluded from any AI-visible
+      // description so PII / secrets / internal state don't reach the
+      // LLM via the tool catalog.
+      if (aiField.hidden) continue
       const desc = aiField.description || name
       const type = def.type
       const ref = def.reference ? ` (→ ${def.reference.table})` : ''
       const req = def.required ? ' [required]' : ''
       const enumVals = def.enum ? ` [${def.enum.join('|')}]` : ''
-      parts.push(`${name}: ${type}${ref}${req}${enumVals} — ${desc}`)
+      // Surface the safety + lifecycle signals an agent needs to make
+      // the right call: `danger`/`caution` (request approval),
+      // `computed` (read-only — don't write directly), `triggers`
+      // (downstream side-effects), `ownerRole` (who normally sets it).
+      const danger = aiField.danger && aiField.danger !== 'none' ? ` [${aiField.danger}]` : ''
+      const computed = aiField.computed ? ' [computed]' : ''
+      const triggers = aiField.triggers?.length ? ` (triggers: ${aiField.triggers.join('; ')})` : ''
+      const owner = aiField.ownerRole ? ` (owner: ${aiField.ownerRole})` : ''
+      const examples = aiField.examples?.length ? ` e.g. ${aiField.examples.slice(0, 3).map((e: any) => JSON.stringify(e)).join(', ')}` : ''
+      const semantics = aiField.valueSemantics ? `; ${aiField.valueSemantics}` : ''
+      parts.push(`${name}: ${type}${ref}${req}${enumVals}${danger}${computed}${owner} — ${desc}${semantics}${examples}${triggers}`)
     }
     return parts.length > 0 ? `Fields: ${parts.join('; ')}` : ''
   }

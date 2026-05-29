@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+// Card primitives no longer used — chatter is a flat panel now.
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
-import { MessageSquare, Send, FileEdit, Plus, Trash2, UserPlus, UserMinus, Users, Mail, Reply, Clock } from 'lucide-react'
+import { MessageSquare, Send, FileEdit, Plus, Trash2, UserPlus, UserMinus, Mail, Reply, Clock } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { modelToEndpoint } from '@/lib/utils'
@@ -129,7 +129,10 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
   const fetchEmails = useCallback(async () => {
     setEmailsLoading(true)
     try {
-      const domain = JSON.stringify([['model', '=', endpoint], ['recordId', '=', recordId]])
+      // MailMessage schema columns are `record_id` / `parent_id` / `message_type`
+      // (Odoo-style snake_case), not camelCase. Sending `recordId` here made
+      // every list query 500.
+      const domain = JSON.stringify([['model', '=', endpoint], ['record_id', '=', recordId]])
       const res = await fetch(`/api/data/mail_messages?domain=${encodeURIComponent(domain)}&limit=50`, {
         headers: { Authorization: `Bearer ${token}` },
       })
@@ -156,10 +159,13 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
         },
         body: JSON.stringify({
           model: endpoint,
-          recordId,
-          parentId: emailId,
+          // Field names must match the MailMessage schema (snake_case).
+          // message_type must be one of the enum values: email | internal |
+          // notification | comment — 'reply' would fail the enum check.
+          record_id: recordId,
+          parent_id: emailId,
           body: replyText.trim(),
-          type: 'reply',
+          message_type: 'comment',
         }),
       })
       if (res.ok) {
@@ -379,66 +385,72 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-base flex items-center gap-2">
-            <MessageSquare className="h-4 w-4" />
-            {t('base.chatter.title')}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            {/* Follower avatars */}
-            {followers.length > 0 && (
-              <TooltipProvider>
-                <div className="flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                  <div className="flex -space-x-1.5">
-                    {followers.slice(0, 5).map((f) => (
-                      <Tooltip key={f.id}>
-                        <TooltipTrigger asChild>
-                          <Avatar className="h-6 w-6 border-2 border-background">
-                            <AvatarFallback className="text-[10px]">
-                              {getInitials(f.displayName || f.username || '?')}
-                            </AvatarFallback>
-                          </Avatar>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom">
-                          <p className="text-xs">{f.displayName || f.username}</p>
-                        </TooltipContent>
-                      </Tooltip>
-                    ))}
-                    {followers.length > 5 && (
-                      <span className="text-xs text-muted-foreground ms-1">+{followers.length - 5}</span>
-                    )}
-                  </div>
-                </div>
-              </TooltipProvider>
-            )}
-            {/* Follow/Unfollow button */}
-            <Button
-              variant={isFollowing ? 'secondary' : 'outline'}
-              size="sm"
-              className="h-7 text-xs gap-1"
-              onClick={toggleFollow}
-              disabled={togglingFollow}
-            >
-              {isFollowing ? (
-                <><UserMinus className="h-3 w-3" /> {t('base.chatter.unfollowed')}</>
-              ) : (
-                <><UserPlus className="h-3 w-3" /> {t('base.chatter.following')}</>
-              )}
-            </Button>
-          </div>
+    // ClickUp / Linear-style chatter: flat panel (no boxy Card border),
+    // tighter padding, modernised toolbar with a single follow chip and
+    // a row of avatars. The composer is borderless until focused so it
+    // recedes when there's nothing to say.
+    <div className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-xs">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border/60">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary shrink-0">
+            <MessageSquare className="h-3.5 w-3.5" />
+          </span>
+          <h3 className="text-sm font-semibold tracking-tight truncate">{t('base.chatter.title')}</h3>
         </div>
-      </CardHeader>
-      <CardContent>
-        {/* Note input */}
-        <div className="flex gap-2 mb-4">
+
+        <div className="flex items-center gap-2 shrink-0">
+          {/* Follower avatars (visual only on the right) */}
+          {followers.length > 0 && (
+            <TooltipProvider>
+              <div className="flex -space-x-1.5">
+                {followers.slice(0, 4).map((f) => (
+                  <Tooltip key={f.id}>
+                    <TooltipTrigger asChild>
+                      <Avatar className="h-6 w-6 border-2 border-card ring-0">
+                        <AvatarFallback className="text-[9px] font-medium">
+                          {getInitials(f.displayName || f.username || '?')}
+                        </AvatarFallback>
+                      </Avatar>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      <p className="text-xs">{f.displayName || f.username}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                ))}
+                {followers.length > 4 && (
+                  <div className="h-6 w-6 rounded-full border-2 border-card bg-muted flex items-center justify-center text-[9px] font-medium text-muted-foreground">
+                    +{followers.length - 4}
+                  </div>
+                )}
+              </div>
+            </TooltipProvider>
+          )}
+          {/* Follow chip — pill, no border, accent on hover */}
+          <Button
+            variant={isFollowing ? 'secondary' : 'ghost'}
+            size="sm"
+            className="h-7 px-2.5 rounded-full text-[11px] gap-1 font-medium"
+            onClick={toggleFollow}
+            disabled={togglingFollow}
+          >
+            {isFollowing ? (
+              <><UserMinus className="h-3 w-3" /> {t('base.chatter.unfollowed')}</>
+            ) : (
+              <><UserPlus className="h-3 w-3" /> {t('base.chatter.following')}</>
+            )}
+          </Button>
+        </div>
+      </div>
+
+      <div className="p-4">
+        {/* Composer — borderless until focused, fits naturally in the panel */}
+        <div className="flex gap-2 mb-4 rounded-xl border border-transparent focus-within:border-border focus-within:bg-background bg-muted/30 transition-colors p-2">
           <Textarea
             placeholder={t('base.chatter.log_note')}
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
-            className="min-h-[60px] resize-none"
+            className="min-h-[44px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm shadow-none p-0 px-1"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                 handlePostNote()
@@ -449,27 +461,28 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
             size="sm"
             onClick={handlePostNote}
             disabled={!noteText.trim() || posting}
-            className="self-end"
+            className="self-end h-8 rounded-lg"
           >
-            <Send className="h-4 w-4" />
+            <Send className="h-3.5 w-3.5" />
           </Button>
         </div>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-          <TabsList className="mb-3">
-            <TabsTrigger value="all" className="text-xs gap-1.5">
+          {/* Segmented control — flatter, more compact than default tabs */}
+          <TabsList className="mb-3 h-8 bg-muted/40 p-0.5 gap-0.5">
+            <TabsTrigger value="all" className="text-[11px] h-7 gap-1.5 px-3 rounded-md data-[state=active]:shadow-xs">
               <MessageSquare className="h-3 w-3" />
               {t('base.chatter.all') || 'All'}
             </TabsTrigger>
-            <TabsTrigger value="notes" className="text-xs gap-1.5">
+            <TabsTrigger value="notes" className="text-[11px] h-7 gap-1.5 px-3 rounded-md data-[state=active]:shadow-xs">
               <FileEdit className="h-3 w-3" />
               {t('base.chatter.notes') || 'Notes'}
             </TabsTrigger>
-            <TabsTrigger value="emails" className="text-xs gap-1.5">
+            <TabsTrigger value="emails" className="text-[11px] h-7 gap-1.5 px-3 rounded-md data-[state=active]:shadow-xs">
               <Mail className="h-3 w-3" />
               {t('base.chatter.emails') || 'Emails'}
               {emails.length > 0 && (
-                <Badge variant="secondary" className="text-[10px] px-1 py-0 ms-0.5">{emails.length}</Badge>
+                <Badge variant="secondary" className="text-[9px] px-1 py-0 ms-0.5 h-4">{emails.length}</Badge>
               )}
             </TabsTrigger>
           </TabsList>
@@ -565,7 +578,7 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
             )}
           </TabsContent>
         </Tabs>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   )
 }

@@ -14,6 +14,153 @@ export default {
   'website.menu.submissions': 'المشاركات',
   'website.menu.configuration': 'الإعدادات',
   'website.menu.domains': 'النطاقات',
+  'website.menu.studio': 'الاستوديو',
+  'website.menu.nodes': 'العقد',
+  'website.menu.symbols': 'الرموز',
+  'website.menu.style_tokens': 'رموز التصميم',
+  'website.menu.classes': 'فئات CSS',
+  'website.menu.breakpoints': 'نقاط التوقف',
+
+  // ── عقدة الموقع ──
+  'website.field.node_type': 'نوع العقدة',
+  'website.field.tag': 'وسم HTML',
+  'website.field.text_content': 'محتوى النص',
+  'website.field.parent': 'العقدة الأصلية',
+  'website.field.symbol_owner': 'الرمز المالك',
+  'website.field.instance_of': 'مثيل من',
+  'website.field.data_source': 'مصدر البيانات',
+  'website.field.classes': 'الفئات',
+  'website.field.styles': 'الأنماط',
+  'website.field.props': 'الخصائص',
+  'website.field.bindings': 'روابط البيانات',
+  'website.field.slots': 'تعبئة الفتحات',
+  'website.field.conditions': 'الشروط',
+  'website.field.interactions': 'التفاعلات',
+  'website.field.hidden': 'مخفي',
+  'website.field.locked': 'مقفل',
+  'website.field.legacy_block_code': 'كود الكتلة القديم',
+  'website.field.root_node': 'العقدة الجذرية',
+  'website.group.tree_position': 'الموقع',
+  'website.group.tree_component': 'المكون',
+  'website.group.tree_content': 'المحتوى',
+  'website.group.classes': 'الفئات',
+  'website.group.inline_styles': 'الأنماط المضمنة',
+  'website.group.element_props': 'خصائص العنصر',
+  'website.group.slot_fills': 'تعبئة الفتحات',
+  'website.group.conditional_render': 'العرض الشرطي',
+
+  // ── رمز الموقع ──
+  'website.field.symbol_type': 'نوع الرمز',
+  'website.group.typed_props': 'مخطط الخصائص المُكتب',
+
+  // ── رمز نمط الموقع ──
+  'website.field.token_type': 'نوع الرمز',
+  'website.field.token_value': 'القيمة',
+  'website.group.token_value': 'القيمة',
+  'website.group.token_scope': 'نطاق الرمز',
+
+  // ── فئة الموقع ──
+  'website.field.inherits_from': 'يرث من',
+  'website.group.breakpoint_styles': 'الأنماط حسب نقطة التوقف',
+
+  // ── نقطة توقف الموقع ──
+  'website.field.min_width': 'أقل عرض (بكسل)',
+  'website.field.max_width': 'أقصى عرض (بكسل)',
+
+  // ── قوائم المرحلة الثانية ──
+  'website.menu.growth': 'النمو',
+  'website.menu.funnels': 'القمعات',
+  'website.menu.funnel_steps': 'خطوات القمع',
+  'website.menu.automations': 'الأتمتة',
+  'website.menu.deploy': 'النشر',
+  'website.menu.deployments': 'عمليات النشر',
+  'website.menu.layouts': 'التخطيطات',
+  'website.menu.routes': 'المسارات',
+  'website.menu.code_components': 'مكونات برمجية',
+  'website.menu.data_sources': 'مصادر البيانات',
+  'website.menu.ai_generations': 'توليدات الذكاء',
+
+  // ── تخطيط ──
+  'website.field.parent_layout': 'التخطيط الأصلي',
+
+  // ── مسار ──
+  'website.field.path': 'مسار الرابط',
+  'website.field.method': 'طريقة HTTP',
+  'website.field.route_type': 'نوع المسار',
+  'website.field.collection_model': 'نموذج المجموعة',
+  'website.field.collection_slug_field': 'حقل المعرّف',
+  'website.field.collection_filter': 'مرشح المجموعة',
+  'website.field.redirect_target': 'هدف التحويل/إعادة الكتابة',
+  'website.field.status_code': 'رمز HTTP',
+  'website.field.specificity': 'الأولوية',
+  'website.field.middleware': 'البرمجيات الوسيطة',
+  'website.field.caching': 'استراتيجية التخزين المؤقت',
+  'website.field.cache_ttl': 'مدة التخزين المؤقت',
+  'website.field.is_active': 'نشط',
+
+  // ── مكون برمجي ──
+  'website.field.language': 'اللغة',
+  'website.field.runtime': 'وقت التشغيل',
+  'website.field.source_code': 'الكود المصدري',
+  'website.field.compiled_js': 'JS المُجمَّع',
+  'website.field.source_hash': 'بصمة المصدر',
+  'website.field.imports': 'الاستيرادات المسموحة',
+
+  // ── مصدر بيانات ──
+  'website.field.source_type': 'نوع المصدر',
+  'website.field.model_name': 'اسم النموذج',
+  'website.field.endpoint': 'رابط النقطة',
+  'website.field.query': 'الاستعلام',
+  'website.field.select_fields': 'الحقول المختارة',
+  'website.field.order_by': 'الترتيب',
+  'website.field.limit': 'الحد',
+  'website.field.variables': 'المتغيرات',
+  'website.field.access_level': 'مستوى الوصول',
+
+  // ── قمع ──
+  'website.field.funnel_type': 'نوع القمع',
+  'website.field.goal': 'حدث الهدف',
+  'website.field.variants': 'المتغيرات',
+  'website.field.session_schema': 'مخطط الجلسة',
+  'website.field.completion_redirect': 'التحويل عند الإكمال',
+  'website.field.step_type': 'نوع الخطوة',
+  'website.field.on_success': 'عند النجاح',
+  'website.field.on_skip': 'عند التخطي',
+  'website.field.on_abandon': 'عند التخلي',
+  'website.field.variant_weight': 'وزن المتغير',
+
+  // ── أتمتة ──
+  'website.field.trigger_type': 'نوع المحفز',
+  'website.field.trigger_config': 'إعدادات المحفز',
+  'website.field.actions': 'مخطط الإجراءات',
+  'website.field.run_count': 'مرات التشغيل',
+  'website.field.error_count': 'الأخطاء',
+  'website.field.last_run_at': 'آخر تشغيل',
+
+  // ── نشر ──
+  'website.field.deploy_target': 'هدف النشر',
+  'website.field.version': 'الإصدار',
+  'website.field.snapshot': 'اللقطة',
+  'website.field.build_url': 'رابط البناء',
+  'website.field.public_url': 'الرابط العام',
+  'website.field.artifact_url': 'رابط الناتج',
+  'website.field.build_log': 'سجل البناء',
+  'website.field.started_at': 'بدأ في',
+  'website.field.finished_at': 'انتهى في',
+
+  // ── توليد الذكاء ──
+  'website.field.ai_kind': 'النوع',
+  'website.field.prompt': 'الموجه',
+  'website.field.context_summary': 'ملخص السياق',
+  'website.field.provider': 'المزود',
+  'website.field.model': 'النموذج',
+  'website.field.raw_response': 'الاستجابة الخام',
+  'website.field.output': 'الناتج',
+  'website.field.prompt_tokens': 'رموز الموجه',
+  'website.field.completion_tokens': 'رموز الإكمال',
+  'website.field.total_tokens': 'إجمالي الرموز',
+  'website.field.cost_usd': 'التكلفة (دولار)',
+  'website.field.latency_ms': 'زمن الاستجابة (مل/ث)',
 
   // ── مشروع الموقع ──
   'website.field.name': 'الاسم',

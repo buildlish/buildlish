@@ -3,8 +3,24 @@ import { ModelResolver } from './ModelResolver'
 import { validateDomain } from '../../domain/validators'
 
 const VALID_VIEW_TYPES = new Set([
-  'list', 'form', 'modal', 'kanban', 'calendar', 'gantt', 'graph', 'pivot',
-  'map', 'dashboard', 'tree', 'activity', 'gallery', 'search', 'report',
+  // Core
+  'list', 'form', 'modal', 'search', 'dashboard', 'report',
+  // Board / grouped
+  'kanban', 'board',
+  // Date-driven
+  'calendar', 'timeline', 'gantt', 'roadmap', 'heatmap',
+  // Media / visual
+  'gallery', 'box', 'card', 'map',
+  // Hierarchy
+  'tree', 'hierarchy', 'org_chart', 'mindmap',
+  // Activity / streams
+  'activity', 'stream', 'inbox', 'chat', 'thread',
+  // Analytics
+  'pivot', 'graph', 'funnel', 'workload',
+  // Rich content
+  'doc', 'page', 'whiteboard', 'embed',
+  // Editable grid
+  'table', 'spreadsheet',
 ])
 
 const WIDGET_ONLY_FIELDS = new Set(['chatter', '__separator__'])

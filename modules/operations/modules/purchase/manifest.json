@@ -1,0 +1,25 @@
+{
+  "name": "Purchase",
+  "code": "purchase",
+  "version": "1.1.0",
+  "description": "End-to-end procurement — internal requisitions → RFQ with multi-vendor responses → blanket agreements → Purchase Order → Goods Receipt with QC + discrepancy log → Vendor Bill with 3-way matching. Vendor pricelists with quantity breaks and lead times power buyer-side cost optimisation.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "PurchaseModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "operations.products", "operations.inventory"],
+  "models": [
+    "ops_purchase_requisitions",
+    "ops_purchase_rfqs",
+    "ops_purchase_rfq_lines",
+    "ops_purchase_rfq_responses",
+    "ops_blanket_orders",
+    "ops_purchase_orders",
+    "ops_purchase_order_lines",
+    "ops_vendor_pricelists",
+    "ops_goods_receipts",
+    "ops_goods_receipt_lines",
+    "ops_vendor_bills",
+    "ops_vendor_bill_lines"
+  ]
+}

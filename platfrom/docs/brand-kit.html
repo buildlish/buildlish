@@ -1,0 +1,1752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buildlish — Brand Identity Kit</title>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            /* Eclipse — dark-first, coral accent on volcanic black */
+            --primary:        #FF6850;   /* Solar coral */
+            --primary-light:  #FF8E7A;
+            --primary-dark:   #CC4A36;
+            --secondary:      #08080F;   /* Obsidian (product surface) */
+            --surface-dark:   #11111A;   /* Card / panel surface in product */
+            --surface-dark-2: #1A1A24;   /* Inset surface (inputs, tags) */
+            --accent:         #C4B5FD;   /* Soft lavender */
+            --success:        #34D399;
+            --danger:         #F87171;
+            --surface:        #ffffff;
+            --surface-alt:    #FAF7F2;   /* Kit page background (kept light so it's readable) */
+            --border:         #ECE5DA;
+            --border-dark:    #25252F;   /* Border on the product surfaces */
+            --text:           #14141C;
+            --text-muted:     #6E6E78;
+            --text-on-dark:   #F4EFE6;   /* Warm cream on midnight */
+            --text-on-dark-muted: #8E8E9C;
+            --radius:         12px;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Geist', 'Inter', sans-serif;
+            background: var(--surface-alt);
+            color: var(--text);
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        code, .mono { font-family: 'Geist Mono', monospace; }
+
+        /* ── Hero ───────────────────────────────────────────── */
+        .hero {
+            background:
+                radial-gradient(80% 60% at 50% 0%, color-mix(in srgb, var(--primary) 35%, transparent) 0%, transparent 70%),
+                linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 55%, var(--primary-light) 100%);
+            color: white;
+            padding: 96px 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            inset: -50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.07) 0%, transparent 70%);
+            animation: rotate 24s linear infinite;
+        }
+
+        .hero::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.04) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px);
+            background-size: 48px 48px;
+            mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+            -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+        }
+
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .hero .subtitle {
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 4px;
+            opacity: 0.75;
+            margin-bottom: 14px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero h1 {
+            font-family: 'Geist', sans-serif;
+            font-size: 80px;
+            font-weight: 700;
+            letter-spacing: -3px;
+            position: relative;
+            z-index: 1;
+            line-height: 1;
+        }
+
+        .hero .tag {
+            font-size: 19px;
+            opacity: 0.85;
+            margin-top: 16px;
+            font-weight: 300;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero .meta {
+            margin-top: 28px;
+            display: inline-flex;
+            gap: 18px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.08);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255,255,255,0.15);
+            font-size: 12px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .hero .meta span { opacity: 0.85; }
+
+        /* ── Container ──────────────────────────────────────── */
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 40px 24px 80px;
+        }
+
+        .section {
+            background: var(--surface);
+            border-radius: var(--radius);
+            padding: 40px;
+            margin-bottom: 28px;
+            border: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(20, 23, 28, 0.03);
+        }
+
+        .section-title {
+            font-family: 'Geist', sans-serif;
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--secondary);
+            letter-spacing: -0.5px;
+        }
+
+        .section-desc {
+            color: var(--text-muted);
+            margin-bottom: 32px;
+            font-size: 15px;
+            max-width: 720px;
+        }
+
+        /* ── Designer Brief ────────────────────────────────── */
+        .question-block {
+            background: var(--surface-alt);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px 28px;
+            margin-bottom: 16px;
+        }
+
+        .question-block h4 {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text);
+        }
+
+        .question-block p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+            line-height: 1.65;
+        }
+
+        .question-block textarea {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 14px;
+            font-size: 14px;
+            font-family: 'Geist', 'Inter', sans-serif;
+            resize: vertical;
+            min-height: 56px;
+            background: var(--surface);
+        }
+
+        .question-block textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+        }
+
+        /* ── Theme Presets ─────────────────────────────────── */
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 14px;
+        }
+
+        .theme-card {
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            padding: 18px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+            background: var(--surface);
+        }
+
+        .theme-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .theme-card.active {
+            border-color: var(--primary);
+            background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+        }
+
+        .theme-preview {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 14px;
+        }
+
+        .theme-preview-dot {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            border: 1px solid rgba(0,0,0,0.08);
+        }
+
+        .theme-name {
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .theme-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* ── Color Palette ─────────────────────────────────── */
+        .color-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+        }
+
+        .color-card {
+            border-radius: var(--radius);
+            overflow: hidden;
+            border: 1px solid var(--border);
+            transition: all 0.2s;
+            background: var(--surface);
+        }
+
+        .color-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.06);
+        }
+
+        .color-swatch {
+            height: 110px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: flex-end;
+            padding: 12px;
+            position: relative;
+        }
+
+        .color-swatch input[type="color"] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .color-swatch .edit-hint {
+            color: white;
+            background: rgba(0,0,0,0.35);
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            opacity: 0;
+            transition: opacity 0.2s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 500;
+        }
+
+        .color-card:hover .edit-hint { opacity: 1; }
+
+        .color-info { padding: 14px 16px; }
+        .color-name { font-weight: 600; font-size: 14px; }
+        .color-hex {
+            color: var(--text-muted);
+            font-size: 12px;
+            font-family: 'Geist Mono', monospace;
+            margin-top: 2px;
+        }
+        .color-usage {
+            color: var(--text-muted);
+            font-size: 11px;
+            margin-top: 6px;
+            line-height: 1.5;
+        }
+
+        /* ── Logo Concepts ─────────────────────────────────── */
+        .logo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 18px;
+        }
+
+        .logo-card {
+            border: 2px solid var(--border);
+            border-radius: var(--radius);
+            padding: 36px 24px 20px;
+            text-align: center;
+            transition: all 0.2s;
+            cursor: pointer;
+            position: relative;
+            background: var(--surface);
+        }
+
+        .logo-card:hover {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent);
+        }
+
+        .logo-card.selected {
+            border-color: var(--primary);
+            background: color-mix(in srgb, var(--primary) 4%, var(--surface));
+        }
+
+        .logo-card.selected::after {
+            content: 'Selected';
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: var(--primary);
+            color: white;
+            font-size: 10px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-weight: 600;
+        }
+
+        .logo-svg {
+            height: 70px;
+            margin-bottom: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .logo-label {
+            font-size: 13px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .logo-dark-row {
+            background: var(--secondary);
+            border-radius: var(--radius);
+            padding: 36px;
+            margin-top: 24px;
+        }
+
+        .logo-dark-row .section-title { color: white; font-size: 18px; }
+        .logo-dark-row .logo-grid { margin-top: 20px; }
+        .logo-dark-row .logo-card {
+            background: transparent;
+            border-color: rgba(255,255,255,0.12);
+        }
+        .logo-dark-row .logo-card:hover { border-color: var(--primary-light); }
+        .logo-dark-row .logo-label { color: rgba(255,255,255,0.55); }
+
+        /* ── Typography ────────────────────────────────────── */
+        .type-row {
+            padding: 22px 0;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: baseline;
+            gap: 32px;
+        }
+
+        .type-row:last-child { border-bottom: none; }
+
+        .type-meta {
+            min-width: 200px;
+            flex-shrink: 0;
+        }
+
+        .type-meta .label {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+        }
+
+        .type-meta .spec {
+            font-family: 'Geist Mono', monospace;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 3px;
+        }
+
+        .type-sample { flex: 1; }
+
+        .arabic-sample {
+            font-family: 'IBM Plex Sans Arabic', sans-serif;
+            direction: rtl;
+            text-align: right;
+        }
+
+        /* ── Preview frames ────────────────────────────────── */
+        .preview-frame {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.06);
+        }
+
+        .preview-titlebar {
+            background: #F3F1EC;
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .preview-dot {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+        }
+
+        .preview-url {
+            flex: 1;
+            background: white;
+            border-radius: 6px;
+            padding: 5px 12px;
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-left: 8px;
+            font-family: 'Geist Mono', monospace;
+        }
+
+        /* ── Marketing landing mockup (DARK-FIRST) ───────── */
+        .market-preview {
+            background: var(--secondary);
+            color: var(--text-on-dark);
+            padding: 60px 40px 80px;
+            position: relative;
+            overflow: hidden;
+            min-height: 560px;
+        }
+
+        .market-preview::before {
+            content: '';
+            position: absolute;
+            inset: 0 0 auto 0;
+            height: 460px;
+            background:
+                radial-gradient(60% 50% at 20% 30%, color-mix(in srgb, var(--primary) 38%, transparent), transparent),
+                radial-gradient(50% 55% at 80% 20%, color-mix(in srgb, var(--accent) 26%, transparent), transparent),
+                radial-gradient(60% 60% at 50% 70%, color-mix(in srgb, var(--primary-dark) 30%, transparent), transparent);
+            filter: blur(50px);
+            pointer-events: none;
+        }
+
+        .market-preview::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+            background-size: 48px 48px;
+            mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+            -webkit-mask-image: radial-gradient(ellipse at center, black 30%, transparent 75%);
+            pointer-events: none;
+        }
+
+        .market-nav {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            z-index: 1;
+            margin-bottom: 60px;
+        }
+
+        .market-nav .logo {
+            font-family: 'Geist', sans-serif;
+            font-weight: 700;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-on-dark);
+        }
+
+        .market-nav .logo .b-mark {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            background: var(--primary);
+            box-shadow: 0 0 18px color-mix(in srgb, var(--primary) 55%, transparent);
+        }
+
+        .market-nav .links {
+            display: flex;
+            gap: 24px;
+            font-size: 13px;
+            color: var(--text-on-dark-muted);
+        }
+
+        .market-hero {
+            text-align: center;
+            position: relative;
+            z-index: 1;
+        }
+
+        .market-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-on-dark-muted);
+            border: 1px solid rgba(255,255,255,0.12);
+            background: rgba(255,255,255,0.04);
+            backdrop-filter: blur(6px);
+            padding: 5px 14px;
+            border-radius: 999px;
+            margin-bottom: 26px;
+        }
+
+        .market-badge .live {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 8px var(--success);
+        }
+
+        .market-hero h1 {
+            font-family: 'Geist', sans-serif;
+            font-size: 56px;
+            line-height: 1.02;
+            font-weight: 700;
+            letter-spacing: -2px;
+            margin-bottom: 16px;
+            color: var(--text-on-dark);
+        }
+
+        .market-hero h1 .accent {
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .market-hero .sub {
+            font-size: 16px;
+            color: var(--text-on-dark-muted);
+            max-width: 440px;
+            margin: 0 auto 28px;
+        }
+
+        .market-prompt {
+            max-width: 540px;
+            margin: 0 auto;
+            background: var(--surface-dark);
+            border: 1px solid var(--border-dark);
+            border-radius: 14px;
+            padding: 14px 14px 14px 18px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 24px 60px -20px rgba(0,0,0,0.7),
+                        0 0 0 1px rgba(255,255,255,0.03) inset;
+            position: relative;
+        }
+
+        .market-prompt input {
+            border: none;
+            outline: none;
+            flex: 1;
+            font-family: 'Geist', sans-serif;
+            font-size: 14px;
+            background: transparent;
+            color: var(--text-on-dark);
+        }
+
+        .market-prompt input::placeholder { color: var(--text-on-dark-muted); }
+
+        .market-prompt .btn-primary {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            box-shadow: 0 0 22px color-mix(in srgb, var(--primary) 50%, transparent);
+        }
+
+        /* ── Console mockup ────────────────────────────────── */
+        .console-preview {
+            display: flex;
+            min-height: 520px;
+        }
+
+        .console-sidebar {
+            width: 220px;
+            background: var(--secondary);
+            color: white;
+            padding: 16px 0;
+            flex-shrink: 0;
+        }
+
+        .console-sidebar-logo {
+            padding: 0 18px 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .console-sidebar-logo .mark {
+            width: 26px;
+            height: 26px;
+            border-radius: 7px;
+            background: linear-gradient(135deg, var(--primary), var(--primary-light));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 700;
+            font-family: 'Geist', sans-serif;
+            font-size: 14px;
+        }
+
+        .console-sidebar-logo span {
+            font-family: 'Geist', sans-serif;
+            font-weight: 600;
+            font-size: 14px;
+            color: white;
+        }
+
+        .console-nav-item {
+            padding: 8px 18px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: rgba(255,255,255,0.55);
+            transition: all 0.15s;
+            cursor: pointer;
+        }
+
+        .console-nav-item:hover {
+            color: white;
+            background: rgba(255,255,255,0.04);
+        }
+
+        .console-nav-item.active {
+            color: white;
+            background: color-mix(in srgb, var(--primary) 28%, transparent);
+            border-right: 3px solid var(--primary);
+        }
+
+        .console-nav-icon {
+            width: 16px;
+            text-align: center;
+            opacity: 0.7;
+            font-family: 'Geist Mono', monospace;
+        }
+
+        .console-main {
+            flex: 1;
+            background: var(--secondary);
+            padding: 22px 28px;
+            color: var(--text-on-dark);
+        }
+
+        .console-topbar h2 { color: var(--text-on-dark); }
+
+        .console-topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .console-topbar h2 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .console-topbar .actions { display: flex; gap: 8px; }
+
+        .console-topbar .btn-ghost {
+            padding: 7px 14px;
+            border: 1px solid var(--border-dark);
+            border-radius: 8px;
+            font-size: 12px;
+            background: var(--surface-dark);
+            color: var(--text-on-dark);
+            cursor: pointer;
+        }
+
+        .console-topbar .btn-deploy {
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            color: white;
+            border: none;
+            cursor: pointer;
+            background: var(--primary);
+            box-shadow: 0 0 18px color-mix(in srgb, var(--primary) 50%, transparent);
+        }
+
+        .console-cards {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .console-card {
+            background: var(--surface-dark);
+            border-radius: 10px;
+            padding: 16px;
+            border: 1px solid var(--border-dark);
+        }
+
+        .console-card-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--text-on-dark-muted);
+            margin-bottom: 8px;
+        }
+
+        .console-card-value {
+            font-size: 24px;
+            font-weight: 700;
+            font-family: 'Geist', sans-serif;
+            letter-spacing: -0.5px;
+            color: var(--text-on-dark);
+        }
+
+        .console-card-hint {
+            font-size: 11px;
+            margin-top: 6px;
+            color: var(--text-on-dark-muted);
+        }
+
+        .console-deploys {
+            background: var(--surface-dark);
+            border-radius: 10px;
+            border: 1px solid var(--border-dark);
+            overflow: hidden;
+        }
+
+        .console-deploys h3 {
+            padding: 14px 18px;
+            font-size: 13px;
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-dark);
+            color: var(--text-on-dark);
+        }
+
+        .deploy-row {
+            display: grid;
+            grid-template-columns: 60px 1fr 100px 80px 70px;
+            padding: 12px 18px;
+            font-size: 13px;
+            align-items: center;
+            border-bottom: 1px solid var(--border-dark);
+            color: var(--text-on-dark);
+        }
+
+        .deploy-row:last-child { border-bottom: none; }
+
+        .deploy-row .deploy-meta { color: var(--text-on-dark-muted); }
+
+        .deploy-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 999px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .deploy-status.ok {
+            background: color-mix(in srgb, var(--success) 14%, transparent);
+            color: color-mix(in srgb, var(--success) 80%, black);
+        }
+
+        .deploy-status.run {
+            background: color-mix(in srgb, var(--primary) 14%, transparent);
+            color: color-mix(in srgb, var(--primary) 80%, black);
+        }
+
+        .deploy-status.fail {
+            background: color-mix(in srgb, var(--danger) 14%, transparent);
+            color: color-mix(in srgb, var(--danger) 80%, black);
+        }
+
+        .deploy-meta {
+            color: var(--text-muted);
+            font-family: 'Geist Mono', monospace;
+            font-size: 12px;
+        }
+
+        /* ── Deliverables ──────────────────────────────────── */
+        .brief-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+
+        .brief-card {
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            background: var(--surface);
+        }
+
+        .brief-card h3 {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 14px;
+            color: var(--primary);
+            font-family: 'Geist', sans-serif;
+        }
+
+        .brief-list { list-style: none; font-size: 13px; line-height: 2.2; }
+
+        .brief-list li {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .brief-list li:last-child { border-bottom: none; }
+
+        .brief-check {
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            flex-shrink: 0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .brief-check.done {
+            background: var(--success);
+            border-color: var(--success);
+            position: relative;
+        }
+        .brief-check.done::after {
+            content: '✓';
+            position: absolute;
+            inset: 0;
+            color: white;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+        }
+
+        /* ── Voice & tone ──────────────────────────────────── */
+        .voice-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 18px;
+        }
+        .voice-col h4 {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+        .voice-row {
+            padding: 14px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 14px;
+        }
+        .voice-row:last-child { border-bottom: none; }
+        .voice-row .good { color: color-mix(in srgb, var(--success) 80%, black); font-weight: 500; }
+        .voice-row .bad  { color: color-mix(in srgb, var(--danger) 80%, black); font-weight: 500; text-decoration: line-through; opacity: 0.7; }
+
+        /* ── Export bar ────────────────────────────────────── */
+        .export-bar {
+            background: var(--secondary);
+            color: white;
+            padding: 18px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            bottom: 0;
+            z-index: 100;
+            border-top: 1px solid rgba(255,255,255,0.08);
+        }
+
+        .export-bar .current {
+            font-size: 13px;
+        }
+
+        .export-bar .current strong {
+            opacity: 0.7;
+            font-weight: 500;
+            margin-right: 6px;
+        }
+
+        .export-bar button {
+            padding: 9px 18px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Geist', sans-serif;
+            border: none;
+            transition: all 0.2s;
+        }
+
+        .btn-copy {
+            background: rgba(255,255,255,0.08);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.18) !important;
+            margin-right: 6px;
+        }
+
+        .btn-copy:hover { background: rgba(255,255,255,0.16); }
+
+        .btn-export {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-export:hover { filter: brightness(1.1); }
+
+        @media (max-width: 900px) {
+            .hero h1 { font-size: 52px; }
+            .section { padding: 24px; }
+            .console-preview { flex-direction: column; }
+            .console-sidebar { width: 100%; }
+            .console-cards { grid-template-columns: repeat(2, 1fr); }
+            .type-row { flex-direction: column; gap: 8px; }
+            .brief-grid, .voice-grid { grid-template-columns: 1fr; }
+            .market-hero h1 { font-size: 36px; }
+            .deploy-row { grid-template-columns: 1fr 1fr; gap: 6px; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ── Hero ────────────────────────────────────────────── -->
+    <div class="hero" id="hero">
+        <p class="subtitle">Brand Identity Kit</p>
+        <h1>Buildlish</h1>
+        <p class="tag">From sentence to software.</p>
+        <div class="meta">
+            <span>buildlish.com</span>
+            <span>·</span>
+            <span>app.buildlish.com</span>
+            <span>·</span>
+            <span>v1.0 preview</span>
+        </div>
+    </div>
+
+    <div class="container">
+
+        <!-- ── Designer Brief ─────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Designer brief</h2>
+            <p class="section-desc">Open questions and decisions to lock before finalising the brand. Type notes inline — they don't persist, but they're easy to screenshot for review.</p>
+
+            <div class="question-block">
+                <h4>1. Icon metaphor</h4>
+                <p>Buildlish turns a sentence into a working app. Which metaphor should the icon express? Options sketched below: stacked blocks ("build"), prompt cursor + block ("sentence → software"), modular tile grid, square spiral (iteration), or growing bracket [b].</p>
+                <textarea placeholder="Designer notes…"></textarea>
+            </div>
+
+            <div class="question-block">
+                <h4>2. Wordmark personality</h4>
+                <p>Two camps: (a) Engineering wordmark — geometric sans, tight tracking, monolithic (Linear/Vercel energy). (b) Crafted wordmark — slight humanist warmth, accent on the dotted "i" letters (Notion/Substack energy). Which side?</p>
+                <textarea placeholder="Designer notes…"></textarea>
+            </div>
+
+            <div class="question-block">
+                <h4>3. Colour direction</h4>
+                <p>See the preset themes below. Click each — every preview on this page (hero, logos, marketing, console) updates live. Currently leaning toward <em>Ember &amp; Iron</em> — but verify against your taste and the marketing screenshots before locking.</p>
+                <textarea placeholder="Designer notes…"></textarea>
+            </div>
+
+            <div class="question-block">
+                <h4>4. Marketing hero imagery</h4>
+                <p>The buildlish.com hero is centred on a prompt input (Lovable-style). Behind it: gradient blobs + floating app icons. Should we keep the abstract gradient field, or commission an isometric "city of apps" illustration that fills the background?</p>
+                <textarea placeholder="Designer notes…"></textarea>
+            </div>
+
+            <div class="question-block">
+                <h4>5. Dark mode strategy</h4>
+                <p>Console (app.buildlish.com) currently uses a near-black sidebar on a light main panel. Should the whole app default to dark, follow the OS, or stay user-toggleable? And the dark surface — true black, slight warm tint (matches Ember), or cool slate?</p>
+                <textarea placeholder="Designer notes…"></textarea>
+            </div>
+
+            <div class="question-block">
+                <h4>6. Motion language</h4>
+                <p>The marketing site already has drifting gradient blobs and floating icons. The console is currently static. How much motion is on-brand — confident and still (Stripe), gently animated (Linear), or kinetic (Framer)?</p>
+                <textarea placeholder="Designer notes…"></textarea>
+            </div>
+        </div>
+
+        <!-- ── Theme Presets ──────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Colour themes</h2>
+            <p class="section-desc">Four ownable directions. Pick a starting point — then fine-tune individual swatches below. Every preview on this page reflects the active theme instantly.</p>
+
+            <p style="margin: -20px 0 24px; padding: 14px 18px; background: #FFF6E6; border-left: 3px solid #FF6850; border-radius: 0 8px 8px 0; font-size: 13px; color: #5C4422;">
+                <strong style="color: #14141C;">Locked direction: Eclipse.</strong>
+                Dark-first volcanic black surface + a single hot coral CTA + soft lavender accent + warm cream text. The two variants below are micro-adjustments of the same identity — pick which mood reads truer.
+            </p>
+
+            <div class="theme-grid">
+                <div class="theme-card active" onclick="applyTheme('eclipse', event)">
+                    <div class="theme-preview">
+                        <div class="theme-preview-dot" style="background:#FF6850"></div>
+                        <div class="theme-preview-dot" style="background:#08080F"></div>
+                        <div class="theme-preview-dot" style="background:#C4B5FD"></div>
+                        <div class="theme-preview-dot" style="background:#F4EFE6"></div>
+                    </div>
+                    <div class="theme-name">Eclipse — Solar (recommended)</div>
+                    <div class="theme-desc">Bright solar coral on obsidian · the loudest CTA, the calmest field around it</div>
+                </div>
+
+                <div class="theme-card" onclick="applyTheme('eclipseWarm', event)">
+                    <div class="theme-preview">
+                        <div class="theme-preview-dot" style="background:#FFB547"></div>
+                        <div class="theme-preview-dot" style="background:#0A0810"></div>
+                        <div class="theme-preview-dot" style="background:#FF6850"></div>
+                        <div class="theme-preview-dot" style="background:#F4EFE6"></div>
+                    </div>
+                    <div class="theme-name">Eclipse — Amber</div>
+                    <div class="theme-desc">Streetlamp-amber primary · warmer, more analog, less "AI-startup"</div>
+                </div>
+
+                <div class="theme-card" onclick="applyTheme('eclipseCool', event)">
+                    <div class="theme-preview">
+                        <div class="theme-preview-dot" style="background:#A78BFA"></div>
+                        <div class="theme-preview-dot" style="background:#08080F"></div>
+                        <div class="theme-preview-dot" style="background:#FF6850"></div>
+                        <div class="theme-preview-dot" style="background:#F4EFE6"></div>
+                    </div>
+                    <div class="theme-name">Eclipse — Lavender</div>
+                    <div class="theme-desc">Soft lavender primary, coral demoted to accent · gentler, more boutique</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Colour Palette ─────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Colour palette</h2>
+            <p class="section-desc">Click any swatch to fine-tune. Every preview on this page reflects edits live.</p>
+
+            <div class="color-grid" id="colorGrid">
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-primary" style="background: var(--primary)">
+                        <input type="color" value="#FF6850" onchange="updateColor('primary', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Solar Coral · primary</div>
+                        <div class="color-hex" id="hex-primary">#FF6850</div>
+                        <div class="color-usage">CTAs, brand mark, the one hot point on every screen</div>
+                    </div>
+                </div>
+
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-primary-light" style="background: var(--primary-light)">
+                        <input type="color" value="#FF8E7A" onchange="updateColor('primary-light', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Coral light</div>
+                        <div class="color-hex" id="hex-primary-light">#FF8E7A</div>
+                        <div class="color-usage">Hover, gradient stop</div>
+                    </div>
+                </div>
+
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-primary-dark" style="background: var(--primary-dark)">
+                        <input type="color" value="#CC4A36" onchange="updateColor('primary-dark', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Coral dark</div>
+                        <div class="color-hex" id="hex-primary-dark">#CC4A36</div>
+                        <div class="color-usage">Pressed state, gradient anchor</div>
+                    </div>
+                </div>
+
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-secondary" style="background: var(--secondary)">
+                        <input type="color" value="#08080F" onchange="updateColor('secondary', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Obsidian · secondary</div>
+                        <div class="color-hex" id="hex-secondary">#08080F</div>
+                        <div class="color-usage">Product surface (the whole app lives here)</div>
+                    </div>
+                </div>
+
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-accent" style="background: var(--accent)">
+                        <input type="color" value="#C4B5FD" onchange="updateColor('accent', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Frost Lavender · accent</div>
+                        <div class="color-hex" id="hex-accent">#C4B5FD</div>
+                        <div class="color-usage">Secondary highlights, chart series, badges</div>
+                    </div>
+                </div>
+
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-success" style="background: var(--success)">
+                        <input type="color" value="#34D399" onchange="updateColor('success', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Success</div>
+                        <div class="color-hex" id="hex-success">#34D399</div>
+                        <div class="color-usage">Deploy succeeded, online</div>
+                    </div>
+                </div>
+
+                <div class="color-card">
+                    <div class="color-swatch" id="swatch-danger" style="background: var(--danger)">
+                        <input type="color" value="#F87171" onchange="updateColor('danger', this.value)">
+                        <span class="edit-hint">Edit</span>
+                    </div>
+                    <div class="color-info">
+                        <div class="color-name">Danger</div>
+                        <div class="color-hex" id="hex-danger">#F87171</div>
+                        <div class="color-usage">Errors, destructive actions, deploy failed</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Logo Concepts ──────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Logo concepts</h2>
+            <p class="section-desc">Six directions. Click any card to mark a preference — the designer should refine the chosen direction into final SVG + PNG. All marks use the active theme colours, so theme changes propagate here too.</p>
+
+            <div class="logo-grid">
+                <!-- Concept 1: Clean wordmark with dotted-i accent -->
+                <div class="logo-card selected" onclick="selectLogo(this)">
+                    <div class="logo-svg">
+                        <svg viewBox="0 0 280 60" height="48">
+                            <text x="6" y="46" font-family="Geist, sans-serif" font-weight="700" font-size="44" fill="var(--secondary)" letter-spacing="-2">Buildl</text>
+                            <rect x="172" y="14" width="8" height="8" rx="1.5" fill="var(--primary)"/>
+                            <text x="184" y="46" font-family="Geist, sans-serif" font-weight="700" font-size="44" fill="var(--secondary)" letter-spacing="-2">sh</text>
+                        </svg>
+                    </div>
+                    <div class="logo-label">1 · Wordmark with dotted-i tile</div>
+                </div>
+
+                <!-- Concept 2: Stacked blocks "b" -->
+                <div class="logo-card" onclick="selectLogo(this)">
+                    <div class="logo-svg">
+                        <svg viewBox="0 0 280 60" height="48">
+                            <rect x="6"  y="6"  width="44" height="48" rx="9"  fill="var(--secondary)"/>
+                            <rect x="12" y="30" width="32" height="18" rx="3"  fill="white"/>
+                            <rect x="12" y="14" width="14" height="14" rx="3"  fill="var(--primary)"/>
+                            <rect x="28" y="14" width="14" height="14" rx="3"  fill="var(--primary-light)" opacity="0.7"/>
+                            <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="var(--secondary)" letter-spacing="-1.5">Buildlish</text>
+                        </svg>
+                    </div>
+                    <div class="logo-label">2 · Stacked-blocks "b" mark</div>
+                </div>
+
+                <!-- Concept 3: Prompt cursor + tile -->
+                <div class="logo-card" onclick="selectLogo(this)">
+                    <div class="logo-svg">
+                        <svg viewBox="0 0 280 60" height="48">
+                            <rect x="6"  y="6"  width="44" height="48" rx="9" fill="none" stroke="var(--secondary)" stroke-width="2.5"/>
+                            <line x1="18" y1="14" x2="18" y2="46" stroke="var(--primary)" stroke-width="3" stroke-linecap="round">
+                                <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+                            </line>
+                            <rect x="26" y="22" width="18" height="16" rx="3" fill="var(--primary)"/>
+                            <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="var(--secondary)" letter-spacing="-1.5">Buildlish</text>
+                        </svg>
+                    </div>
+                    <div class="logo-label">3 · Prompt cursor → block</div>
+                </div>
+
+                <!-- Concept 4: Modular tile grid -->
+                <div class="logo-card" onclick="selectLogo(this)">
+                    <div class="logo-svg">
+                        <svg viewBox="0 0 280 60" height="48">
+                            <rect x="6"  y="6"  width="20" height="20" rx="4" fill="var(--primary)"/>
+                            <rect x="30" y="6"  width="20" height="20" rx="4" fill="var(--primary-light)" opacity="0.55"/>
+                            <rect x="6"  y="30" width="20" height="20" rx="4" fill="var(--primary-light)" opacity="0.55"/>
+                            <rect x="30" y="30" width="20" height="20" rx="4" fill="var(--secondary)"/>
+                            <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="var(--secondary)" letter-spacing="-1.5">Buildlish</text>
+                        </svg>
+                    </div>
+                    <div class="logo-label">4 · Modular 2×2 grid</div>
+                </div>
+
+                <!-- Concept 5: Bracket [b] -->
+                <div class="logo-card" onclick="selectLogo(this)">
+                    <div class="logo-svg">
+                        <svg viewBox="0 0 280 60" height="48">
+                            <path d="M8 8 L8 52 L20 52" stroke="var(--primary)" stroke-width="4" fill="none" stroke-linecap="round"/>
+                            <path d="M48 8 L48 52 L36 52" stroke="var(--primary)" stroke-width="4" fill="none" stroke-linecap="round"/>
+                            <text x="22" y="42" font-family="Geist Mono, monospace" font-weight="700" font-size="28" fill="var(--secondary)">b</text>
+                            <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="var(--secondary)" letter-spacing="-1.5">Buildlish</text>
+                        </svg>
+                    </div>
+                    <div class="logo-label">5 · Code bracket [b]</div>
+                </div>
+
+                <!-- Concept 6: Square spiral -->
+                <div class="logo-card" onclick="selectLogo(this)">
+                    <div class="logo-svg">
+                        <svg viewBox="0 0 280 60" height="48">
+                            <path d="M50 30 L50 12 L12 12 L12 48 L40 48 L40 22 L22 22 L22 38 L32 38"
+                                  stroke="var(--primary)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                            <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="var(--secondary)" letter-spacing="-1.5">Buildlish</text>
+                        </svg>
+                    </div>
+                    <div class="logo-label">6 · Square spiral · iteration</div>
+                </div>
+            </div>
+
+            <!-- Dark variants -->
+            <div class="logo-dark-row">
+                <h3 class="section-title">Dark background variants</h3>
+                <p style="color: rgba(255,255,255,0.55); font-size: 13px; max-width: 600px;">For dark hero sections, dark mode UI, OG images, presentations.</p>
+                <div class="logo-grid">
+                    <div class="logo-card">
+                        <div class="logo-svg">
+                            <svg viewBox="0 0 280 60" height="48">
+                                <text x="6" y="46" font-family="Geist, sans-serif" font-weight="700" font-size="44" fill="white" letter-spacing="-2">Buildl</text>
+                                <rect x="172" y="14" width="8" height="8" rx="1.5" fill="var(--primary)"/>
+                                <text x="184" y="46" font-family="Geist, sans-serif" font-weight="700" font-size="44" fill="white" letter-spacing="-2">sh</text>
+                            </svg>
+                        </div>
+                        <div class="logo-label">White wordmark · primary tile</div>
+                    </div>
+                    <div class="logo-card">
+                        <div class="logo-svg">
+                            <svg viewBox="0 0 280 60" height="48">
+                                <rect x="6"  y="6"  width="44" height="48" rx="9" fill="white"/>
+                                <rect x="12" y="30" width="32" height="18" rx="3" fill="var(--secondary)"/>
+                                <rect x="12" y="14" width="14" height="14" rx="3" fill="var(--primary)"/>
+                                <rect x="28" y="14" width="14" height="14" rx="3" fill="var(--primary-light)" opacity="0.7"/>
+                                <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="white" letter-spacing="-1.5">Buildlish</text>
+                            </svg>
+                        </div>
+                        <div class="logo-label">Inverted stacked-blocks mark</div>
+                    </div>
+                    <div class="logo-card">
+                        <div class="logo-svg">
+                            <svg viewBox="0 0 280 60" height="48">
+                                <rect x="6"  y="6"  width="44" height="48" rx="9" fill="url(#gradMark)"/>
+                                <rect x="12" y="30" width="32" height="18" rx="3" fill="rgba(255,255,255,0.92)"/>
+                                <rect x="12" y="14" width="30" height="14" rx="3" fill="rgba(255,255,255,0.92)"/>
+                                <text x="62" y="44" font-family="Geist, sans-serif" font-weight="700" font-size="36" fill="white" letter-spacing="-1.5">Buildlish</text>
+                                <defs>
+                                    <linearGradient id="gradMark" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0%" stop-color="var(--primary)"/>
+                                        <stop offset="100%" stop-color="var(--primary-light)"/>
+                                    </linearGradient>
+                                </defs>
+                            </svg>
+                        </div>
+                        <div class="logo-label">Gradient tile · primary lockup</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Typography ────────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Typography</h2>
+            <p class="section-desc">Geist is the system. Geist Mono for data, numbers, code. IBM Plex Sans Arabic mirrors Geist's geometry for RTL audiences.</p>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Display / hero</div>
+                    <div class="spec">Geist 700 / 64px / -3 tracking</div>
+                </div>
+                <div class="type-sample" style="font-family: 'Geist'; font-weight: 700; font-size: 60px; letter-spacing: -3px; line-height: 1;">
+                    From sentence to <span style="background: linear-gradient(135deg, var(--primary), var(--accent)); -webkit-background-clip: text; background-clip: text; color: transparent;">software.</span>
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Heading 1</div>
+                    <div class="spec">Geist 700 / 32px / -1 tracking</div>
+                </div>
+                <div class="type-sample" style="font-family: 'Geist'; font-weight: 700; font-size: 32px; letter-spacing: -1px;">
+                    Production from prompt one
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Heading 2</div>
+                    <div class="spec">Geist 600 / 22px</div>
+                </div>
+                <div class="type-sample" style="font-family: 'Geist'; font-weight: 600; font-size: 22px;">
+                    Environment: production · v42 deployed 12 min ago
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Body</div>
+                    <div class="spec">Geist 400 / 15px</div>
+                </div>
+                <div class="type-sample" style="font-size: 15px; color: var(--text);">
+                    Describe what you need. Buildlish writes the data model, generates the UI, and ships a production-ready app you can hand to people today. Every screen, menu, view, and field is a registered slot.
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Small / caption</div>
+                    <div class="spec">Geist 400 / 12px · text-muted</div>
+                </div>
+                <div class="type-sample" style="font-size: 12px; color: var(--text-muted);">
+                    Deployed by yahya · acme.buildlish.app · 27 May 2026 at 13:48 · 3 module installs updated
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Numbers / data</div>
+                    <div class="spec">Geist Mono 500 / 28px</div>
+                </div>
+                <div class="type-sample" style="font-family: 'Geist Mono'; font-weight: 500; font-size: 28px;">
+                    1,248 ms · #42 · v1.4.2
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Code / config</div>
+                    <div class="spec">Geist Mono 400 / 13px</div>
+                </div>
+                <div class="type-sample" style="font-family: 'Geist Mono'; font-size: 13px; background: var(--surface-alt); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--border);">
+                    buildlish deploy --env=production --module crm@1.4.2
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Arabic heading</div>
+                    <div class="spec">IBM Plex Sans Arabic 700 / 28px</div>
+                </div>
+                <div class="type-sample arabic-sample" style="font-weight: 700; font-size: 28px;">
+                    من الجملة إلى البرنامج
+                </div>
+            </div>
+
+            <div class="type-row">
+                <div class="type-meta">
+                    <div class="label">Arabic body</div>
+                    <div class="spec">IBM Plex Sans Arabic 400 / 16px</div>
+                </div>
+                <div class="type-sample arabic-sample" style="font-weight: 400; font-size: 16px; color: var(--text);">
+                    اوصف ما تحتاجه. ينشئ Buildlish نموذج البيانات، يولد الواجهة، ويطلق تطبيقًا جاهزًا للإنتاج يمكنك تسليمه للمستخدمين اليوم.
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Marketing preview ────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Marketing page preview</h2>
+            <p class="section-desc">buildlish.com home. The gradient field, badge, and CTA all bind to the active theme.</p>
+
+            <div class="preview-frame">
+                <div class="preview-titlebar">
+                    <div class="preview-dot" style="background:#ff5f57"></div>
+                    <div class="preview-dot" style="background:#febc2e"></div>
+                    <div class="preview-dot" style="background:#28c840"></div>
+                    <div class="preview-url">https://buildlish.com</div>
+                </div>
+                <div class="market-preview">
+                    <div class="market-nav">
+                        <div class="logo">
+                            <span class="b-mark"></span>
+                            Buildlish
+                        </div>
+                        <div class="links">
+                            <span>What you can build</span>
+                            <span>Why Buildlish</span>
+                            <span>Pricing</span>
+                            <span>Docs</span>
+                        </div>
+                    </div>
+                    <div class="market-hero">
+                        <span class="market-badge">
+                            <span class="live"></span>
+                            Private preview · v1.0 launching soon
+                        </span>
+                        <h1>From sentence<br><span class="accent">to software.</span></h1>
+                        <p class="sub">Describe what you need. Buildlish writes the data model, generates the UI, and ships a production-ready app.</p>
+                        <div class="market-prompt">
+                            <input placeholder="A CRM for a small marketing agency with leads, deals, and tasks…" readonly>
+                            <button class="btn-primary">Build →</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Console preview ──────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Console preview</h2>
+            <p class="section-desc">app.buildlish.com — workspace, environments, deployments. Sidebar uses the secondary (ink) colour; active nav item lifts to primary.</p>
+
+            <div class="preview-frame">
+                <div class="preview-titlebar">
+                    <div class="preview-dot" style="background:#ff5f57"></div>
+                    <div class="preview-dot" style="background:#febc2e"></div>
+                    <div class="preview-dot" style="background:#28c840"></div>
+                    <div class="preview-url">https://app.buildlish.com/dashboard</div>
+                </div>
+                <div class="console-preview">
+                    <div class="console-sidebar">
+                        <div class="console-sidebar-logo">
+                            <span class="mark">B</span>
+                            <span>Acme Motors</span>
+                        </div>
+                        <div class="console-nav-item active"><span class="console-nav-icon">⬢</span> Overview</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">◰</span> Workspaces</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">◇</span> Environments</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">▲</span> Deployments</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">◐</span> Domains</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">◔</span> Members</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">◈</span> API keys</div>
+                        <div class="console-nav-item"><span class="console-nav-icon">◍</span> Billing</div>
+                    </div>
+                    <div class="console-main">
+                        <div class="console-topbar">
+                            <h2>Overview</h2>
+                            <div class="actions">
+                                <button class="btn-ghost">New environment</button>
+                                <button class="btn-deploy">Deploy</button>
+                            </div>
+                        </div>
+                        <div class="console-cards">
+                            <div class="console-card">
+                                <div class="console-card-title">Environments</div>
+                                <div class="console-card-value" style="color: var(--primary)">3</div>
+                                <div class="console-card-hint">prod · staging · dev</div>
+                            </div>
+                            <div class="console-card">
+                                <div class="console-card-title">Deployments (30d)</div>
+                                <div class="console-card-value">142</div>
+                                <div class="console-card-hint">all succeeded</div>
+                            </div>
+                            <div class="console-card">
+                                <div class="console-card-title">Members</div>
+                                <div class="console-card-value">8</div>
+                                <div class="console-card-hint">2 pending invites</div>
+                            </div>
+                            <div class="console-card">
+                                <div class="console-card-title">Plan</div>
+                                <div class="console-card-value" style="color: var(--primary)">Growth</div>
+                                <div class="console-card-hint">$99 / mo</div>
+                            </div>
+                        </div>
+                        <div class="console-deploys">
+                            <h3>Recent deployments</h3>
+                            <div class="deploy-row">
+                                <span class="mono">#42</span>
+                                <span>prod · update crm@1.4.2</span>
+                                <span class="deploy-status ok">succeeded</span>
+                                <span class="deploy-meta">1.2s</span>
+                                <span class="deploy-meta">12m ago</span>
+                            </div>
+                            <div class="deploy-row">
+                                <span class="mono">#41</span>
+                                <span>staging · install accounting</span>
+                                <span class="deploy-status run">running</span>
+                                <span class="deploy-meta">—</span>
+                                <span class="deploy-meta">14m ago</span>
+                            </div>
+                            <div class="deploy-row">
+                                <span class="mono">#40</span>
+                                <span>dev · config change</span>
+                                <span class="deploy-status ok">succeeded</span>
+                                <span class="deploy-meta">0.4s</span>
+                                <span class="deploy-meta">3h ago</span>
+                            </div>
+                            <div class="deploy-row">
+                                <span class="mono">#39</span>
+                                <span>prod · rollback to v41</span>
+                                <span class="deploy-status fail">failed</span>
+                                <span class="deploy-meta">8.1s</span>
+                                <span class="deploy-meta">yesterday</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Voice & tone ──────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Voice &amp; tone</h2>
+            <p class="section-desc">Buildlish is confident, technical, and writes like a senior engineer. Short. Direct. No hype. No "revolutionary." Plain language explains hard things.</p>
+
+            <div class="voice-grid">
+                <div class="voice-col">
+                    <h4>Do</h4>
+                    <div class="voice-row"><span class="good">"From sentence to software."</span></div>
+                    <div class="voice-row"><span class="good">"Five minutes to your first app."</span></div>
+                    <div class="voice-row"><span class="good">"Apps you can hand to people today."</span></div>
+                    <div class="voice-row"><span class="good">"Override one component. Ship a module. Swap the home."</span></div>
+                    <div class="voice-row"><span class="good">"Real auth, real ACL, real audit — by default."</span></div>
+                </div>
+                <div class="voice-col">
+                    <h4>Don't</h4>
+                    <div class="voice-row"><span class="bad">"Revolutionising the way you build apps with AI."</span></div>
+                    <div class="voice-row"><span class="bad">"Unleash the power of next-gen low-code synergy."</span></div>
+                    <div class="voice-row"><span class="bad">"Empowering teams to 10× their productivity."</span></div>
+                    <div class="voice-row"><span class="bad">"Best-in-class enterprise-grade platform-as-a-service."</span></div>
+                    <div class="voice-row"><span class="bad">"AI-native cloud-first holistic ecosystem."</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ── Deliverables ──────────────────────────────── -->
+        <div class="section">
+            <h2 class="section-title">Designer deliverables</h2>
+            <p class="section-desc">What needs to ship. Tick boxes as items complete.</p>
+
+            <div class="brief-grid">
+                <div class="brief-card">
+                    <h3>Logo assets</h3>
+                    <ul class="brief-list">
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Primary lockup (SVG + PNG) · light</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Primary lockup (SVG + PNG) · dark</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Icon-only mark (favicon + app tile)</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Favicon set: 16, 32, 180, 512</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Wordmark-only variant</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Animated mark for loading screen</li>
+                    </ul>
+                </div>
+
+                <div class="brief-card">
+                    <h3>UI assets</h3>
+                    <ul class="brief-list">
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Marketing hero gradient field</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Floating app icons for hero</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Empty-state illustrations (3)</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> 404 / 500 illustrations</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> OG image template (1200×630)</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Email header banner (600px)</li>
+                    </ul>
+                </div>
+
+                <div class="brief-card">
+                    <h3>Brand guidelines</h3>
+                    <ul class="brief-list">
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Lock final colour palette</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Logo spacing &amp; clear-space rules</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Min/max size table</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Don'ts: don't stretch, don't recolour, don't outline</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Dark mode colour adjustments</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Voice &amp; tone short guide</li>
+                    </ul>
+                </div>
+
+                <div class="brief-card">
+                    <h3>Requirements</h3>
+                    <ul class="brief-list">
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Mark readable at 16px (favicon)</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Mark clean at 1024px (app icon)</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Vector source (Figma + SVG)</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Works on white &amp; on theme primary</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> RTL-friendly Arabic wordmark</li>
+                        <li><div class="brief-check" onclick="this.classList.toggle('done')"></div> Tested at 60% contrast on dark</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ── Export bar ───────────────────────────────────── -->
+    <div class="export-bar">
+        <div class="current">
+            <strong>Active theme</strong>
+            <span id="currentThemeName">Eclipse — Solar</span>
+        </div>
+        <div>
+            <button class="btn-copy" onclick="copyCSSVars()">Copy CSS variables</button>
+            <button class="btn-export" onclick="exportConfig()">Export brand-config.json</button>
+        </div>
+    </div>
+
+    <script>
+        const themes = {
+            eclipse: {
+                name: 'Eclipse — Solar',
+                primary:         '#FF6850',
+                'primary-light': '#FF8E7A',
+                'primary-dark':  '#CC4A36',
+                secondary:       '#08080F',
+                accent:          '#C4B5FD',
+                success:         '#34D399',
+                danger:          '#F87171',
+                'surface-alt':   '#FAF7F2',
+                border:          '#ECE5DA'
+            },
+            eclipseWarm: {
+                name: 'Eclipse — Amber',
+                primary:         '#FFB547',
+                'primary-light': '#FFCB7A',
+                'primary-dark':  '#C7861A',
+                secondary:       '#0A0810',
+                accent:          '#FF6850',
+                success:         '#34D399',
+                danger:          '#F87171',
+                'surface-alt':   '#FAF5EA',
+                border:          '#ECE2CC'
+            },
+            eclipseCool: {
+                name: 'Eclipse — Lavender',
+                primary:         '#A78BFA',
+                'primary-light': '#C4B5FD',
+                'primary-dark':  '#7C3AED',
+                secondary:       '#08080F',
+                accent:          '#FF6850',
+                success:         '#34D399',
+                danger:          '#F87171',
+                'surface-alt':   '#F6F3FB',
+                border:          '#E5DDF5'
+            }
+        };
+
+        function updateColor(name, value) {
+            document.documentElement.style.setProperty('--' + name, value);
+            const hexEl = document.getElementById('hex-' + name);
+            if (hexEl) hexEl.textContent = value.toUpperCase();
+            const swatchEl = document.getElementById('swatch-' + name);
+            if (swatchEl) swatchEl.style.background = value;
+            const input = document.querySelector('#swatch-' + name + ' input[type="color"]');
+            if (input) input.value = value;
+        }
+
+        function applyTheme(themeKey, evt) {
+            const theme = themes[themeKey];
+            if (!theme) return;
+            Object.keys(theme).forEach(key => {
+                if (key === 'name') return;
+                updateColor(key, theme[key]);
+            });
+            document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('active'));
+            if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+            document.getElementById('currentThemeName').textContent = theme.name;
+        }
+
+        function selectLogo(card) {
+            document.querySelectorAll('.logo-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+        }
+
+        function copyCSSVars() {
+            const vars = ['primary', 'primary-light', 'primary-dark', 'secondary', 'accent', 'success', 'danger', 'surface-alt', 'border'];
+            let css = ':root {\n';
+            vars.forEach(v => {
+                const value = getComputedStyle(document.documentElement).getPropertyValue('--' + v).trim();
+                css += '    --' + v + ': ' + value + ';\n';
+            });
+            css += '}';
+            navigator.clipboard.writeText(css).then(() => {
+                const btn = event.currentTarget;
+                const original = btn.textContent;
+                btn.textContent = 'Copied ✓';
+                setTimeout(() => { btn.textContent = original; }, 1600);
+            });
+        }
+
+        function exportConfig() {
+            const vars = ['primary', 'primary-light', 'primary-dark', 'secondary', 'accent', 'success', 'danger', 'surface-alt', 'border'];
+            const config = {
+                brand: 'Buildlish',
+                tagline: 'From sentence to software.',
+                domains: { marketing: 'buildlish.com', console: 'app.buildlish.com' },
+                fonts: { display: 'Geist', body: 'Geist', mono: 'Geist Mono', arabic: 'IBM Plex Sans Arabic' },
+                theme: document.getElementById('currentThemeName').textContent,
+                colors: {}
+            };
+            vars.forEach(v => {
+                config.colors[v] = getComputedStyle(document.documentElement).getPropertyValue('--' + v).trim();
+            });
+            const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'buildlish-brand-config.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "Compensation",
+  "code": "compensation",
+  "version": "1.0.0",
+  "description": "Compensation management — pay grades, salary bands by grade and location, salary revision history, increment cycles with per-employee proposals, one-time bonuses, and equity grants. Sits above payroll: payroll executes, compensation plans.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "CompensationModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_pay_grades",
+    "hr_salary_bands",
+    "hr_salary_revisions",
+    "hr_increment_cycles",
+    "hr_increment_proposals",
+    "hr_bonuses",
+    "hr_equity_grants"
+  ]
+}

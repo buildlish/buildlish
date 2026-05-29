@@ -1,0 +1,18 @@
+{
+  "name": "Attendance",
+  "code": "attendance",
+  "version": "1.0.0",
+  "description": "Shifts, check-in / check-out, rosters. Tracks worked hours, lateness, overtime — feeds payroll and the employee leave balance.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "AttendanceModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "hrms.employees"],
+  "models": [
+    "hr_shifts",
+    "hr_attendances",
+    "hr_shift_rosters",
+    "hr_employee_checkins",
+    "hr_attendance_requests"
+  ]
+}

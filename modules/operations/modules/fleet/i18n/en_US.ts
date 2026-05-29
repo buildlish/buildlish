@@ -1,0 +1,78 @@
+export const en_US = {
+  'opsflt.menu.fleet':         'Fleet',
+  'opsflt.menu.vehicles':      'Vehicles',
+  'opsflt.menu.drivers':       'Drivers',
+  'opsflt.menu.assignments':   'Assignments',
+  'opsflt.menu.maintenance':   'Maintenance',
+  'opsflt.menu.work_orders':   'Work orders',
+  'opsflt.menu.schedules':     'Schedules',
+  'opsflt.menu.operations':    'Operations',
+  'opsflt.menu.fuel_logs':     'Fuel logs',
+  'opsflt.menu.odometer':      'Odometer',
+  'opsflt.menu.incidents':     'Incidents',
+  'opsflt.menu.compliance':    'Compliance',
+  'opsflt.menu.insurance':     'Insurance policies',
+
+  // Vehicle
+  'opsflt.veh.state.available':      'Available',
+  'opsflt.veh.state.on_route':       'On route',
+  'opsflt.veh.state.maintenance':    'Maintenance',
+  'opsflt.veh.state.out_of_service': 'Out of service',
+  'opsflt.veh.state.retired':        'Retired',
+
+  // Driver
+  'opsflt.drv.status.available':  'Available',
+  'opsflt.drv.status.on_route':   'On route',
+  'opsflt.drv.status.on_break':   'On break',
+  'opsflt.drv.status.off_duty':   'Off duty',
+  'opsflt.drv.status.sick':       'Sick',
+  'opsflt.drv.status.suspended':  'Suspended',
+  'opsflt.drv.status.terminated': 'Terminated',
+
+  // Work Order
+  'opsflt.wo.state.draft':            'Draft',
+  'opsflt.wo.state.scheduled':        'Scheduled',
+  'opsflt.wo.state.in_progress':      'In progress',
+  'opsflt.wo.state.awaiting_parts':   'Awaiting parts',
+  'opsflt.wo.state.completed':        'Completed',
+  'opsflt.wo.state.invoiced':         'Invoiced',
+  'opsflt.wo.state.cancelled':        'Cancelled',
+  'opsflt.wo.source.preventive':      'Preventive',
+  'opsflt.wo.source.breakdown':       'Breakdown',
+  'opsflt.wo.source.inspection':      'Inspection',
+  'opsflt.wo.source.accident':        'Accident',
+  'opsflt.wo.source.recall':          'Recall',
+  'opsflt.wo.source.customer_request':'Customer request',
+  'opsflt.wo.priority.low':              'Low',
+  'opsflt.wo.priority.normal':           'Normal',
+  'opsflt.wo.priority.high':             'High',
+  'opsflt.wo.priority.urgent':           'Urgent',
+  'opsflt.wo.priority.safety_critical':  'Safety critical',
+
+  // Incident
+  'opsflt.inc.state.reported':            'Reported',
+  'opsflt.inc.state.under_investigation': 'Under investigation',
+  'opsflt.inc.state.resolved':            'Resolved',
+  'opsflt.inc.state.closed':              'Closed',
+  'opsflt.inc.state.litigation':          'Litigation',
+  'opsflt.inc.severity.low':       'Low',
+  'opsflt.inc.severity.medium':    'Medium',
+  'opsflt.inc.severity.high':      'High',
+  'opsflt.inc.severity.critical':  'Critical',
+
+  // Insurance
+  'opsflt.ins.state.draft':            'Draft',
+  'opsflt.ins.state.pending_payment':  'Pending payment',
+  'opsflt.ins.state.active':           'Active',
+  'opsflt.ins.state.expiring':         'Expiring',
+  'opsflt.ins.state.expired':          'Expired',
+  'opsflt.ins.state.cancelled':        'Cancelled',
+  'opsflt.ins.state.lapsed':           'Lapsed',
+  'opsflt.ins.state.renewed':          'Renewed',
+
+  // Assignment
+  'opsflt.asn.state.planned':   'Planned',
+  'opsflt.asn.state.active':    'Active',
+  'opsflt.asn.state.ended':     'Ended',
+  'opsflt.asn.state.cancelled': 'Cancelled',
+}

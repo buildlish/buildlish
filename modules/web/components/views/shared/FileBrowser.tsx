@@ -59,6 +59,10 @@ export interface FileItem {
   createdAt: string
   createdBy?: { name: string }
   url?: string
+  /** Time-limited signed URL issued by the server. No JWT in the URL. */
+  downloadUrl?: string
+  /** Unix-seconds expiry for `downloadUrl`. */
+  downloadUrlExpiresAt?: number
 }
 
 interface FileBrowserProps {
@@ -151,10 +155,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   const fetchFiles = useCallback(async () => {
     setLoading(true)
     try {
+      // Attachment.model.ts stores the polymorphic owner as `resModel` / `resId`
+      // (Odoo-style). `folder` has no schema column yet — filter clientside if
+      // a folder path is set.
       const domain: any[] = []
-      if (model) domain.push(['model', '=', model])
-      if (recordId) domain.push(['recordId', '=', recordId])
-      if (folderPath) domain.push(['folder', '=', folderPath])
+      if (model) domain.push(['resModel', '=', model])
+      if (recordId) domain.push(['resId', '=', recordId])
 
       const params = new URLSearchParams()
       if (domain.length > 0) params.set('domain', JSON.stringify(domain))
@@ -166,7 +172,24 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
       if (res.ok) {
         const result = await res.json()
-        setFiles(result.data || [])
+        // API returns rows shaped like the Attachment schema (fileSize,
+        // fileName) plus framework-managed snake_case timestamps
+        // (created_at). Map them to FileItem's expected names so size /
+        // filename / createdAt render instead of showing "NaN MB".
+        const rows: any[] = result.data || []
+        const items: FileItem[] = rows.map((r) => ({
+          id: r.id,
+          name: r.name ?? r.fileName ?? '',
+          filename: r.fileName ?? r.filename ?? '',
+          mimeType: r.mimeType ?? '',
+          size: Number(r.fileSize ?? r.size ?? 0),
+          createdAt: r.created_at ?? r.createdAt ?? '',
+          createdBy: r.created_by ? { name: r.created_by } : undefined,
+          url: r.url,
+          downloadUrl: r.downloadUrl,
+          downloadUrlExpiresAt: r.downloadUrlExpiresAt,
+        }))
+        setFiles(items)
       } else {
         toast.error(t('base.file_browser.fetch_error') || 'Failed to load files')
       }
@@ -203,9 +226,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
         for (const file of fileList) {
           const formData = new FormData()
           formData.append('file', file)
-          if (model) formData.append('model', model)
-          if (recordId) formData.append('recordId', recordId)
-          if (folderPath) formData.append('folder', folderPath)
+          // Upload handler reads `resModel` / `resId` (see
+          // packages/core/src/api/handlers/attachment.ts); sending `model` /
+          // `recordId` quietly stored attachments with null owner refs, which
+          // is why uploaded files never appeared in the list afterward.
+          if (model) formData.append('resModel', model)
+          if (recordId) formData.append('resId', recordId)
 
           const res = await fetch('/api/v1/attachments/upload', {
             method: 'POST',
@@ -288,21 +314,56 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   // ── Actions ──
 
   const handleDownload = useCallback(
-    (file: FileItem) => {
-      window.open(`/api/v1/attachments/${file.id}/download`, '_blank')
+    async (file: FileItem) => {
+      // Always ask the server for a fresh signed URL on click — list-embedded
+      // downloadUrls have a TTL, and the click may come well after the list
+      // loaded. The URL has no JWT in it, so we can hand it to window.open.
+      try {
+        const res = await fetch(`/api/v1/attachments/${file.id}/url`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) {
+          toast.error(t('base.file_browser.download_error') || 'Download failed')
+          return
+        }
+        const body = await res.json()
+        const target = body?.data?.downloadUrl
+        if (target) window.open(target, '_blank')
+      } catch {
+        toast.error(t('base.file_browser.download_error') || 'Download failed')
+      }
     },
-    []
+    [token, t]
   )
 
   const handleCopyLink = useCallback(
-    (file: FileItem) => {
-      const url =
-        file.url || `${window.location.origin}/api/v1/attachments/${file.id}/download`
-      navigator.clipboard.writeText(url).then(() => {
+    async (file: FileItem) => {
+      // Request a longer-lived URL than the default for clipboard use, so
+      // recipients don't paste a link that's already expired.
+      try {
+        const res = await fetch(`/api/v1/attachments/${file.id}/url?ttl=3600`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) {
+          toast.error(t('base.file_browser.link_error') || 'Copy failed')
+          return
+        }
+        const body = await res.json()
+        const target = body?.data?.downloadUrl
+        if (!target) {
+          toast.error(t('base.file_browser.link_error') || 'Copy failed')
+          return
+        }
+        const abs = target.startsWith('http')
+          ? target
+          : `${window.location.origin}${target}`
+        await navigator.clipboard.writeText(abs)
         toast.success(t('base.file_browser.link_copied') || 'Link copied')
-      })
+      } catch {
+        toast.error(t('base.file_browser.link_error') || 'Copy failed')
+      }
     },
-    [t]
+    [token, t]
   )
 
   const startRename = useCallback((file: FileItem) => {

@@ -1,0 +1,26 @@
+{
+  "name": "Documents",
+  "code": "documents",
+  "version": "1.0.0",
+  "description": "Universal document layer for every module: dynamic admin-defined DocumentTypes (no code change to add new kinds), polymorphic attachments to any record, structured field extraction, customer-facing DocumentRequest flow (one engine replaces N onboarding APIs), full-text search, AI summary, version history, time-limited share links, retention and legal hold.",
+  "category": "Core",
+  "system": true,
+  "moduleClass": "DocumentsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [
+    "doc_types",
+    "doc_folders",
+    "doc_documents",
+    "doc_document_versions",
+    "doc_document_attachments",
+    "doc_document_field_values",
+    "doc_document_access_grants",
+    "doc_requests",
+    "doc_request_items"
+  ],
+  "data": [
+    "data/document_types.ts"
+  ],
+  "menus_app": "finance"
+}

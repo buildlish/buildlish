@@ -2,8 +2,15 @@ import type { ValidationIssue } from './types'
 import { ModelResolver } from './ModelResolver'
 
 const VALID_VIEW_TYPES = new Set([
-  'list', 'form', 'modal', 'kanban', 'calendar', 'gantt', 'graph', 'pivot',
-  'map', 'dashboard', 'tree', 'activity', 'gallery', 'search', 'report',
+  'list', 'form', 'modal', 'search', 'dashboard', 'report',
+  'kanban', 'board',
+  'calendar', 'timeline', 'gantt', 'roadmap', 'heatmap',
+  'gallery', 'box', 'card', 'map',
+  'tree', 'hierarchy', 'org_chart', 'mindmap',
+  'activity', 'stream', 'inbox', 'chat', 'thread',
+  'pivot', 'graph', 'funnel', 'workload',
+  'doc', 'page', 'whiteboard', 'embed',
+  'table', 'spreadsheet',
 ])
 
 export class MenuDefinitionValidator {

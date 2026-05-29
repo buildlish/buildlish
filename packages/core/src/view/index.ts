@@ -1,4 +1,5 @@
 export { ViewMerger } from './ViewMerger'
+export { generateAutoViews } from './AutoViewGenerator'
 export type {
   ViewOperation,
   ViewExtension,

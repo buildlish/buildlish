@@ -1,0 +1,21 @@
+{
+  "name": "Budgets",
+  "code": "@accounting-budgets",
+  "version": "1.0.0",
+  "description": "Budget plans (annual, rolling, zero-based, top-down/bottom-up), per-account × per-dimension targets, live actuals via LedgerEntry roll-up, variance alerts, and budget revisions kept as immutable snapshots.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingBudgetsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
+  "models": [
+    "acc_budgets",
+    "acc_budget_lines",
+    "acc_budget_revisions"
+  ],
+  "menus_app": "accounting"
+}

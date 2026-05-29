@@ -1,0 +1,36 @@
+{
+  "name": "Onboarding",
+  "code": "onboarding",
+  "version": "1.0.0",
+  "description": "AI-native business onboarding — consultant chat profiles the business, generates a configuration plan (modules, workflows, localization, sample data), provisions the tenant, then guides users with in-app UI tours",
+  "category": "Foundation",
+  "system": false,
+  "application": true,
+  "moduleClass": "OnboardingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "ai", "workflow", "yahya"],
+  "menus_app": "base",
+  "models": [
+    "business_profiles",
+    "onboarding_sessions",
+    "onboarding_messages",
+    "configuration_plans",
+    "business_recipes",
+    "ui_tours",
+    "ui_tour_steps"
+  ],
+  "app": {
+    "icon": "compass",
+    "color": "#10b981",
+    "sequence": 1,
+    "category": "Foundation",
+    "description": "Talk to the consultant. Get a tailored setup. Grow into a full ERP."
+  },
+  "data": [
+    "data/recipes.ts",
+    "data/recipes_more.ts",
+    "data/tours.ts",
+    "data/tours_more.ts",
+    "data/yahya_channels.ts"
+  ]
+}

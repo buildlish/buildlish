@@ -54,110 +54,19 @@ interface FieldMapping {
   field: string
 }
 
-// ── Template Data ──
-
-const TEMPLATES: IntegrationTemplate[] = [
-  {
-    code: 'stripe',
-    name: 'Stripe',
-    description: 'Accept payments, manage subscriptions, and handle invoicing with the Stripe payment platform.',
-    category: 'payment',
-    icon: CreditCard,
-    color: '#635BFF',
-    authType: 'bearer_token',
-    defaultBaseUrl: 'https://api.stripe.com/v1',
-  },
-  {
-    code: 'openai',
-    name: 'OpenAI',
-    description: 'Integrate GPT models, embeddings, and AI-powered features into your workflows.',
-    category: 'ai',
-    icon: Brain,
-    color: '#10A37F',
-    authType: 'bearer_token',
-    defaultBaseUrl: 'https://api.openai.com/v1',
-  },
-  {
-    code: 'anthropic',
-    name: 'Anthropic',
-    description: 'Connect Claude AI models for intelligent text generation, analysis, and automation.',
-    category: 'ai',
-    icon: Brain,
-    color: '#D97757',
-    authType: 'api_key',
-    defaultBaseUrl: 'https://api.anthropic.com/v1',
-    defaultHeaders: { 'anthropic-version': '2023-06-01' },
-  },
-  {
-    code: 'sendgrid',
-    name: 'SendGrid',
-    description: 'Send transactional and marketing emails at scale with delivery tracking.',
-    category: 'communication',
-    icon: Mail,
-    color: '#1A82E2',
-    authType: 'bearer_token',
-    defaultBaseUrl: 'https://api.sendgrid.com/v3',
-  },
-  {
-    code: 'twilio',
-    name: 'Twilio',
-    description: 'Send SMS, make calls, and build communication workflows with Twilio APIs.',
-    category: 'communication',
-    icon: Phone,
-    color: '#F22F46',
-    authType: 'basic',
-    defaultBaseUrl: 'https://api.twilio.com/2010-04-01',
-  },
-  {
-    code: 'aws_s3',
-    name: 'AWS S3',
-    description: 'Store and retrieve files, manage buckets, and handle cloud object storage.',
-    category: 'storage',
-    icon: Cloud,
-    color: '#FF9900',
-    authType: 'custom_header',
-    defaultBaseUrl: 'https://s3.amazonaws.com',
-  },
-  {
-    code: 'supabase',
-    name: 'Supabase',
-    description: 'Connect to Supabase for real-time databases, authentication, and storage.',
-    category: 'data',
-    icon: Database,
-    color: '#3FCF8E',
-    authType: 'api_key',
-    defaultBaseUrl: 'https://your-project.supabase.co/rest/v1',
-  },
-  {
-    code: 'google_sheets',
-    name: 'Google Sheets',
-    description: 'Read, write, and sync data with Google Sheets spreadsheets.',
-    category: 'data',
-    icon: FileSpreadsheet,
-    color: '#34A853',
-    authType: 'oauth2',
-    defaultBaseUrl: 'https://sheets.googleapis.com/v4',
-  },
-  {
-    code: 'slack',
-    name: 'Slack',
-    description: 'Send notifications, create channels, and automate team communication.',
-    category: 'communication',
-    icon: MessageSquare,
-    color: '#4A154B',
-    authType: 'bearer_token',
-    defaultBaseUrl: 'https://slack.com/api',
-  },
-  {
-    code: 'github',
-    name: 'GitHub',
-    description: 'Manage repositories, issues, pull requests, and automate development workflows.',
-    category: 'data',
-    icon: GitBranch,
-    color: '#24292F',
-    authType: 'bearer_token',
-    defaultBaseUrl: 'https://api.github.com',
-  },
+// ── Template registry ──
+//
+// Branded provider templates (Stripe, OpenAI, SendGrid, Slack, …) are
+// NO LONGER hardcoded here. They load at runtime from
+// `GET /api/v1/integration_templates` so admins/operators control what's
+// available without editing source.
+//
+// The two entries below — `custom_rest` and `custom_graphql` — are NOT
+// branded integrations. They're generic "build any integration"
+// adapters: the user supplies the URL, auth, and headers themselves.
+// Keeping them inline guarantees the New-Integration flow is never
+// dead in the water even if no templates have been registered.
+const GENERIC_TEMPLATES: IntegrationTemplate[] = [
   {
     code: 'custom_rest',
     name: 'Custom REST API',
@@ -179,6 +88,32 @@ const TEMPLATES: IntegrationTemplate[] = [
     defaultBaseUrl: '',
   },
 ]
+
+// ── Icon resolution for runtime-loaded templates ──
+//
+// The API returns icon as a string ("credit-card" / "brain" / …). We
+// map known names to the same lucide components used by inline
+// generics so the visual treatment stays consistent. Unknown icons
+// fall back to the generic Plug icon.
+const ICON_MAP: Record<string, React.ElementType> = {
+  'credit-card': CreditCard,
+  brain: Brain,
+  sparkles: Brain,
+  mail: Mail,
+  phone: Phone,
+  cloud: Cloud,
+  database: Database,
+  'file-spreadsheet': FileSpreadsheet,
+  'message-square': MessageSquare,
+  'git-branch': GitBranch,
+  globe: Globe,
+  hash: Hash,
+  plug: Plug,
+}
+function resolveIcon(name: string | undefined | null): React.ElementType {
+  if (!name) return Plug
+  return ICON_MAP[name] || Plug
+}
 
 const CATEGORY_LABELS: Record<TemplateCategory | 'all', string> = {
   all: 'All',
@@ -245,6 +180,13 @@ export default function IntegrationHub({ token, user }: PageProps) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Templates list — branded provider templates (Stripe, OpenAI, etc.)
+  // load from /api/v1/integration_templates at runtime; if the endpoint
+  // is unavailable or empty the user still gets the generic Custom REST
+  // / Custom GraphQL fallbacks. Nothing in this component falls back to
+  // a hardcoded provider list.
+  const [templates, setTemplates] = useState<IntegrationTemplate[]>(GENERIC_TEMPLATES)
+
   // Configuration panel state
   const [configOpen, setConfigOpen] = useState(false)
   const [configStep, setConfigStep] = useState(0)
@@ -283,9 +225,44 @@ export default function IntegrationHub({ token, user }: PageProps) {
     loadIntegrations()
   }, [loadIntegrations])
 
+  // Templates feed — pulls branded provider templates from the API and
+  // merges them with the inline generics. The generics always show even
+  // when the API errors / 404s (endpoint hasn't been wired yet) so the
+  // user can still build a "Custom REST" or "Custom GraphQL" integration
+  // from scratch. No hardcoded branded providers anywhere in this file.
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/v1/integration_templates?limit=200', { headers: headers() })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((res) => {
+        if (cancelled || !res?.data) return
+        const remote: IntegrationTemplate[] = (res.data || []).map((t: any) => ({
+          code: t.code,
+          name: t.name,
+          description: t.description || '',
+          category: (t.category || 'other') as TemplateCategory,
+          icon: resolveIcon(t.icon),
+          color: t.color || '#6366F1',
+          authType: (t.authType || 'bearer_token') as AuthType,
+          defaultBaseUrl: t.defaultBaseUrl || '',
+          defaultHeaders: t.defaultHeaders || undefined,
+        }))
+        // De-dupe — remote rows win over generics with the same code
+        // (admin can re-skin even the custom_rest entry if they want).
+        const byCode = new Map<string, IntegrationTemplate>()
+        for (const g of GENERIC_TEMPLATES) byCode.set(g.code, g)
+        for (const r of remote) byCode.set(r.code, r)
+        setTemplates([...byCode.values()])
+      })
+      .catch(() => {
+        // API not available → keep generics only. No-op.
+      })
+    return () => { cancelled = true }
+  }, [headers])
+
   // ── Template Filtering ──
 
-  const filteredTemplates = TEMPLATES.filter((t) => {
+  const filteredTemplates = templates.filter((t) => {
     const matchesSearch = !search ||
       t.name.toLowerCase().includes(search.toLowerCase()) ||
       t.description.toLowerCase().includes(search.toLowerCase())
@@ -320,7 +297,7 @@ export default function IntegrationHub({ token, user }: PageProps) {
   }
 
   const openConfigForExisting = (integration: Integration) => {
-    const template = TEMPLATES.find((t) => t.code === integration.templateCode) || null
+    const template = templates.find((t) => t.code === integration.templateCode) || null
     setSelectedTemplate(template)
     setEditingIntegration({ ...integration })
     setConfigStep(0)
@@ -471,7 +448,7 @@ export default function IntegrationHub({ token, user }: PageProps) {
 
   // ── Stats ──
 
-  const totalTemplates = TEMPLATES.length
+  const totalTemplates = templates.length
   const activeCount = integrations.filter((i) => i.status === 'active').length
   const totalConfigured = integrations.length
 
@@ -579,7 +556,7 @@ export default function IntegrationHub({ token, user }: PageProps) {
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {integrations.map((integration) => {
-                  const template = TEMPLATES.find((t) => t.code === integration.templateCode)
+                  const template = templates.find((t) => t.code === integration.templateCode)
                   const IconComp = template?.icon || Plug
                   const color = template?.color || '#6366F1'
                   const statusCfg = STATUS_CONFIG[integration.status] || STATUS_CONFIG.draft
@@ -650,7 +627,7 @@ export default function IntegrationHub({ token, user }: PageProps) {
                           </button>
                           <button
                             onClick={() => {
-                              setSelectedTemplate(TEMPLATES.find((t) => t.code === integration.templateCode) || null)
+                              setSelectedTemplate(templates.find((t) => t.code === integration.templateCode) || null)
                               setEditingIntegration({ ...integration })
                               setConfigStep(2)
                               setTestResult(null)

@@ -17,7 +17,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { Plus, Columns3, LayoutGrid, List } from 'lucide-react'
+import { Plus, Columns3, LayoutGrid, List, Inbox } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/i18n'
 import { useRecordActions } from '@/hooks/useRecordActions'
@@ -352,10 +352,19 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
   // -- Mode switcher --
   const modes: KanbanDisplayMode[] = ['pipeline', 'grid', 'board']
 
+  // True when we have no data AND no meaningful columns (no relation
+  // records, no selection options). In that case the fallback path in
+  // organizeDataIntoColumns produces a single lonely "All Items" column
+  // — much better to show a proper centered empty state instead.
+  const totalCards = allCards.length
+  const isEmpty = !loading && totalCards === 0
+
   return (
     <div className="flex flex-col h-full max-w-full overflow-hidden">
-      {/* Toolbar */}
-      <div className="flex items-center justify-between gap-2 pb-3 shrink-0">
+      {/* Toolbar — kept compact: mode switcher on the left, create on
+       *  the right. `py-2` (not pb-3) so the row hugs the search bar
+       *  above it rather than leaving a visible gap. */}
+      <div className="flex items-center justify-between gap-2 py-2 shrink-0">
         {/* Mode switcher */}
         <TooltipProvider delayDuration={300}>
           <div className="inline-flex items-center rounded-lg border bg-muted/30 p-0.5">
@@ -394,6 +403,35 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         )}
       </div>
 
+      {/* Empty state — centered icon + message + optional create CTA.
+       *  Replaces the lonely 288px "All Items" column that the fallback
+       *  branch in organizeDataIntoColumns would otherwise render on an
+       *  empty dataset. Fills the available height so it doesn't sit at
+       *  the top with a huge void below. */}
+      {isEmpty && (
+        <div className="flex flex-1 min-h-0 items-center justify-center">
+          <div className="flex flex-col items-center text-center gap-3 max-w-sm px-6">
+            <div className="rounded-full bg-muted/40 p-4">
+              <Inbox className="h-8 w-8 text-muted-foreground" />
+            </div>
+            <div className="space-y-1">
+              <p className="text-base font-medium">{t('base.kanban.no_items')}</p>
+              <p className="text-sm text-muted-foreground">
+                {definition.create
+                  ? t('base.kanban.empty_hint_create')
+                  : t('base.kanban.empty_hint')}
+              </p>
+            </div>
+            {definition.create && (
+              <Button onClick={() => openCreateDialog()} className="mt-2">
+                <Plus className="h-4 w-4" />
+                {t('base.action.create')}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Loading skeleton */}
       {loading && (
         <div className="flex gap-4 overflow-x-auto flex-1 min-h-0">
@@ -407,8 +445,9 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         </div>
       )}
 
-      {/* Content by mode */}
-      {!loading && displayMode === 'pipeline' && (
+      {/* Content by mode — skipped entirely when empty so the lonely
+       *  fallback column never renders. */}
+      {!loading && !isEmpty && displayMode === 'pipeline' && (
         <KanbanPipeline
           definition={definition}
           token={token}
@@ -428,7 +467,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         />
       )}
 
-      {!loading && displayMode === 'grid' && (
+      {!loading && !isEmpty && displayMode === 'grid' && (
         <KanbanGrid
           definition={definition}
           allCards={allCards}
@@ -443,7 +482,7 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         />
       )}
 
-      {!loading && displayMode === 'board' && (
+      {!loading && !isEmpty && displayMode === 'board' && (
         <KanbanBoard
           definition={definition}
           columns={columns}

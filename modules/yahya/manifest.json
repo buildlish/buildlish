@@ -1,0 +1,26 @@
+{
+  "name": "Yahya",
+  "code": "yahya",
+  "version": "0.1.0",
+  "description": "Messaging-as-UI gateway for Buildlish. Pluggable channel adapters (Slack, WhatsApp, Telegram, email) route inbound messages to AI agents under the linked user's identity, with full audit and approval gating.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": false,
+  "application": true,
+  "moduleClass": "YahyaModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "ai"],
+  "models": [
+    "yahya_channels",
+    "yahya_identities",
+    "yahya_conversations",
+    "yahya_messages"
+  ],
+  "app": {
+    "icon": "message-square-plus",
+    "color": "#0ea5e9",
+    "sequence": 25,
+    "category": "Foundation",
+    "description": "Connect Slack / WhatsApp / Telegram / email; let users talk to Buildlish agents from where they already work."
+  }
+}

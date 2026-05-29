@@ -15,11 +15,15 @@ interface State {
  * Use `boundaryName` when nesting boundaries so the debugger can tell
  * "Login screen failed" vs "Settings panel failed" apart.
  */
+interface ErrorBoundaryState extends State {
+  copied: boolean
+}
+
 export class ErrorBoundary extends React.Component<
   { children: React.ReactNode; boundaryName?: string; fallback?: (err: Error, reset: () => void) => React.ReactNode },
-  State
+  ErrorBoundaryState
 > {
-  state: State = { error: null, errorInfo: null }
+  state: ErrorBoundaryState = { error: null, errorInfo: null, copied: false }
 
   static getDerivedStateFromError(error: Error): Partial<State> {
     return { error }
@@ -46,7 +50,43 @@ export class ErrorBoundary extends React.Component<
     })
   }
 
-  reset = () => this.setState({ error: null, errorInfo: null })
+  reset = () => this.setState({ error: null, errorInfo: null, copied: false })
+
+  copyError = async () => {
+    const err = this.state.error
+    if (!err) return
+    // Bundle message + stack + (boundary + component stack) so the
+    // pasted block has everything the user / a teammate / Claude needs
+    // to diagnose without a round-trip.
+    const payload = [
+      this.props.boundaryName ? `Boundary: ${this.props.boundaryName}` : null,
+      `Error: ${err.message}`,
+      err.stack ? `\nStack:\n${err.stack}` : null,
+      this.state.errorInfo?.componentStack
+        ? `\nComponent stack:${this.state.errorInfo.componentStack}`
+        : null,
+      `\nURL: ${typeof window !== 'undefined' ? window.location.href : ''}`,
+      `User agent: ${typeof navigator !== 'undefined' ? navigator.userAgent : ''}`,
+    ].filter(Boolean).join('\n')
+    try {
+      await navigator.clipboard.writeText(payload)
+      this.setState({ copied: true })
+      setTimeout(() => this.setState({ copied: false }), 1800)
+    } catch {
+      // Clipboard API blocked (insecure context, permissions). Fall
+      // back to a hidden textarea + execCommand for older browsers.
+      const ta = document.createElement('textarea')
+      ta.value = payload
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      try { document.execCommand('copy') } catch {}
+      document.body.removeChild(ta)
+      this.setState({ copied: true })
+      setTimeout(() => this.setState({ copied: false }), 1800)
+    }
+  }
 
   render() {
     if (!this.state.error) return this.props.children
@@ -59,7 +99,7 @@ export class ErrorBoundary extends React.Component<
           {this.state.error.message}
           {this.state.error.stack && '\n\n' + this.state.error.stack}
         </pre>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap justify-center">
           <button
             className="px-4 py-2 bg-primary text-primary-foreground rounded text-sm"
             onClick={() => window.location.reload()}
@@ -71,6 +111,13 @@ export class ErrorBoundary extends React.Component<
             onClick={this.reset}
           >
             Try again
+          </button>
+          <button
+            className="px-4 py-2 border rounded text-sm transition-colors"
+            onClick={this.copyError}
+            aria-label="Copy error details to clipboard"
+          >
+            {this.state.copied ? '✓ Copied' : 'Copy error'}
           </button>
           <button
             className="px-4 py-2 border rounded text-sm"

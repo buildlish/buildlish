@@ -1,0 +1,26 @@
+{
+  "name": "Shipping",
+  "code": "shipping",
+  "version": "1.2.0",
+  "description": "End-to-end logistics — carriers (DHL/FedEx/Aramex/SMSA/internal), delivery methods, geographic zones, rate cards (per zone × weight × method), shipping manifests, route planning + optimisation, route stops with proof-of-delivery capture, legal waybills (CMR/AWB/BoL), shipments, and live tracking event streams. Vehicles + drivers come from operations.fleet.",
+  "category": "Operations",
+  "system": false,
+  "moduleClass": "ShippingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "operations.inventory", "operations.fleet"],
+  "models": [
+    "ops_carriers",
+    "ops_delivery_methods",
+    "ops_delivery_zones",
+    "ops_rate_cards",
+    "ops_routes",
+    "ops_route_stops",
+    "ops_shipping_manifests",
+    "ops_shipments",
+    "ops_waybills",
+    "ops_tracking_events"
+  ],
+  "data": [
+    "data/carriers.ts"
+  ]
+}

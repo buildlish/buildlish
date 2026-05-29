@@ -11,7 +11,7 @@ import { BaseModel, Model, hashPassword } from '@buildlish/core'
     description: 'A system user — employee, customer, vendor, or admin. Central identity record linking to company, department, roles, and all user-assigned records across modules.',
     module: 'base',
     nameField: 'displayName',
-    summaryFields: ['username', 'email', 'firstName', 'lastName', 'status', 'type', 'jobTitle', 'companyId', 'departmentId'],
+    summaryFields: ['username', 'email', 'firstName', 'lastName', 'status', 'type', 'jobTitle', 'companyId', 'companyIds', 'departmentId'],
     fields: {
       username: { description: 'Unique login name', role: 'identifier' },
       email: { description: 'Email address for login and notifications', role: 'identifier' },
@@ -21,7 +21,8 @@ import { BaseModel, Model, hashPassword } from '@buildlish/core'
       status: { description: 'Account status', role: 'status' },
       type: { description: 'User category (employee, customer, etc.)', role: 'category' },
       jobTitle: { description: 'Job title or position' },
-      companyId: { description: 'Company the user belongs to', role: 'reference' },
+      companyId: { description: 'Primary (default) company the user is currently working in', role: 'reference' },
+      companyIds: { description: 'All companies this user is allowed to access', role: 'reference' },
       departmentId: { description: 'Department assignment', role: 'reference' },
       managerId: { description: 'Direct manager', role: 'reference' },
       password: { hidden: true },
@@ -86,9 +87,13 @@ export class User extends BaseModel {
     permissions: { type: 'jsonb', default: [] },
 
     companyId: { type: 'uuid', reference: { table: 'companies', field: 'id' } },
+    companyIds: { type: 'jsonb', default: [] },
     departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id' } },
     branchId: { type: 'uuid', reference: { table: 'branches', field: 'id' } },
     managerId: { type: 'uuid', reference: { table: 'users', field: 'id' } },
+
+    delegateToUserId: { type: 'uuid', reference: { table: 'users', field: 'id' } },
+    delegateUntil: { type: 'timestamptz' },
 
     employeeCode: { type: 'string', length: 50 },
     jobTitle: { type: 'string', length: 100 },

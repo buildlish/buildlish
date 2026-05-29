@@ -34,6 +34,7 @@ import {
 import { getWidget } from '@/lib/widgetRegistry'
 import { translate } from '@/lib/i18n'
 import { ComponentRegistry } from '@/core/ComponentRegistry'
+import { FieldError, useFieldErrors } from '@/lib/validation/FieldError'
 
 export interface RenderFieldOptions {
   fieldName: string
@@ -65,7 +66,40 @@ export interface RenderFieldOptions {
  *   3. Built-in switch/case fallback
  */
 export function renderField(opts: RenderFieldOptions): React.ReactNode {
-  return <StudioFieldWrapper fieldName={opts.fieldName} fieldDef={opts.fieldDef} model={opts.model}>{renderFieldInner(opts)}</StudioFieldWrapper>
+  // ValidationWrapper is the outer layer — it tags the DOM with
+  // `data-field` + `data-model` so the Yahya cursor (and any other
+  // automation) can target this exact (model, field) pair via a
+  // stable selector. Also exposes `data-field-name` for the
+  // FormValidationProvider scroll-to-error, adds an invalid ring
+  // when the form context reports an error, and renders the inline
+  // <FieldError /> below.
+  // It safely no-ops when the field is rendered outside a
+  // FormValidationProvider (e.g. standalone previews).
+  return (
+    <ValidationWrapper fieldName={opts.fieldName} model={opts.model}>
+      <StudioFieldWrapper fieldName={opts.fieldName} fieldDef={opts.fieldDef} model={opts.model}>
+        {renderFieldInner(opts)}
+      </StudioFieldWrapper>
+    </ValidationWrapper>
+  )
+}
+
+function ValidationWrapper({ fieldName, model, children }: { fieldName: string; model?: string; children: React.ReactNode }) {
+  const errs = useFieldErrors(fieldName)
+  const invalid = errs.length > 0
+  return (
+    <div
+      // Stable Yahya targeting attrs — always on, not just in Studio.
+      data-field={fieldName}
+      data-model={model || undefined}
+      // Legacy attr the validation provider uses for scroll-to-error.
+      data-field-name={fieldName}
+      className={invalid ? '[&_input]:!border-destructive [&_textarea]:!border-destructive [&_input]:!ring-destructive/30 [&_textarea]:!ring-destructive/30' : undefined}
+    >
+      {children}
+      <FieldError name={fieldName} />
+    </div>
+  )
 }
 
 /** Wrapper that adds data attributes for Studio Mode field selection.

@@ -1,0 +1,19 @@
+{
+  "name": "Loans & Advances",
+  "code": "loans",
+  "version": "1.0.0",
+  "description": "Employee loans and salary advances — loan products, applications, agreements, amortisation schedules, and repayment tracking via payroll deductions.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "LoansModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_loan_products",
+    "hr_loan_applications",
+    "hr_loan_agreements",
+    "hr_loan_schedules",
+    "hr_loan_repayments",
+    "hr_salary_advances"
+  ]
+}

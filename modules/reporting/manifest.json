@@ -1,0 +1,26 @@
+{
+  "name": "Reporting",
+  "code": "reporting",
+  "version": "1.0.0",
+  "description": "Cross-cutting analytics: live dashboards over any model in the registry, dynamic filter widgets auto-rendered from field types, real-time tile refresh via event bus, and one-click export to PowerBI / Excel / CSV / JSON-RPC dataset.",
+  "category": "Analytics",
+  "system": false,
+  "application": true,
+  "moduleClass": "ReportingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [
+    "rep_dashboards",
+    "rep_tiles",
+    "rep_datasets",
+    "rep_dashboard_shares",
+    "rep_export_jobs"
+  ],
+  "app": {
+    "icon": "bar-chart-3",
+    "color": "#6366f1",
+    "sequence": 28,
+    "category": "Analytics",
+    "description": "Live dashboards over any model, with PowerBI/Excel export"
+  }
+}

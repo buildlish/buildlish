@@ -1,0 +1,39 @@
+{
+  "name": "Platform",
+  "code": "platform",
+  "version": "1.0.0",
+  "description": "Control plane for app.buildlish.com — workspaces (businesses), environments, deployments, module installs, custom domains, API keys, members + invitations, billing, usage metering, audit. The orchestrator service consumes these models to provision and roll out tenant runtimes.",
+  "author": "Buildlish",
+  "category": "Administration",
+  "system": false,
+  "application": true,
+  "moduleClass": "PlatformModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "personas"],
+  "models": [
+    "platform_workspaces",
+    "platform_workspace_members",
+    "platform_invitations",
+    "platform_environments",
+    "platform_deployments",
+    "platform_module_installs",
+    "platform_domains",
+    "platform_api_keys",
+    "platform_billing_accounts",
+    "platform_subscriptions",
+    "platform_usage_records",
+    "platform_audit_events"
+  ],
+  "data": [
+    "data/plans.ts",
+    "data/workspace_roles.ts"
+  ],
+  "app": {
+    "name": "Platform",
+    "icon": "layers",
+    "color": "#6366f1",
+    "sequence": 5,
+    "category": "Administration",
+    "description": "Workspaces, environments, deployments, billing — app.buildlish.com control plane"
+  }
+}

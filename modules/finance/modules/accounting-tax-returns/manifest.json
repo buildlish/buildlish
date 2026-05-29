@@ -1,0 +1,22 @@
+{
+  "name": "Tax Returns",
+  "code": "@accounting-tax-returns",
+  "version": "1.0.0",
+  "description": "Jurisdiction-agnostic tax-return engine: VAT, GST, corporate income tax, withholding, sales tax. Templates per jurisdiction map LedgerEntry totals into return boxes; submissions track e-filing status.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingTaxReturnsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_tax_return_templates",
+    "acc_tax_returns",
+    "acc_tax_return_lines",
+    "acc_tax_return_submissions",
+    "acc_tax_return_adjustments"
+  ],
+  "menus_app": "accounting"
+}

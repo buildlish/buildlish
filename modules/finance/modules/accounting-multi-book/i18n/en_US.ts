@@ -1,0 +1,18 @@
+export default {
+  'details':'Details','code':'Code','name':'Name','description':'Description','bookKind':'Book kind',
+  'standardsBasis':'Standards basis','companyId':'Company',
+  'presentationCurrencyCode':'Presentation currency','functionalCurrencyCode':'Functional currency',
+  'fiscalYearOffsetMonths':'Fiscal year offset (months)','isPrimary':'Primary','isStatutory':'Statutory',
+  'journalScopeFilter':'Journal scope filter','cashOrAccrual':'Basis',
+  'softCloseAt':'Soft close at','hardCloseAt':'Hard close at','state':'State',
+  'bookId':'Book','policyDomain':'Policy domain','settings':'Settings','scopeFilter':'Scope filter',
+  'effectiveFrom':'Effective from','effectiveTo':'Effective to','isActive':'Active','priority':'Priority',
+  'fromBookId':'From book','toBookId':'To book','fromAccountId':'From account','fromAccountCode':'From account code',
+  'fromAccountTypeCode':'From account type','toAccountId':'To account','toAccountCode':'To account code',
+  'mappingKind':'Mapping kind','splitRule':'Split rule',
+  'sourceJournalEntryId':'Source JE','sourceBookId':'Source book',
+  'targetJournalEntryId':'Target JE','targetBookId':'Target book',
+  'postingKind':'Posting kind','policyId':'Policy','postedAt':'Posted at','failureMessage':'Failure message',
+  'periodId':'Period','closeRunId':'Close run','periodStartDate':'Period start','periodEndDate':'Period end',
+  'softClosedAt':'Soft closed at','hardClosedAt':'Hard closed at','closedByUserId':'Closed by',
+}

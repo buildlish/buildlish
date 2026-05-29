@@ -1,6 +1,6 @@
 export type IssueSeverity = 'error' | 'warning'
 
-export type IssueCategory = 'view' | 'menu' | 'action' | 'data'
+export type IssueCategory = 'view' | 'menu' | 'action' | 'data' | 'manifest'
 
 export interface ValidationIssue {
   severity: IssueSeverity

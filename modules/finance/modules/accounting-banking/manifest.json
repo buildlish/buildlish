@@ -1,0 +1,20 @@
+{
+  "name": "Bank Feeds",
+  "code": "@accounting-banking",
+  "version": "1.0.0",
+  "description": "Multi-provider bank account connections (Plaid, GoCardless, Teller, EnableBanking, Tarabut, Lean, Salt Edge, manual CSV/OFX), institution catalog, and sync run history. Sibling of accounting; install when you want live bank feeds instead of manual statements.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingBankingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
+  "models": [
+    "acc_bank_institutions",
+    "acc_bank_connections",
+    "acc_bank_sync_runs"
+  ],
+  "menus_app": "accounting"
+}

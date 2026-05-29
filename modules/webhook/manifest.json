@@ -5,6 +5,7 @@
   "description": "Outbound webhook subscriptions — HMAC-signed delivery with retry and dead-letter audit",
   "category": "Technical",
   "system": false,
+  "application": true,
   "moduleClass": "WebhookModule",
   "entryPoint": "./index.ts",
   "dependencies": ["queue"],

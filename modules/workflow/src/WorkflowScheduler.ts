@@ -17,10 +17,13 @@ export class WorkflowScheduler {
     this.gatewayUrl = gatewayUrl
     this.internalSecret = internalSecret
 
-    // Poll for waiting executions every 30 seconds
+    // Poll for waiting executions + escalate overdue approvals every 30 seconds
     this.pollInterval = setInterval(() => {
       this.resumeWaitingExecutions().catch(err =>
         logger.error('[WorkflowScheduler] Resume poll error:', err)
+      )
+      this.escalateApprovals().catch(err =>
+        logger.error('[WorkflowScheduler] Escalation poll error:', err)
       )
     }, 30_000)
 
@@ -64,6 +67,23 @@ export class WorkflowScheduler {
     } catch (err: any) {
       if (!err.message?.includes('does not exist')) {
         logger.error(`[WorkflowScheduler] Poll error: ${err.message}`)
+      }
+    }
+  }
+
+  /**
+   * Sweep pending approvals past their due date and escalate them.
+   */
+  private static async escalateApprovals(): Promise<void> {
+    try {
+      const { ApprovalEngine } = await import('./ApprovalEngine')
+      const res = await ApprovalEngine.escalateOverdue()
+      if (res.escalated > 0) {
+        logger.info(`[WorkflowScheduler] Escalated ${res.escalated} overdue approval(s)`)
+      }
+    } catch (err: any) {
+      if (!err.message?.includes('does not exist')) {
+        logger.warn(`[WorkflowScheduler] Escalation tick error: ${err.message}`)
       }
     }
   }

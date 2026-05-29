@@ -55,6 +55,9 @@ tmp
 temp
 .tmp
 
+# Module uninstall data dumps (auto-created by ModuleLoader.uninstallModule)
+backups/
+
 # OS files
 Thumbs.db
 
@@ -65,3 +68,5 @@ Thumbs.db
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+# embedded sibling repo (not a submodule)
+twenty/

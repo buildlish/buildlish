@@ -1,0 +1,22 @@
+{
+  "name": "Performance",
+  "code": "performance",
+  "version": "1.0.0",
+  "description": "Performance management — review cycles, goals/OKRs with check-ins, KPI catalog and assignments, appraisals with competency ratings, and 360-degree feedback. Drives the talent layer of HRMS.",
+  "category": "Human Resources",
+  "system": false,
+  "moduleClass": "PerformanceModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "hrms.employees"],
+  "models": [
+    "hr_performance_cycles",
+    "hr_goals",
+    "hr_goal_check_ins",
+    "hr_kpis",
+    "hr_employee_kpis",
+    "hr_appraisals",
+    "hr_appraisal_ratings",
+    "hr_feedback_360s",
+    "hr_performance_improvement_plans"
+  ]
+}

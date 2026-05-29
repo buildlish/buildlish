@@ -18,7 +18,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import morgan from 'morgan'
 import compression from 'compression'
-import { authRoutes, databaseRoutes, oauth2Routes, tenantRoutes } from '@buildlish/module-base'
+import { authRoutes, databaseRoutes, oauth2Routes, tenantRoutes, surfacesRoutes, versionsRoutes } from '@buildlish/module-base'
 import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint, extractTraceContext, initWebRtcSignaling, mountSoapServer, createGrpcServer, mountJsonRpcServer } from '@buildlish/core'
 
 const app = express()
@@ -135,6 +135,9 @@ app.get('/health', async (_req, res) => {
 // Authentication routes
 app.use('/api/auth', authRoutes)
 
+// Surface discovery + resolver — public, needed before login.
+app.use('/api/surfaces', surfacesRoutes)
+
 // OAuth2 Provider routes
 app.use('/api/oauth2', oauth2Routes)
 
@@ -168,9 +171,22 @@ app.get('/api/docs', (req, res) => {
 let serverReady = false
 
 // Early setup-status that responds while modules are still loading
-// This prevents ECONNREFUSED → 500 errors in the frontend during startup
+// This prevents ECONNREFUSED → 500 errors in the frontend during startup.
+// If module load failed (typically Postgres outage) the gateway stays
+// up in degraded mode and reports the underlying reason here.
 app.get('/api/auth/setup-status', (_req, res, next) => {
   if (serverReady) return next() // delegate to the real handler once ready
+  const reason = (app as any).locals?.degradedReason as string | undefined
+  if (reason) {
+    return res.status(503).json({
+      success: false,
+      error: {
+        code: 'GATEWAY_DEGRADED',
+        message: 'Gateway started but module load failed — check the database is reachable',
+        detail: reason,
+      },
+    })
+  }
   res.status(503).json({
     success: false,
     error: { code: 'SERVER_STARTING', message: 'Server is still initializing' }
@@ -199,11 +215,24 @@ async function startServer() {
     // (server only relays SDP offer/answer + ICE candidates).
     initWebRtcSignaling(io)
 
-    // Auto-discover and load all modules
+    // Auto-discover and load all modules.
+    // Failures here (typically a Postgres outage during boot) used to
+    // crash the whole process and make every request to the gateway
+    // ECONNREFUSED. Instead, log the failure and keep the HTTP server
+    // alive — a fallback 503 handler at the end of the file replies
+    // to any unmounted route so the frontend can show a real error
+    // instead of an unreachable proxy.
     const loader = ModuleLoader.getInstance({
       modulesPath: path.join(projectRoot, 'modules'),
     })
-    await loader.loadAll(app)
+    let degradedReason: string | null = null
+    try {
+      await loader.loadAll(app)
+    } catch (err: any) {
+      degradedReason = err?.message || String(err)
+      logger.error('Module load failed — gateway entering degraded mode', err)
+    }
+    ;(app as any).locals.degradedReason = degradedReason
 
     // SOAP 1.1 service per registered model. Mounted after modules so
     // every model is in the registry. GET /soap/{table}?wsdl returns the
@@ -253,14 +282,38 @@ async function startServer() {
 
     // ── MCP Server — AI-accessible resources, tools, and prompts ──
     // Any MCP client (Claude Desktop, Cursor, VS Code Copilot) can connect to /mcp
-    const { createMCPRouter, MCPServer: mcpServer } = await import('@buildlish/core')
+    const { createMCPRouter, MCPServer: mcpServer, registerModuleAuthoringTools } = await import('@buildlish/core')
     mcpServer.build()
+    // Layer the module-authoring verbs (scaffold/install/upgrade/etc.) on
+    // top of the auto-generated CRUD. These are what make Buildlish
+    // actually buildable from an MCP client — without them an agent can
+    // only read+write records, not create new models or apps.
+    registerModuleAuthoringTools()
     app.use(createMCPRouter())
     logger.info(`MCP server ready at /mcp (${mcpServer.listTools().length} tools, ${mcpServer.listResources().length} resources)`)
+
+    // ── Composer — natural language → live Mosaic UI ──
+    const { registerBuiltinComposerTools, listComposerTools, mountComposerRouter } = await import('@buildlish/core') as any
+    registerBuiltinComposerTools()
+    if (process.env.COMPOSER_BRIDGE_MCP === 'true') {
+      const { bridgeMcpTools } = await import('@buildlish/core')
+      const n = await bridgeMcpTools()
+      logger.info(`Composer: bridged ${n} MCP tools`)
+    }
+    const { apiAuthenticate: composerAuth } = await import('@buildlish/core')
+    app.use('/api/ai', composerAuth)
+    mountComposerRouter(app)
+    logger.info(`✨ Composer ready at /api/ai/compose (${listComposerTools().length} tools available to LLM)`)
 
     // ── Admin: Database Management Endpoints ──
     const { apiAuthenticate } = await import('@buildlish/core')
     app.use('/api/admin/database', apiAuthenticate, databaseRoutes)
+
+    // ── Resource Versions (timeline / diff / rollback) ──
+    // Mounted under /api/v1 (not /admin) so non-admins can read history
+    // for resources they already have read access to. Rollback inside
+    // versionsRoutes is gated separately by the route handler itself.
+    app.use('/api/v1/versions', apiAuthenticate, versionsRoutes)
 
     // ── Admin: Module Reload / Upgrade Endpoints ──
 

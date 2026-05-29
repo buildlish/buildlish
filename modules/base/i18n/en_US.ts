@@ -137,6 +137,12 @@ export default {
   'base.shell.back_to_apps': 'Back to Apps',
   'base.shell.select_menu': 'Select a menu item to get started',
 
+  // ── Sidebar menu search ──
+  'base.search.search_menu': 'Search menu…',
+  'base.search.no_results': 'No matches',
+  'base.search.pinned': 'Pinned',
+  'base.search.recent': 'Recent',
+
   // ── App Launcher ──
   'base.app.search_apps': 'Search apps...',
   'base.app.no_match': 'No apps match your search',
@@ -337,6 +343,8 @@ export default {
   'base.kanban.pipeline': 'Pipeline',
   'base.kanban.grid': 'Grid',
   'base.kanban.board': 'Board',
+  'base.kanban.empty_hint': 'Records will appear here once they exist.',
+  'base.kanban.empty_hint_create': 'Get started by creating your first record.',
 
   // ── Saved Filters ──
   'base.action.saved_filters': 'Saved Filters',
@@ -460,6 +468,19 @@ export default {
   'base.command.recent': 'Recent',
   'base.command.navigation': 'Navigation',
   'base.command.records': 'Records',
+
+  // ── Home (greeting + hero) ──
+  // Greeting buckets — keep keys in sync with greetingKey() in
+  // HeroWidget.tsx and AppLauncher.tsx. Time-of-day buckets are
+  // computed clientside; this dict provides the display string.
+  'base.home.greeting.morning':       'Good morning',
+  'base.home.greeting.afternoon':     'Good afternoon',
+  'base.home.greeting.evening':       'Good evening',
+  'base.home.greeting.late_night':    'Working late',
+  'base.home.greeting.late_evening':  'Working late',
+  // Hero copy — supports {brand} / {name} tokens, interpolated clientside.
+  'base.home.hero.headline':    'What would you like to do in {brand}?',
+  'base.home.hero.placeholder': 'Search apps, records, or type a command…',
 
   // ── Export / Print ──
   'base.msg.exported': 'PDF exported',

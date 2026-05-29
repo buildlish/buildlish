@@ -1,8 +1,36 @@
-import { BaseModel, Model } from '@buildlish/core'
+import { BaseModel, Model, logger } from '@buildlish/core'
 import crypto from 'crypto'
 
+/**
+ * Legacy AES-CBC encryption — kept only so existing `builder_providers.apiKey`
+ * ciphertext stays readable. New writes go through SecretsService.
+ *
+ * The legacy ciphertext shape is `<iv hex>:<encrypted hex>`; anything without
+ * a colon is treated as plaintext (transient form during write).
+ */
 const ENCRYPTION_KEY = process.env.BUILDER_ENCRYPTION_KEY || 'buildlish-builder-default-key-32ch'
 const IV_LENGTH = 16
+
+/**
+ * Best-effort dynamic import of the secrets vault. Returns null when the
+ * module is not loaded (legacy environments or unit tests).
+ */
+async function loadSecretsService(): Promise<any | null> {
+  try {
+    const mod = await import('@buildlish/module-secrets' as never).catch(() => null) as any
+    return mod?.SecretsService ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Conventional secret code for a provider row. Stable across renames as long
+ * as `code` is stable (which is the unique column on the model).
+ */
+function defaultSecretCode(providerCode: string): string {
+  return `builder.provider.${providerCode}.api_key`
+}
 
 @Model({
   tableName: 'builder_providers',
@@ -27,7 +55,23 @@ export class BuilderProvider extends BaseModel {
     },
 
     model: { type: 'string', length: 100, required: true },
+
+    // Legacy column — pre-secrets-vault rows still hold their AES-CBC
+    // ciphertext here. New rows migrate the value to the central SecretsService
+    // and leave this empty; the vault lookup happens via `secretCode`.
     apiKey: { type: 'text' },
+
+    // ── Centralised vault pointer (preferred path) ──
+    //   secretCode  : SecretsService lookup key (e.g. 'builder.provider.openai.api_key')
+    //   secretScope : which scope SecretsService.get() should use ('system'|'company'|'user'|'project')
+    secretCode: { type: 'string', length: 200 },
+    secretScope: {
+      type: 'enum',
+      enumName: 'builder_provider_secret_scope_enum',
+      enum: ['system', 'company', 'user', 'project', 'module'],
+      default: 'system'
+    },
+
     baseUrl: { type: 'url' },
     maxTokens: { type: 'integer', default: 4096 },
     temperature: { type: 'decimal', precision: 3, scale: 2, default: 0.7 },
@@ -80,30 +124,135 @@ export class BuilderProvider extends BaseModel {
 
   // ─── Lifecycle hooks ────────────────────────────────────────
 
+  /**
+   * On create: if a plaintext `apiKey` arrives, store it in the SecretsService
+   * vault instead of on the row. `secretCode` is filled in from the row's code
+   * (e.g. 'builder.provider.openai.api_key') and the `apiKey` column is cleared.
+   *
+   * When SecretsService is unavailable, falls back to the legacy AES-CBC
+   * encryption so existing flows keep working.
+   */
   protected static async beforeCreate<T>(data: Partial<T>): Promise<Partial<T>> {
-    if ((data as any).apiKey && !(data as any).apiKey.includes(':')) {
-      (data as any).apiKey = this.encryptValue((data as any).apiKey)
+    const d = data as any
+    if (d.apiKey && !String(d.apiKey).includes(':')) {
+      const code = d.secretCode || (d.code ? defaultSecretCode(d.code) : null)
+      const stored = code ? await this.storeInVault(code, String(d.apiKey), d.secretScope ?? 'system') : false
+      if (stored) {
+        d.secretCode = code
+        d.apiKey = null
+      } else {
+        d.apiKey = this.encryptValue(d.apiKey)
+      }
     }
     return data
   }
 
-  protected static async beforeUpdate<T>(_id: string, data: Partial<T>, _existing: T): Promise<Partial<T>> {
-    if ((data as any).apiKey && !(data as any).apiKey.includes(':')) {
-      (data as any).apiKey = this.encryptValue((data as any).apiKey)
+  protected static async beforeUpdate<T>(_id: string, data: Partial<T>, existing: T): Promise<Partial<T>> {
+    const d = data as any
+    if (d.apiKey && !String(d.apiKey).includes(':')) {
+      const code = d.secretCode || (existing as any)?.secretCode || (d.code ?? (existing as any)?.code ? defaultSecretCode(d.code ?? (existing as any).code) : null)
+      const stored = code ? await this.storeInVault(code, String(d.apiKey), d.secretScope ?? (existing as any)?.secretScope ?? 'system') : false
+      if (stored) {
+        d.secretCode = code
+        d.apiKey = null
+      } else {
+        d.apiKey = this.encryptValue(d.apiKey)
+      }
     }
     return data
+  }
+
+  /**
+   * Write a plaintext key into the central vault. Returns true when the vault
+   * is available and accepted the value, false otherwise.
+   */
+  private static async storeInVault(secretCode: string, plaintext: string, scope: string): Promise<boolean> {
+    const SecretsService = await loadSecretsService()
+    if (!SecretsService) return false
+    try {
+      await SecretsService.set(secretCode, plaintext, {
+        scope,
+        name: `Builder Provider: ${secretCode}`,
+        description: 'Auto-migrated from builder_providers.apiKey',
+        provider: 'builder',
+        secretType: 'api_key',
+        upsert: true,
+        asSystem: true,
+        moduleCode: 'builder',
+      })
+      return true
+    } catch (err) {
+      logger.warn(`BuilderProvider: vault write failed for ${secretCode}`, err)
+      return false
+    }
   }
 
   // ─── Business methods ───────────────────────────────────────
 
-  static async getDecryptedKey(id: string): Promise<string | null> {
+  /**
+   * Resolve the provider's API key. Resolution order:
+   *   1. Central SecretsService via `secretCode` (current path)
+   *   2. Legacy AES-CBC ciphertext in `apiKey` (pre-vault rows)
+   *   3. Raw `apiKey` value (literal — discouraged but preserved for tests)
+   *
+   * Pass a context (companyId / userId / projectId) to scope the vault lookup.
+   * Most callers want `getDecryptedKey(id)` without context — that resolves
+   * with `asSystem: true` for backward compatibility.
+   */
+  static async getDecryptedKey(
+    id: string,
+    ctx?: { companyId?: string; userId?: string; projectId?: string; isAdmin?: boolean }
+  ): Promise<string | null> {
     const record = await this.findById(id) as any
-    if (!record?.apiKey) return null
+    if (!record) return null
+
+    if (record.secretCode) {
+      const SecretsService = await loadSecretsService()
+      if (SecretsService) {
+        try {
+          const value = await SecretsService.get(record.secretCode, {
+            ...(ctx ?? {}),
+            moduleCode: 'builder',
+            asSystem: !ctx,
+            fallbackEnv: undefined,
+          })
+          if (value) return value
+        } catch (err) {
+          logger.warn(`BuilderProvider: vault read failed for ${record.secretCode}`, err)
+        }
+      }
+    }
+
+    if (!record.apiKey) return null
     try {
       return this.decryptValue(record.apiKey)
     } catch {
       return record.apiKey
     }
+  }
+
+  /**
+   * Migrate a row's legacy ciphertext into the SecretsService vault. Idempotent.
+   * Returns the secret code on success or null when nothing to migrate.
+   */
+  static async migrateToVault(id: string): Promise<string | null> {
+    const record = await this.findById(id) as any
+    if (!record) return null
+    if (record.secretCode && !record.apiKey) return record.secretCode
+
+    // Resolve plaintext from whichever path currently holds it
+    let plaintext: string | null = null
+    if (record.apiKey) {
+      try { plaintext = this.decryptValue(record.apiKey) } catch { plaintext = record.apiKey }
+    }
+    if (!plaintext) return null
+
+    const code = record.secretCode || defaultSecretCode(record.code)
+    const stored = await this.storeInVault(code, plaintext, record.secretScope ?? 'system')
+    if (!stored) return null
+
+    await this.update(id, { secretCode: code, apiKey: null })
+    return code
   }
 
   static async getDefaultProvider(): Promise<any> {
@@ -121,6 +270,30 @@ export class BuilderProvider extends BaseModel {
   }
 
   // ─── Server Actions ───────────────────────────────────────
+
+  /**
+   * Bulk-migrate every row's legacy ciphertext into the central vault.
+   * Idempotent — already-migrated rows are skipped. Returns counts.
+   */
+  static async actionMigrateAllToVault(ids: string[]) {
+    const targets = ids?.length ? ids : ((await this.findAll({ limit: 1000 })) as any[]).map((r) => r.id)
+    let migrated = 0, skipped = 0, failed = 0
+    for (const id of targets) {
+      try {
+        const code = await this.migrateToVault(id)
+        if (code) migrated++
+        else skipped++
+      } catch {
+        failed++
+      }
+    }
+    return {
+      effect: 'notification' as const,
+      type: migrated > 0 ? 'success' : 'info',
+      title: 'Vault migration',
+      message: `Migrated ${migrated}, skipped ${skipped}, failed ${failed} provider${targets.length === 1 ? '' : 's'}.`,
+    }
+  }
 
   static async actionTestConnection(ids: string[]) {
     const id = ids[0]
