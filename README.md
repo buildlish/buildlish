@@ -67,10 +67,10 @@ Themed login page — brand tokens are theme-kit driven, so re-skinning is a tok
 
 Recent additions across the framework and the built-in ERP modules:
 
-### Form UX (ERPNext-style chatter + sidebar)
+### Form UX — chatter + sidebar
 - **FormSidebar** — Links, Share, Metadata footer, ★ **Favourite**, ♥ **Follow** reaction buttons wired to real endpoints (`record_favourites`, `mail_followers`, `record_shares`), not local state.
 - **ChatterWidget** — inline **New Email** compose dialog; Activity timeline sourced from `audit_trails` instead of a hardcoded empty list.
-- **ActionToolbar** — ERPNext-style **prev/next record** chevrons; hidden until the caller threads sibling ids.
+- **ActionToolbar** — **prev/next record** chevrons on the form header; hidden until the caller threads sibling ids.
 - **Share flow** — email → user lookup → grant with `view / comment / edit` permission + optional expiry.
 
 ### Module lifecycle
@@ -283,43 +283,121 @@ pnpm buildlish dev --all
 ```text
 buildlish/
   packages/
-    core/                 # Framework core
+    core/                 # Framework core (auto CRUD, ORM, module loader, MCP, workflow)
       src/
         api/              #   REST API engine, handlers, middleware
         auth/             #   JWT, OAuth2, session management
         cache/            #   Redis caching layer
-        config/           #   Configuration management
         context/          #   Request context (tenant, locale, user)
         database/         #   ORM, multi-tenant, audit, soft delete
         domain/           #   Domain expression engine (filtering)
-        logger/           #   Structured logging
         mcp/              #   MCP server auto-generation
-        metrics/          #   Performance metrics
         model/            #   BaseModel, decorators, schema builder, DDL
-        module/           #   Module loader, discovery, validation
+        module/           #   Module loader, discovery, validation, AutoFixer
+        openapi/          #   OpenAPI 3.0 spec generation
         reporting/        #   PDF, Excel, template engine
         security/         #   RBAC, record rules, field security
-        service/          #   Service registry, gateway proxy
         storage/          #   File storage (local, S3)
         view/             #   View enrichment and validation
         workflow/         #   State machine engine
-    cli/                  # CLI tool (buildlish command)
-  modules/
-    base/                 # Foundation (users, companies, settings, permissions)
-    web/                  # React UI (view renderer, 36+ field widgets, layouts)
-    apps/                 # Module management and app launcher
-    mail/                 # Internal messaging and channels
-    notification/         # In-app notification system
-    notify/               # Multi-channel notifications (email, SMS, push)
-    cron/                 # Scheduled job runner
-    queue/                # Async job processing
-    audit/                # Audit trail and compliance
-    builder/              # AI-powered module builder
-    maker/                # Visual no-code app builder
-    website/              # Website builder (Next.js)
+    cli/                  # `buildlish` command (dev / db / user / module / mcp)
+    core-server/          # HTTP server runtime
+    core-openapi/         # Standalone OpenAPI helpers
+    core-tenant-router/   # Multi-tenant request routing
+
+  modules/                # ~70 first-class modules. A few callouts:
+
+    # Foundation / infrastructure
+    base/                 #   Users, companies, roles, permissions, settings
+    web/                  #   React UI — 14 view types, 36+ field widgets, ShellKit
+    apps/                 #   Module management + launcher
+    audit/                #   Audit trail + compliance
+    encryption/           #   Envelope encryption (KEK/DEK, AES-256-GCM)
+    presence/             #   Real-time presence + soft field locks
+    coediting/            #   OT / Yjs co-editing transport
+    quotas/               #   Tenant quotas + rate limiting
+    federation/           #   Cross-instance module federation
+    search/               #   Hybrid tsvector + pgvector search
+    openapi/              #   Per-module OpenAPI spec exposure
+
+    # Comms / collaboration
+    mail/                 #   Chatter, followers, RecordFavourite, RecordShare
+    notification/         #   In-app notifications
+    notify/               #   Multi-channel (email / SMS / push)
+    discuss/              #   Channels + threads
+    sms/                  #   SMS providers + delivery tracking
+    webhook/              #   Outbound webhook subscriptions + audit
+
+    # Runtime
+    queue/                #   Async job processing (idempotency, dependencies, backoff)
+    jobs/                 #   Scheduled job runner
+    cron/                 #   Cron expression scheduling
+    workflow/             #   Declarative state machines + parallel executor
+
+    # AI
+    ai/                   #   Skills, agents, policies, runs — pluggable LLMs
+    builder/              #   AI Module Builder (describe an app in English)
+    maker/                #   Visual no-code app builder
+    composio/             #   Composio integration bridge
+    browser/              #   Browser-agent sessions + action logs
+
+    # Business apps (out of the box)
+    contacts/             #   Universal contact / partner directory
+    products/             #   Product catalog + pricelists
+    projects/             #   Project + task management
+    crm/                  #   Pipelines, leads, opportunities
+    marketing/            #   Campaigns + attribution
+    documents/            #   Doc requests, sharing, extraction
+    esign/                #   E-signature workflows
+    knowledge/            #   Wiki / KB
+    bookings/             #   Appointments + resources
+    loyalty/              #   Programs, tiers, redemptions
+    membership/           #   Recurring memberships
+    fsm/                  #   Field service management
+    maintenance/          #   Equipment + preventive maintenance
+    events/               #   Event management + ticketing
+    survey/               #   NPS + questionnaires
+    forum/                #   Community forum
+    helpdesk/             #   Support tickets
+    livechat/             #   Live chat with bots + routing
+    rental/               #   Rental orders + fleet
+    pos/                  #   Point of sale
+    commerce/             #   Carts, promotions, gift cards, returns
+    monitor/              #   Uptime + SEO + logs
+    reporting/            #   Cross-model dashboards
+    automations/          #   No-code trigger/action rules
+    onboarding/           #   User tours + first-run setup
+    portal/               #   Customer portal
+    gdpr/                 #   DSAR, consent, breach log
+
+    # Umbrella modules with flat submodules underneath
+    finance/              #   → 25 submodules: accounting core + 20 accounting-*
+                          #     (assets, banking, budgets, cashflow, close,
+                          #     consolidation, e-invoicing, expense, FX, inbox,
+                          #     lease, multi-book, payments-gateway, provisions,
+                          #     recurring, revenue, tax-returns …)
+    hrms/                 #   → 24 submodules: employees, attendance, leaves,
+                          #     payroll, benefits, compensation, recruitment,
+                          #     onboarding, lifecycle, talent_review, learning,
+                          #     performance, engagement, checkins, timesheets,
+                          #     expenses, loans, assets, documents, cases,
+                          #     analytics, contractors, retention, totalrewards
+    operations/           #   → 10 submodules: sales, purchase, inventory,
+                          #     manufacturing, quality, shipping, fleet, utm,
+                          #     products, sales_commission
+
   sdks/
     python/               # Python SDK for Buildlish API
     go/                   # Go SDK for Buildlish API
+
+  services/               # Standalone microservices (opt-in)
+  scripts/                # Repo-wide maintenance scripts
+  docs/                   # Documentation + screenshots
+    screenshots/          #   README gallery images
+
+  # NOT in the OSS repo (gitignored):
+  # - modules/website/    # Marketing site (proprietary)
+  # - platfrom/           # Hosted-platform components (proprietary)
 ```
 
 ---

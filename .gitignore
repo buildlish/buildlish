@@ -75,3 +75,7 @@ Thumbs.db
 !.yarn/versions
 # embedded sibling repo (not a submodule)
 twenty/
+
+# Private customer scaffolds
+.claude/ueeda/
+UEEDA_PLAN.md
