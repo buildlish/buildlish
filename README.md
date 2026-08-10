@@ -26,7 +26,37 @@
 
 ## Screenshots
 
-> _Coming soon — see the [`docs/screenshots/`](docs/screenshots/) directory._
+![Sign-in](docs/screenshots/login.png)
+
+> More dashboard screenshots coming — see [`docs/screenshots/`](docs/screenshots/).
+
+---
+
+## What's New
+
+Recent additions across the framework and the built-in ERP modules:
+
+### Form UX (ERPNext-style chatter + sidebar)
+- **FormSidebar** — Links, Share, Metadata footer, ★ **Favourite**, ♥ **Follow** reaction buttons wired to real endpoints (`record_favourites`, `mail_followers`, `record_shares`), not local state.
+- **ChatterWidget** — inline **New Email** compose dialog; Activity timeline sourced from `audit_trails` instead of a hardcoded empty list.
+- **ActionToolbar** — ERPNext-style **prev/next record** chevrons; hidden until the caller threads sibling ids.
+- **Share flow** — email → user lookup → grant with `view / comment / edit` permission + optional expiry.
+
+### Module lifecycle
+- **AutoFixer** (`packages/core/src/module/validation/AutoFixer.ts`) — deterministic corrections for common view issues: many2one `relation` inference from naming convention, `reference:` → `relation:` rename, edit-distance-1 table typo repair. Opt in with `BUILDLISH_VALIDATE_AUTOFIX=1`.
+- **ModuleLoader** — `installModule` / `upgradeModule` / `uninstallModule` now normalise `@name` → `name` codes automatically; sync-then-seed ordering fixed so freshly-installed modules no longer land with `app_id=NULL` menus.
+- **`warmModelsFromDisk`** — validation preloads a module's `models/*.model.ts` so views/menus for non-installed modules validate without false "Model X not found" errors.
+
+### New models (in `modules/mail/`)
+- **RecordFavourite** — polymorphic `(user, model, record_id)` bookmark backing the ★ button.
+- **RecordShare** — polymorphic per-record grant `(model, record_id, shared_with_user_id, permission, expires_at)`.
+
+### App launcher / navigation
+- Bento **category tiles** and drill views now include dotted-code submodules (`hrms.*`, `operations.*`, `finance.*`) — first-class apps that were being silently filtered out.
+
+### Reliability fixes
+- Menu backfill helper — recursive-CTE SQL that reconstructs `app_id` for orphan menus by tracing each subtree to its owning module.
+- Auto-CRUD `/api/data/{table}` now works out of the box for the new reaction tables; hot-registered on ESM decorator side-effects.
 
 ---
 
@@ -773,20 +803,133 @@ definition: {
 
 ## API Reference
 
-### Auto-Generated Endpoints
+Every model exposes **eight** distinct API surfaces — pick whichever matches the caller. All of them are generated from the same schema, so a change in one place propagates everywhere.
 
-For every model, the framework generates:
+| # | Surface | Path / protocol | Use case |
+|---|---------|----------------|----------|
+| 1 | **REST v1 (auto CRUD)** | `GET/POST/PUT/DELETE /api/v1/{table}` | HTTP clients, curl, mobile apps |
+| 2 | **Data API (Odoo-style)** | `GET/POST/PUT/DELETE /api/data/{table}?domain=...` | Domain-filtered reads, the built-in React UI |
+| 3 | **JSON-RPC** | `POST /api/jsonrpc` (11 methods) | Batch calls, legacy Odoo clients |
+| 4 | **WebSocket events** | `ws://host/ws` | Real-time list/form/chatter updates |
+| 5 | **MCP server** | stdio + HTTP | AI agents (Claude, GPT, Cursor) — every model becomes a tool |
+| 6 | **OpenAPI 3.0 spec** | `GET /api/openapi.json` | Client codegen (TypeScript, Python, Go, Swift, …) |
+| 7 | **GraphQL (opt-in)** | `POST /graphql` | Nested queries, mobile screens |
+| 8 | **Chatter / Reactions / Files** | dedicated endpoints below | Comments, followers, attachments, audit trails |
+
+### 1. REST v1 — auto-generated CRUD
+
+For every model:
 
 ```text
 GET    /api/v1/{table_name}              # List with pagination
-GET    /api/v1/{table_name}/:id          # Get single record
+GET    /api/v1/{table_name}/:id          # Get single record (FK-expanded)
 POST   /api/v1/{table_name}              # Create record
 PUT    /api/v1/{table_name}/:id          # Update record
-DELETE /api/v1/{table_name}/:id          # Delete record
-POST   /api/v1/{table_name}/search       # Advanced search
-POST   /api/v1/{table_name}/action/:name # Execute server action
-GET    /api/v1/{table_name}/aggregate    # Aggregation queries
-POST   /api/v1/{table_name}/batch        # Batch operations
+DELETE /api/v1/{table_name}/:id          # Delete record (soft when audit enabled)
+POST   /api/v1/{table_name}/search       # Advanced search + boolean filter groups
+POST   /api/v1/{table_name}/action/:name # Execute a declared server action
+GET    /api/v1/{table_name}/aggregate    # count / sum / avg / min / max group-by
+POST   /api/v1/{table_name}/batch        # Bulk create / update / delete
+POST   /api/v1/{table_name}/import       # CSV / JSON import with dry-run
+GET    /api/v1/{table_name}/export       # CSV / JSON / Excel export
+```
+
+### 2. Data API — domain-filtered reads
+
+Odoo-style domain expressions over the same models. Powers the built-in list/form UIs.
+
+```text
+GET  /api/data/{table}?domain=[["status","=","active"],["price",">",100]]
+GET  /api/data/{table}/:id
+POST /api/data/{table}
+PUT  /api/data/{table}/:id
+DELETE /api/data/{table}/:id
+```
+
+### 3. JSON-RPC — batch + legacy
+
+```text
+POST /api/jsonrpc
+{
+  "jsonrpc": "2.0",
+  "method": "call",
+  "params": { "model": "products", "method": "search_read",
+              "args": [[["status","=","active"]], ["id","name","price"]] },
+  "id": 1
+}
+```
+
+### 4. WebSocket — real-time updates
+
+```text
+ws://host/ws
+→ subscribe:  { "op": "sub", "channel": "products" }
+← event:      { "channel": "products", "type": "create|update|delete", "record": {...} }
+```
+
+Chatter subscribes to per-record channels for live comments + reactions; list views refresh rows on `create|update|delete`.
+
+### 5. MCP server — AI-accessible
+
+Every model becomes an MCP **resource** (readable) and generates MCP **tools** (create/read/update/delete/search/action). A live boot exposes **~250 tools + 47 resources + prompts** across all installed modules. Works with Claude Desktop, Claude Code, Cursor, and any MCP-compatible client. Ships stdio, HTTP, and SSE transports.
+
+```text
+Endpoint:  http(s)://host/mcp        # SSE + HTTP for remote clients
+CLI:       pnpm buildlish mcp        # stdio for Claude Desktop config
+
+Tools per model:
+  {table}.list      {table}.get       {table}.create    {table}.update
+  {table}.delete    {table}.search    {table}.action.{name}
+
+Plus an AI Composer at POST /api/ai/compose (12 tools exposed to the LLM
+by default — cross-model orchestration).
+```
+
+### 6. OpenAPI 3.0 — client codegen
+
+```text
+GET /api/openapi.json        # Full spec of every module's endpoints
+GET /api/openapi/{module}    # Per-module spec
+```
+
+Point `openapi-generator`, `swagger-codegen`, or `orval` at it to generate typed clients in any language.
+
+### 7. GraphQL (opt-in module)
+
+Install `modules/graphql` and every model is auto-registered as a GraphQL type with queries + mutations. Domain filters and FK expansion carry over.
+
+### 8. Chatter / Reactions / Files / Audit
+
+```text
+GET  /api/chatter/{model}/:recordId              # Unified timeline (messages + audit)
+POST /api/data/mail_messages                      # Post note or email
+POST /api/data/mail_followers                     # Follow (♥)
+POST /api/data/record_favourites                  # Favourite (★)
+POST /api/data/record_shares                      # Share record with a user
+GET  /api/data/audit_trails?domain=[...]          # Filter the audit log
+
+POST /api/v1/attachments/upload                   # multipart upload → signed URL
+GET  /api/v1/attachments/:id/url                  # fresh signed download URL
+```
+
+### Auth
+
+```text
+POST /api/auth/login      { username, password, rememberMe? } → { token, refreshToken, user }
+POST /api/auth/refresh    { refreshToken } → { token }
+POST /api/auth/logout
+GET  /api/auth/me         # current user profile
+GET  /api/auth/setup      # first-boot admin bootstrap
+```
+
+OAuth2 authorization-code flow is available via the `oauth` module for third-party integrations.
+
+### Health + Ops
+
+```text
+GET  /api/health          # liveness
+GET  /api/ready           # readiness (DB + migrations)
+GET  /metrics             # Prometheus scrape (with monitor module)
 ```
 
 ### Query Parameters
