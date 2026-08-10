@@ -26,9 +26,40 @@
 
 ## Screenshots
 
-![Sign-in](docs/screenshots/login.png)
+### Workspace — bento launcher
+Everything an admin does starts here. Categories are auto-derived from installed modules; each tile drills into that category's apps.
 
-> More dashboard screenshots coming — see [`docs/screenshots/`](docs/screenshots/).
+![Workspace](docs/screenshots/home.png)
+
+### Contacts app — full ERP shell
+Icon rail on the left, per-app menu sidebar, breadcrumbed workbench, list view with sort / group-by / filter / advanced search / pagination. Every model gets this shell for free.
+
+![Contacts app](docs/screenshots/contacts-app.png)
+
+### AI Module Builder — describe an app in English
+Ships in every install. Uses the LLM of your choice (Claude Sonnet 4 by default) plus the MCP tools your platform exposes to scaffold models, views, menus, and workflows end-to-end.
+
+![AI Module Builder](docs/screenshots/ai-builder.png)
+
+### Settings — the depth of the platform
+Just one of the built-in system apps. Jobs, Queue, Webhooks, Subscriptions, Notifications, Master Data, Workflows, Templates, Executions, Approvals, Audit Trail — all first-class, all auto-CRUD'd.
+
+![Settings app](docs/screenshots/settings.png)
+
+### Command palette + Ask Yahya
+`⌘K` opens both the palette and the AI assistant. The assistant reads through the same MCP tools your integrations expose, so it can actually query, mutate, and orchestrate.
+
+![Command palette + AI assistant](docs/screenshots/command-palette.png)
+
+### System & Tools — one of the auto-generated category groups
+Workflow, Webhook, AI Builder, Audit & Compliance, UI Customization, Federation, Personas, Settings — each one an installable app, each one a peer of the rest.
+
+![System & Tools](docs/screenshots/system-tools.png)
+
+### Sign-in
+Themed login page — brand tokens are theme-kit driven, so re-skinning is a token swap.
+
+![Sign-in](docs/screenshots/login.png)
 
 ---
 
