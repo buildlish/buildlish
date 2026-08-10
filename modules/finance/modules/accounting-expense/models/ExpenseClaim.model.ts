@@ -71,7 +71,7 @@ export class ExpenseClaim extends BaseModel {
     relatedBillId: { type: 'uuid', reference: { table: 'acc_invoices', field: 'id', onDelete: 'SET NULL' } },                  // some orgs route via a vendor bill
 
     // ─── Multi-dim ──────────────────────────────────────────────────
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     projectId: { type: 'uuid', reference: { table: 'projects', field: 'id', onDelete: 'SET NULL' } },
     branchId: { type: 'uuid', reference: { table: 'branches', field: 'id', onDelete: 'SET NULL' } },
     analyticAccountId: { type: 'uuid', reference: { table: 'acc_analytic_accounts', field: 'id', onDelete: 'SET NULL' } },

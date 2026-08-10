@@ -47,7 +47,7 @@ export class AssetEvent extends BaseModel {
     // ─── Counterparty / context ─────────────────────────────────────
     counterpartyId: { type: 'uuid', reference: { table: 'contacts', field: 'id', onDelete: 'SET NULL' } },        // buyer on disposal, etc.
     newCustodianUserId: { type: 'uuid', reference: { table: 'users', field: 'id', onDelete: 'SET NULL' } },
-    newDepartmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    newDepartmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     newLocationLabel: { type: 'string', length: 200 },
 
     initiatedById: { type: 'uuid', reference: { table: 'users', field: 'id', onDelete: 'SET NULL' } },

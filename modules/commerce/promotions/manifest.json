@@ -1,0 +1,18 @@
+{
+  "name": "Promotions",
+  "code": "commerce.promotions",
+  "version": "1.0.0",
+  "description": "Discount engine — coupon codes, automatic promotions, BOGO, volume discounts. Rules are stored data so merchants edit without code; engine resolves them at cart-apply time. Idempotent: re-applying the same code is a no-op.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "PromotionsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "commerce.cart"],
+  "models": [
+    "commerce_promotions",
+    "commerce_promotion_rules",
+    "commerce_promotion_uses"
+  ]
+}

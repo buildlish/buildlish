@@ -1,0 +1,30 @@
+{
+  "name": "Timesheets",
+  "code": "timesheets",
+  "version": "1.0.0",
+  "description": "Project time tracking — projects, tasks, weekly entries, submissions, billable/non-billable split, GL cost allocation. Includes agentic auto-fill from calendar + past patterns, anomaly detection, and description-based project categorisation.",
+  "category": "Human Resources",
+  "system": false,
+  "application": true,
+  "moduleClass": "TimesheetsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "ai"
+  ],
+  "models": [
+    "hr_timesheet_projects",
+    "hr_timesheet_tasks",
+    "hr_timesheet_entries",
+    "hr_timesheets",
+    "hr_timesheet_policies"
+  ],
+  "app": {
+    "icon": "timer",
+    "color": "#0891b2",
+    "sequence": 220,
+    "category": "Human Resources",
+    "description": "Project time tracking with AI autofill + anomaly detection"
+  }
+}

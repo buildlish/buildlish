@@ -126,7 +126,53 @@ export class ApprovalEngine {
     // Notify assignees (best effort)
     this.notify(resolvedAssignees, row.id, args.subjectDisplay).catch(() => {})
 
+    // Schedule the escalation tick as a durable queue job. Survives
+    // gateway restarts (unlike the 30s in-process poller in
+    // WorkflowScheduler — that poller stays as a safety net for old
+    // rows / DLQ events). Idempotent on the approval id so a re-run
+    // of `request()` for the same row doesn't double-schedule.
+    if (args.dueAt) {
+      this.scheduleEscalationJob(row.id, args.dueAt).catch((err: any) =>
+        logger.warn(`[ApprovalEngine] escalation enqueue skipped for ${row.id}: ${err?.message || err}`)
+      )
+    }
+
     return { id: row.id, assigneeUserIds: resolvedAssignees }
+  }
+
+  /**
+   * Enqueue a durable escalation tick. Lives in queue_jobs so it
+   * survives gateway restarts and runs on whichever worker picks it
+   * up. Idempotency key = `approval:escalate:${approvalId}` so a
+   * second `request()` call for the same row is a no-op.
+   *
+   * The handler is registered by WorkflowModule.initialize() against
+   * jobType='workflow_escalation' and calls back into
+   * `escalateApproval(approvalId)`.
+   */
+  private static async scheduleEscalationJob(approvalId: string, dueAt: string): Promise<void> {
+    try {
+      const { QueueProcessor } = await import('@buildlish/module-queue')
+      await QueueProcessor.enqueue({
+        name: `Escalate approval ${approvalId}`,
+        jobType: 'workflow_escalation',
+        payload: { approvalId },
+        queue: 'workflow',
+        priority: 20,
+        scheduledAt: new Date(dueAt).toISOString(),
+        idempotencyKey: `approval:escalate:${approvalId}`,
+        idempotencyWindowSec: 60 * 60 * 24 * 30, // 30 days — covers the longest realistic SLA
+        maxAttempts: 3,
+        backoffStrategy: 'exponential',
+        module: 'workflow',
+        referenceModel: 'workflow_approvals',
+        referenceId: approvalId,
+      })
+    } catch (err: any) {
+      // Queue module isn't installed or hasn't loaded yet — the
+      // WorkflowScheduler 30s poller will catch the escalation later.
+      logger.debug(`[ApprovalEngine] queue unavailable for ${approvalId}: ${err?.message || err}`)
+    }
   }
 
   static async decide(approvalId: string, args: DecideArgs): Promise<{ status: string; final: boolean }> {
@@ -226,12 +272,16 @@ export class ApprovalEngine {
 
   /**
    * Periodic sweep — escalate approvals past their due date.
-   * Called by WorkflowScheduler tick.
+   * Called by WorkflowScheduler tick AS A SAFETY NET. The primary
+   * escalation path is the durable queue job enqueued by `request()`
+   * at the same `dueAt`; this sweep catches any approvals whose job
+   * was lost (older rows pre-queue-integration, manual DB inserts,
+   * or job DLQ events).
    */
   static async escalateOverdue(): Promise<{ escalated: number }> {
     const { db } = await import('@buildlish/core')
     const rows: any[] = await db.getMany<any>(
-      `SELECT id, "assigneeuserids", "subjectmodel", "subjectid", "executionid", "workflownodeid"
+      `SELECT id
        FROM workflow_approvals
        WHERE decision = 'pending'
          AND dueat IS NOT NULL
@@ -242,32 +292,51 @@ export class ApprovalEngine {
 
     let n = 0
     for (const r of rows) {
-      try {
-        // Escalate to first manager up the chain of the first assignee
-        const escalate = await this.findEscalationTarget(r.assigneeuserids)
-        if (!escalate) continue
-
-        const { WorkflowApproval } = await import('../models/WorkflowApproval.model')
-        const newAssignees = Array.from(new Set([...(r.assigneeuserids || []), escalate]))
-        await WorkflowApproval.update(r.id, {
-          assigneeUserIds: newAssignees,
-          escalatedAt: new Date().toISOString(),
-          escalatedToUserId: escalate,
-        })
-        await AuditLogger.log({
-          eventType: 'approval_escalated',
-          subjectModel: r.subjectmodel,
-          subjectId: r.subjectid,
-          executionId: r.executionid,
-          nodeId: r.workflownodeid,
-          payload: { approvalId: r.id, escalatedTo: escalate },
-        })
-        n++
-      } catch (err: any) {
-        logger.warn(`[ApprovalEngine] escalation failed for ${r.id}: ${err.message}`)
-      }
+      const ok = await this.escalateApproval(r.id).catch((err) => {
+        logger.warn(`[ApprovalEngine] sweep escalation failed for ${r.id}: ${err?.message || err}`)
+        return false
+      })
+      if (ok) n++
     }
     return { escalated: n }
+  }
+
+  /**
+   * Escalate a single approval row. Used by both the sweep above
+   * AND by the queue-job handler (`workflow_escalation` job type).
+   * Idempotent: a row that has already escalated short-circuits with
+   * `false` so a re-fired job doesn't double-add the escalation
+   * target or write a second audit event.
+   */
+  static async escalateApproval(approvalId: string): Promise<boolean> {
+    const { WorkflowApproval } = await import('../models/WorkflowApproval.model')
+    const r: any = await WorkflowApproval.findById(approvalId)
+    if (!r) return false
+    if (r.decision !== 'pending') return false   // already resolved — nothing to escalate
+    if (r.escalatedAt) return false              // already escalated — idempotency guard
+    if (r.dueAt && new Date(r.dueAt).getTime() > Date.now()) return false  // not yet due
+
+    const assignees: string[] = Array.isArray(r.assigneeUserIds) ? r.assigneeUserIds : []
+    const escalate = await this.findEscalationTarget(assignees)
+    if (!escalate) return false
+
+    const newAssignees = Array.from(new Set([...assignees, escalate]))
+    await WorkflowApproval.update(r.id, {
+      assigneeUserIds: newAssignees,
+      escalatedAt: new Date().toISOString(),
+      escalatedToUserId: escalate,
+    })
+    await AuditLogger.log({
+      eventType: 'approval_escalated',
+      subjectModel: r.subjectModel,
+      subjectId: r.subjectId,
+      executionId: r.executionId,
+      nodeId: r.workflowNodeId,
+      payload: { approvalId: r.id, escalatedTo: escalate },
+    })
+    // Best-effort notify of the new assignee.
+    this.notify([escalate], r.id, r.subjectDisplay).catch(() => {})
+    return true
   }
 
   // ─────────────────────────────────────────────────────────────────

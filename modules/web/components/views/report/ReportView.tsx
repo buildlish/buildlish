@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '../shared/EmptyState'
 import {
   Select,
   SelectContent,
@@ -345,9 +346,7 @@ export const ReportView: React.FC<ReportViewProps> = ({ definition, token }) => 
         <Card>
           <CardContent className="p-0">
             {result.rows.length === 0 ? (
-              <div className="py-16 text-center">
-                <p className="text-muted-foreground text-sm">{t('base.report.no_data')}</p>
-              </div>
+              <EmptyState type="no_data" />
             ) : (
               <div className="overflow-auto">
                 <Table>

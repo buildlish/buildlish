@@ -289,7 +289,22 @@ export class WorkflowExecutor {
   }
 
   /**
-   * Execute the DAG — topological sort + sequential node execution with branching.
+   * Execute the DAG — Kahn's algorithm with **parallel layer execution**.
+   *
+   * The previous implementation built a topological order then walked
+   * it sequentially. That serialised independent branches: a "send
+   * email + post to slack + update CRM" fan-out from a single node
+   * ran them one at a time even though none of them blocked the
+   * others. The new scheduler maintains a ready-queue, runs every
+   * ready node concurrently (capped at `MAX_PARALLEL`), and decrements
+   * dependents' in-degree as each finishes. Conditional routing
+   * (output.routeTo + sourceHandle) still applies — branches whose
+   * handle doesn't match are pruned by `markBranchSkipped` and their
+   * descendants resolve via the "all parents skipped" check below.
+   *
+   * Why a cap: a branch that fans out to 50 HTTP-request nodes
+   * shouldn't try to open 50 sockets at once. 8 is a reasonable
+   * default; configurable per-execution via `options.maxParallel`.
    */
   private static async runDAG(
     def: WorkflowDef,
@@ -320,32 +335,26 @@ export class WorkflowExecutor {
       inEdges.get(edge.target)?.push(edge)
     }
 
-    // Topological sort (Kahn's algorithm)
-    const sorted: string[] = []
-    const queue: string[] = []
+    // Live in-degree map — drained by the scheduler as nodes finish.
+    // A separate copy from the static one above so we can re-walk for
+    // recovery if needed.
+    const liveInDegree = new Map(inDegree)
 
-    for (const [nodeId, degree] of inDegree) {
-      if (degree === 0) queue.push(nodeId)
-    }
-
-    while (queue.length > 0) {
-      const nodeId = queue.shift()!
-      sorted.push(nodeId)
-
-      for (const edge of (outEdges.get(nodeId) || [])) {
-        const newDegree = (inDegree.get(edge.target) || 0) - 1
-        inDegree.set(edge.target, newDegree)
-        if (newDegree === 0) queue.push(edge.target)
-      }
-    }
-
-    // Execute nodes in topological order. Pre-seed nodeOutputs from
+    // Execute nodes in dependency order. Pre-seed nodeOutputs from
     // any resumed state so we don't re-run nodes that already
     // completed in a prior process.
     const nodeOutputs = new Map<string, NodeOutput>()
     for (const [nodeId, output] of resumeFrom) nodeOutputs.set(nodeId, output)
     const skippedNodes = new Set<string>()
     const nodeMap = new Map(def.nodes.map(n => [n.id, n]))
+
+    // Pre-decrement in-degree for any resumed nodes so their
+    // dependents become eligible immediately.
+    for (const nodeId of resumeFrom.keys()) {
+      for (const edge of (outEdges.get(nodeId) || [])) {
+        liveInDegree.set(edge.target, (liveInDegree.get(edge.target) || 0) - 1)
+      }
+    }
 
     const expressionEngine = new ExpressionEngine(nodeOutputs, inputData, { executionId })
 
@@ -362,63 +371,104 @@ export class WorkflowExecutor {
       workflowCode: identity.workflowCode || null,
     }
 
-    let lastOutput: NodeOutput | null = null
+    // Wrapped so TypeScript's control-flow analysis doesn't narrow
+    // `lastOutput` to `null` (the only assignment it sees from the
+    // outer scope; the `settleNode` closure mutates it but TS treats
+    // those writes as opaque). Returning the wrapper field gives back
+    // the right type at the end of the function.
+    const state: { lastOutput: NodeOutput | null } = { lastOutput: null }
+    let firstError: any = null
 
-    for (const nodeId of sorted) {
+    // Parallel ready-queue scheduler — see method header. The maxParallel
+    // cap is intentionally local + small; nodes that need higher
+    // concurrency should batch internally (e.g. ModelCrudNode bulk).
+    const MAX_PARALLEL = 8
+    const ready: string[] = []
+    const inFlight = new Set<Promise<void>>()
+
+    // Seed ready-queue with every node that already has no
+    // outstanding dependencies (true sources OR resumed nodes whose
+    // descendants are now eligible).
+    for (const [nodeId, degree] of liveInDegree) {
+      if (degree <= 0 && !nodeOutputs.has(nodeId)) ready.push(nodeId)
+    }
+
+    /** Mark this node as done — record its output, decrement
+     *  dependents' in-degree, push newly-ready ones into the queue.
+     *  Handles conditional routing by skipping non-matching branches
+     *  AND decrementing their dependents (which already counted them
+     *  as parents in the original in-degree map). */
+    const settleNode = (nodeId: string, output: NodeOutput | null) => {
+      if (output) {
+        nodeOutputs.set(nodeId, output)
+        state.lastOutput = output
+        // Conditional routing — prune branches whose sourceHandle
+        // doesn't match. The pruned downstreams have their in-degree
+        // decremented so their `allParentsSkipped` siblings can still
+        // run (or, if all their parents are skipped, they themselves
+        // get added to ready as skip-markers).
+        if (output.routeTo !== undefined) {
+          for (const edge of outEdges.get(nodeId) || []) {
+            if (edge.sourceHandle && edge.sourceHandle !== output.routeTo) {
+              this.markBranchSkipped(edge.target, outEdges, inEdges, skippedNodes)
+            }
+          }
+        }
+      }
+      for (const edge of outEdges.get(nodeId) || []) {
+        const next = (liveInDegree.get(edge.target) || 0) - 1
+        liveInDegree.set(edge.target, next)
+        if (next <= 0 && !nodeOutputs.has(edge.target)) ready.push(edge.target)
+      }
+    }
+
+    /** Run one node end-to-end (skip / cached / live). Returns when
+     *  the node has been settled into nodeOutputs (or skipped). */
+    const runOne = async (nodeId: string): Promise<void> => {
       const nodeDef = nodeMap.get(nodeId)
-      if (!nodeDef) continue
+      if (!nodeDef) return
 
       // Resume short-circuit: this node already succeeded in a prior
-      // attempt (we crashed/restarted after it ran). Use the cached
-      // output, skip re-execution. Same effect downstream because
-      // dependents read from nodeOutputs.
+      // attempt. Skip execution; just settle so its dependents
+      // become eligible.
       if (nodeOutputs.has(nodeId) && !skippedNodes.has(nodeId)) {
-        lastOutput = nodeOutputs.get(nodeId) || null
-        continue
+        settleNode(nodeId, nodeOutputs.get(nodeId) || null)
+        return
       }
 
-      // Check if this node should be skipped (branch not taken)
+      // Pre-pruned by routeTo of an ancestor.
       if (skippedNodes.has(nodeId)) {
         await WorkflowNodeExecution.create({
-          executionId,
-          nodeId,
-          nodeName: nodeDef.name,
-          nodeType: nodeDef.type,
+          executionId, nodeId,
+          nodeName: nodeDef.name, nodeType: nodeDef.type,
           status: 'skipped',
           startedAt: new Date().toISOString(),
           completedAt: new Date().toISOString(),
           duration: 0,
-        })
-        continue
+        }).catch(() => {})
+        settleNode(nodeId, null)
+        return
       }
 
-      // Check if all parent branches have been skipped
+      // All parent edges originated from skipped nodes — implicit skip.
       const parentEdges = inEdges.get(nodeId) || []
-      if (parentEdges.length > 0) {
-        const allParentsSkipped = parentEdges.every(e => skippedNodes.has(e.source))
-        if (allParentsSkipped) {
-          skippedNodes.add(nodeId)
-          continue
-        }
+      if (parentEdges.length > 0 && parentEdges.every((e) => skippedNodes.has(e.source))) {
+        skippedNodes.add(nodeId)
+        settleNode(nodeId, null)
+        return
       }
 
-      // Collect input from parent nodes
       const input = this.collectInput(nodeId, parentEdges, nodeOutputs, inputData)
-
-      // Resolve expressions in parameters. Inject `__nodeId` so
-      // approval / ask-user nodes can correlate the row on resume.
       const resolvedParams = {
         ...expressionEngine.resolve(nodeDef.parameters || {}),
         __nodeId: nodeId,
       }
 
-      // Get node implementation
       const nodeImpl = NodeRegistry.get(nodeDef.type)
       if (!nodeImpl) {
         throw Object.assign(new Error(`Unknown node type: ${nodeDef.type}`), { nodeId })
       }
 
-      // Execute with retry/error handling
       const settings = nodeDef.settings || {}
       const maxAttempts = settings.retryOnFail ? (settings.maxRetries || 3) : 1
       let lastError: Error | null = null
@@ -426,21 +476,15 @@ export class WorkflowExecutor {
 
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const nodeExecStart = Date.now()
-
         try {
-          const nodeExec = await WorkflowNodeExecution.create<any>({
-            executionId,
-            nodeId,
-            nodeName: nodeDef.name,
-            nodeType: nodeDef.type,
-            status: 'running',
-            inputData: input,
+          const nodeExec: any = await WorkflowNodeExecution.create({
+            executionId, nodeId,
+            nodeName: nodeDef.name, nodeType: nodeDef.type,
+            status: 'running', inputData: input,
             startedAt: new Date().toISOString(),
-            attempt,
-            maxAttempts,
+            attempt, maxAttempts,
           })
 
-          // Execute with timeout
           const timeout = settings.timeout || 30_000
           output = await Promise.race([
             nodeImpl.execute(input, resolvedParams, context),
@@ -450,97 +494,104 @@ export class WorkflowExecutor {
           ])
 
           const duration = Date.now() - nodeExecStart
-
           await WorkflowNodeExecution.update(nodeExec.id, {
-            status: 'success',
-            outputData: output,
-            completedAt: new Date().toISOString(),
-            duration,
+            status: 'success', outputData: output,
+            completedAt: new Date().toISOString(), duration,
           })
-
           lastError = null
-          break // Success — exit retry loop
+          break
         } catch (err: any) {
           lastError = err
-
-          // Wait marker — node parked the execution. Don't retry, don't
-          // log as failed; just propagate so the outer execute() sees
-          // status='waiting' (already set by the node before throw).
-          if (err?.isWait) {
-            throw Object.assign(err, { nodeId })
-          }
-
+          // Wait marker — node parked the execution. Surface as a
+          // terminal throw so the outer execute() handles status.
+          if (err?.isWait) throw Object.assign(err, { nodeId })
           const duration = Date.now() - nodeExecStart
-
-          // Update node execution as failed
           await WorkflowNodeExecution.create({
-            executionId,
-            nodeId,
-            nodeName: nodeDef.name,
-            nodeType: nodeDef.type,
-            status: 'failed',
-            inputData: input,
+            executionId, nodeId,
+            nodeName: nodeDef.name, nodeType: nodeDef.type,
+            status: 'failed', inputData: input,
             errorMessage: err.message,
             startedAt: new Date().toISOString(),
             completedAt: new Date().toISOString(),
-            duration,
-            attempt,
-            maxAttempts,
+            duration, attempt, maxAttempts,
           }).catch(() => {})
-
           if (attempt < maxAttempts) {
             const delay = settings.retryDelay || 1000 * attempt
-            await new Promise(r => setTimeout(r, delay))
+            await new Promise((r) => setTimeout(r, delay))
           }
         }
       }
 
-      // Handle failure
       if (lastError && !output) {
         if (settings.continueOnFail) {
-          // Pass error info as output so downstream can inspect
-          output = {
-            items: [{ error: lastError.message, errorNode: nodeId }],
-            metadata: { hasError: true },
-          }
+          output = { items: [{ error: lastError.message, errorNode: nodeId }], metadata: { hasError: true } }
         } else {
           throw Object.assign(lastError, { nodeId })
         }
       }
+      settleNode(nodeId, output)
+    }
 
-      if (output) {
-        nodeOutputs.set(nodeId, output)
-        lastOutput = output
-
-        // Handle branching: if output.routeTo is set, skip non-matching branches
-        if (output.routeTo !== undefined) {
-          const edges = outEdges.get(nodeId) || []
-          for (const edge of edges) {
-            if (edge.sourceHandle && edge.sourceHandle !== output.routeTo) {
-              // Mark this branch's downstream nodes as skipped
-              this.markBranchSkipped(edge.target, outEdges, skippedNodes)
-            }
-          }
-        }
+    // Main scheduler loop — pump ready nodes into in-flight up to the
+    // cap, then await the next completion and refill. Exits when both
+    // queues are empty.
+    while (ready.length > 0 || inFlight.size > 0) {
+      while (ready.length > 0 && inFlight.size < MAX_PARALLEL) {
+        const nodeId = ready.shift()!
+        const p = runOne(nodeId)
+          .catch((err) => {
+            // Capture the first error; let the rest of in-flight settle
+            // so we don't leave dangling promises. Re-throw after drain.
+            if (!firstError) firstError = err
+          })
+          .finally(() => inFlight.delete(p))
+        inFlight.add(p)
+      }
+      if (inFlight.size === 0) break
+      await Promise.race(inFlight)
+      if (firstError) {
+        // Drain in-flight to avoid unhandled rejections; results
+        // discarded — we're about to throw.
+        await Promise.allSettled(inFlight)
+        throw firstError
       }
     }
 
     // Return the output of the last executed node
-    return lastOutput?.items || null
+    return state.lastOutput?.items || null
   }
 
   /**
-   * Recursively mark all downstream nodes of a branch as skipped.
+   * Recursively mark downstream nodes of a non-chosen branch as
+   * skipped, BUT stop at merge points — a node with at least one
+   * unskipped parent reachable through a different branch must still
+   * run. The old version over-pruned: a fork-then-merge pattern
+   * `A → {B, C} → D` with A routing only through B would mark C AND
+   * D as skipped, even though D had a live parent (B).
+   *
+   * The fix walks the branch as before but, before adding a child to
+   * `skippedNodes`, checks whether any of its inbound edges trace
+   * back to an ancestor that's NOT in the pruned set. If so, the
+   * child is a real merge and we stop the walk there.
    */
   private static markBranchSkipped(
     nodeId: string,
     outEdges: Map<string, WorkflowEdge[]>,
-    skippedNodes: Set<string>
+    inEdges: Map<string, WorkflowEdge[]>,
+    skippedNodes: Set<string>,
   ): void {
     if (skippedNodes.has(nodeId)) return
+    const parents = inEdges.get(nodeId) || []
+    // Merge guard: if any inbound parent isn't (yet) skipped, this
+    // node still has a live source — don't kill it. The scheduler's
+    // "all parents skipped" check decides at run time whether the
+    // merge actually fires.
+    if (parents.length > 1 && parents.some((e) => !skippedNodes.has(e.source))) {
+      return
+    }
     skippedNodes.add(nodeId)
     for (const edge of (outEdges.get(nodeId) || [])) {
-      this.markBranchSkipped(edge.target, outEdges, skippedNodes)
+      this.markBranchSkipped(edge.target, outEdges, inEdges, skippedNodes)
     }
   }
 

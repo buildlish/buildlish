@@ -36,7 +36,7 @@ const entryFields: FM = {
   valueDecimal: { type: 'decimal' }, valueInteger: { type: 'integer' },
   valueCurrencyCode: { type: 'string' }, direction: { type: 'enum' },
   partnerId: { type: 'many2one', reference: 'contacts' },
-  departmentId: { type: 'many2one', reference: 'departments' },
+  departmentId: { type: 'many2one', reference: 'hr_departments' },
   projectId: { type: 'many2one', reference: 'projects' },
   productVariantId: { type: 'many2one', reference: 'ops_product_variants' },
   campaignId: { type: 'many2one', reference: 'marketing_campaigns' },

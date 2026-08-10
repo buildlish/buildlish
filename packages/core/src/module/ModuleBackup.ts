@@ -25,7 +25,12 @@ import { db } from '../database/connection'
 
 const logger = new Logger()
 
-const PROHIBITED = /^[a-z_][a-z0-9_]*$/i
+// Module codes may contain hyphens (e.g. `accounting-bill-pay`) and dots
+// (parent-child namespacing, e.g. `commerce.cart`). Both are safe in a
+// filesystem path. Table names are stricter — they're Postgres identifiers,
+// so no hyphens or dots — and validated via SAFE_TABLE.
+const SAFE_MODULE_CODE = /^[a-z_][a-z0-9_.-]*$/i
+const SAFE_TABLE = /^[a-z_][a-z0-9_]*$/i
 
 export interface BackupTableSummary {
   table: string
@@ -61,7 +66,7 @@ export class ModuleBackup {
     backupRoot: string,
     opts: { moduleVersion?: string; reason?: 'uninstall' | 'manual' | 'upgrade' } = {},
   ): Promise<BackupResult> {
-    if (!PROHIBITED.test(moduleCode)) {
+    if (!SAFE_MODULE_CODE.test(moduleCode)) {
       throw new Error(`Refusing to back up — unsafe moduleCode: "${moduleCode}"`)
     }
 
@@ -73,7 +78,7 @@ export class ModuleBackup {
     const skipped: { table: string; reason: string }[] = []
 
     for (const table of tables) {
-      if (!PROHIBITED.test(table)) {
+      if (!SAFE_TABLE.test(table)) {
         skipped.push({ table, reason: 'unsafe table name' })
         continue
       }
@@ -167,7 +172,7 @@ export class ModuleBackup {
 
     for (const summary of manifest.tables) {
       const { table, jsonlPath, ddlPath } = summary
-      if (!PROHIBITED.test(table)) {
+      if (!SAFE_TABLE.test(table)) {
         logger.warn(`  [restore] skipping unsafe table name: ${table}`)
         continue
       }

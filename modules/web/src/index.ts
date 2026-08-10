@@ -848,6 +848,24 @@ export async function initializeWebModule(app: Application): Promise<void> {
   const VIEW_CACHE_TTL = 120_000;
   let _viewCachePromise: Promise<any[]> | null = null;
 
+  // Flush the cache whenever the ModuleLoader re-seeds views (reload /
+  // upgrade / install). Without this, freshly-seeded views remain
+  // invisible to the API for up to VIEW_CACHE_TTL — leading to ghost
+  // "No view definition found" warnings even after a successful reload.
+  eventBus.on('modules:reloaded', () => {
+    _viewCache = null;
+    _viewCachePromise = null;
+    logger.info('[views] cache flushed (modules reloaded)');
+  });
+  eventBus.on('module:upgraded', () => {
+    _viewCache = null;
+    _viewCachePromise = null;
+  });
+  eventBus.on('module:installed', () => {
+    _viewCache = null;
+    _viewCachePromise = null;
+  });
+
   async function getAllViewsCached(): Promise<any[]> {
     const now = Date.now();
     if (_viewCache && now - _viewCache.ts < VIEW_CACHE_TTL)
@@ -861,10 +879,18 @@ export async function initializeWebModule(app: Application): Promise<void> {
         const ViewModel = getModelFromRegistry("views");
         if (!ViewModel) return [];
 
+        // No `limit`: every active view definition must enter the
+        // cache or the launcher silently drops list/form views for
+        // common models (the old `limit: 500` was hiding 700+ views
+        // on a 1234-row catalog — `user.list`, `user.form`, etc.
+        // were the ones the DB happened to omit). findAll() skips the
+        // SQL LIMIT clause when `limit` is unset, so this fetches the
+        // full catalog. If boot time ever becomes an issue, paginate
+        // — but a hard cut-off is the wrong tradeoff because the user
+        // sees "No view definition found" with zero indication of why.
         const allViews: any[] = await ViewModel.findAll({
           where: { is_active: true },
           orderBy: { sequence: "asc" },
-          limit: 500,
         });
 
         // Separate primary views from extension views
@@ -1856,176 +1882,6 @@ export async function initializeWebModule(app: Application): Promise<void> {
       res.status(500).json({
         success: false,
         error: "Failed to reload addons",
-      });
-    }
-  });
-
-  // Module discovery endpoint
-  router.get("/api/modules", async (req: Request, res: Response) => {
-    try {
-      const fs = await import("fs");
-      const path = await import("path");
-
-      const modules: any[] = [];
-      // The server runs from /modules/web — go up to the project root
-      const projectRoot = process.cwd().endsWith("/modules/web")
-        ? path.resolve(process.cwd(), "../..")
-        : process.cwd();
-      const modulesPath = path.join(projectRoot, "modules");
-      const addonsPath = path.join(projectRoot, "addons");
-
-      logger.info(`Module discovery paths:`, {
-        projectRoot,
-        modulesPath,
-        addonsPath,
-        modulesExists: fs.existsSync(modulesPath),
-        addonsExists: fs.existsSync(addonsPath),
-      });
-
-      // Helper function to discover modules from a directory
-      const discoverModules = async (
-        basePath: string,
-        sourceType: "core" | "addon",
-      ) => {
-        if (!fs.existsSync(basePath)) return;
-
-        const items = fs.readdirSync(basePath);
-
-        for (const item of items) {
-          const itemPath = path.join(basePath, item);
-          const stat = fs.lstatSync(itemPath);
-
-          if (stat.isDirectory()) {
-            try {
-              // Look for package.json to get module metadata
-              const packageJsonPath = path.join(itemPath, "package.json");
-              const manifestPath = path.join(itemPath, "manifest.json");
-
-              let moduleInfo: any = {
-                id: item,
-                name: item.charAt(0).toUpperCase() + item.slice(1),
-                version: "1.0.0",
-                description: `${item.charAt(0).toUpperCase() + item.slice(1)} module`,
-                status: "installed",
-                enabled: true,
-                category: sourceType === "core" ? "System" : "Business",
-                author: "Buildlish",
-                dependencies: [],
-                models: [],
-                fields: {},
-                views: [],
-                size: "0 MB",
-                lastUpdated: new Date().toISOString().split("T")[0],
-              };
-
-              // Read package.json if it exists
-              if (fs.existsSync(packageJsonPath)) {
-                const packageJson = JSON.parse(
-                  fs.readFileSync(packageJsonPath, "utf8"),
-                );
-                moduleInfo.name =
-                  packageJson.name?.replace("@buildlish/module-", "") ||
-                  moduleInfo.name;
-                moduleInfo.version = packageJson.version || moduleInfo.version;
-                moduleInfo.description =
-                  packageJson.description || moduleInfo.description;
-                moduleInfo.author = packageJson.author || moduleInfo.author;
-                moduleInfo.dependencies = packageJson.dependencies
-                  ? Object.keys(packageJson.dependencies)
-                  : [];
-              }
-
-              // Read manifest.json if it exists
-              if (fs.existsSync(manifestPath)) {
-                const manifest = JSON.parse(
-                  fs.readFileSync(manifestPath, "utf8"),
-                );
-                moduleInfo = { ...moduleInfo, ...manifest };
-              }
-
-              // Look for models directory to discover models
-              const modelsPath = path.join(itemPath, "src/models");
-              if (fs.existsSync(modelsPath)) {
-                const modelFiles = fs
-                  .readdirSync(modelsPath)
-                  .filter(
-                    (file) => file.endsWith(".ts") || file.endsWith(".js"),
-                  );
-                moduleInfo.models = modelFiles.map((file) =>
-                  file.replace(/\.(ts|js)$/, ""),
-                );
-              }
-
-              // Look for views directory to discover views
-              const viewsPath = path.join(itemPath, "views");
-              if (fs.existsSync(viewsPath)) {
-                const viewFiles = fs
-                  .readdirSync(viewsPath, { recursive: true })
-                  .filter(
-                    (file: any) =>
-                      (file.endsWith(".ts") || file.endsWith(".js")) &&
-                      !file.includes("node_modules"),
-                  );
-                moduleInfo.views = viewFiles.map((file: any) =>
-                  file.replace(/\.(ts|js)$/, ""),
-                );
-              }
-
-              // Calculate directory size (approximation)
-              try {
-                const sizeInBytes = await getDirectorySize(itemPath);
-                moduleInfo.size = `${(sizeInBytes / (1024 * 1024)).toFixed(1)} MB`;
-              } catch {
-                moduleInfo.size = "0 MB";
-              }
-
-              modules.push(moduleInfo);
-            } catch (error) {
-              logger.warn(`Failed to parse module ${item}:`, error);
-            }
-          }
-        }
-      };
-
-      // Helper function to calculate directory size
-      const getDirectorySize = async (dirPath: string): Promise<number> => {
-        let totalSize = 0;
-
-        try {
-          const items = fs.readdirSync(dirPath);
-
-          for (const item of items) {
-            if (item === "node_modules" || item === ".git") continue; // Skip heavy directories
-
-            const itemPath = path.join(dirPath, item);
-            const stat = fs.lstatSync(itemPath);
-
-            if (stat.isDirectory()) {
-              totalSize += await getDirectorySize(itemPath);
-            } else {
-              totalSize += stat.size;
-            }
-          }
-        } catch {
-          // Ignore errors
-        }
-
-        return totalSize;
-      };
-
-      // Discover modules from both directories
-      await discoverModules(modulesPath, "core");
-      await discoverModules(addonsPath, "addon");
-
-      res.json({
-        success: true,
-        modules,
-      });
-    } catch (error) {
-      logger.error("Failed to discover modules:", error);
-      res.status(500).json({
-        success: false,
-        error: "Failed to discover modules",
       });
     }
   });

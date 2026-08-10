@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Search, ChevronRight, FileSearch } from 'lucide-react'
+import { EmptyState } from '../shared/EmptyState'
 import { useNavigationStore, type MenuItem } from '@/stores/navigation'
 import { modelToEndpoint } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n'
@@ -209,17 +210,21 @@ export const SearchView: React.FC<SearchViewProps> = ({ definition, token }) => 
         </Card>
       ))}
 
-      {/* Empty state — no query */}
+      {/* Empty state — no query yet. Uses the shared <EmptyState>
+       *  with a custom icon and title so the search view's "type to
+       *  search" prompt matches the look of every other view's
+       *  empty state. */}
       {!debouncedQuery && !loading && (
-        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-          <FileSearch className="h-12 w-12 mb-4 opacity-40" />
-          <p className="text-lg font-medium">{t('base.view.search_title') || 'Search'}</p>
-          <p className="text-sm mt-1">
-            {searchModels.length > 0
+        <EmptyState
+          type="no_data"
+          icon={<FileSearch />}
+          title={t('base.view.search_title') || 'Search'}
+          description={
+            searchModels.length > 0
               ? `Search across ${searchModels.length} model${searchModels.length !== 1 ? 's' : ''}`
-              : 'No searchable models available'}
-          </p>
-        </div>
+              : 'No searchable models available'
+          }
+        />
       )}
     </div>
   )

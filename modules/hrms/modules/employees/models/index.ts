@@ -10,6 +10,9 @@ export { EmployeeDependent } from './EmployeeDependent.model'
 export { EmployeeBankAccount } from './EmployeeBankAccount.model'
 export { EmergencyContact } from './EmergencyContact.model'
 export { GovernmentId } from './GovernmentId.model'
+export { Branch } from './Branch.model'
+export { BranchRegistrationKind } from './BranchRegistrationKind.model'
+export { BranchRegistration } from './BranchRegistration.model'
 
 import { Department } from './Department.model'
 import { JobPosition } from './JobPosition.model'
@@ -21,9 +24,12 @@ import { EmployeeDependent } from './EmployeeDependent.model'
 import { EmployeeBankAccount } from './EmployeeBankAccount.model'
 import { EmergencyContact } from './EmergencyContact.model'
 import { GovernmentId } from './GovernmentId.model'
+import { Branch } from './Branch.model'
+import { BranchRegistrationKind } from './BranchRegistrationKind.model'
+import { BranchRegistration } from './BranchRegistration.model'
 
 export const registerEmployeesModels = async (): Promise<void> => {
-  const models = [Department, JobPosition, Employee, EmploymentContract, EmployeeSkill, HrSettings, EmployeeDependent, EmployeeBankAccount, EmergencyContact, GovernmentId]
+  const models = [Department, JobPosition, Branch, BranchRegistrationKind, BranchRegistration, Employee, EmploymentContract, EmployeeSkill, HrSettings, EmployeeDependent, EmployeeBankAccount, EmergencyContact, GovernmentId]
   for (const m of models) {
     ModelRegistry.register(m.getTableName(), m)
     ViewValidator.validateModelSchema(m.getTableName(), m)

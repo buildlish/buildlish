@@ -1,0 +1,13 @@
+{
+  "name": "@buildlish/module-audit-retention",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.ts",
+  "exports": { ".": "./index.ts" },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*",
+    "@buildlish/module-audit": "workspace:*"
+  }
+}

@@ -123,6 +123,18 @@ importers:
         specifier: ^4.18.2
         version: 4.22.1
 
+  modules/audit/modules/retention:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-audit':
+        specifier: workspace:*
+        version: link:../..
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+
   modules/automations:
     dependencies:
       '@buildlish/core':
@@ -181,6 +193,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/core
 
+  modules/bookings:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   modules/browser:
     dependencies:
       '@browserbasehq/stagehand':
@@ -222,6 +240,30 @@ importers:
         specifier: ^5.3.3
         version: 5.9.3
 
+  modules/coediting:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+      '@buildlish/module-presence':
+        specifier: workspace:*
+        version: link:../presence
+
+  modules/collections:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/commerce:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   modules/composio:
     dependencies:
       '@buildlish/core':
@@ -245,6 +287,12 @@ importers:
       express:
         specifier: ^4.18.2
         version: 4.22.1
+
+  modules/cpq:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
 
   modules/crm:
     dependencies:
@@ -273,11 +321,242 @@ importers:
       '@buildlish/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
       express:
         specifier: ^4.18.2
         version: 4.22.1
 
+  modules/discuss:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+
+  modules/discuss/modules/api:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/email:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+    optionalDependencies:
+      imapflow:
+        specifier: ^1.0.171
+        version: 1.4.1
+      mailparser:
+        specifier: ^3.7.1
+        version: 3.9.10
+      nodemailer:
+        specifier: ^6.9.14
+        version: 6.10.1
+
+  modules/discuss/modules/facebook:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+      '@buildlish/module-discuss-meta':
+        specifier: workspace:*
+        version: link:../meta
+
+  modules/discuss/modules/instagram:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+      '@buildlish/module-discuss-meta':
+        specifier: workspace:*
+        version: link:../meta
+
+  modules/discuss/modules/line:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/messenger:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+      '@buildlish/module-discuss-meta':
+        specifier: workspace:*
+        version: link:../meta
+
+  modules/discuss/modules/meta:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/telegram:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/tiktok:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/twilio:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/twitter:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+    optionalDependencies:
+      oauth-1.0a:
+        specifier: ^2.2.6
+        version: 2.2.6
+
+  modules/discuss/modules/web_widget:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
+  modules/discuss/modules/whatsapp:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+      '@buildlish/module-discuss':
+        specifier: workspace:*
+        version: link:../..
+
   modules/documents:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+
+  modules/encryption:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+      '@noble/post-quantum':
+        specifier: ^0.6.1
+        version: 0.6.1
+
+  modules/esg:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      '@types/node':
+        specifier: ^20.10.0
+        version: 20.19.33
+      typescript:
+        specifier: ^5.3.3
+        version: 5.9.3
+
+  modules/esign:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/events:
     dependencies:
       '@buildlish/core':
         specifier: workspace:*
@@ -302,6 +581,240 @@ importers:
         specifier: ^5.3.3
         version: 5.9.3
 
+  modules/finance/modules/accounting:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../../../base
+
+  modules/finance/modules/accounting-approvals:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-assets:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-banking:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-bill-pay:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-budgets:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-cashflow:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-close:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-consolidation:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-debt:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-einvoicing:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-expense:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-fx:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-inbox:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-lease:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+      '@buildlish/module-accounting-assets':
+        specifier: workspace:*
+        version: link:../accounting-assets
+
+  modules/finance/modules/accounting-multi-book:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-payments-gateway:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-provisions:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-recurring:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-revenue:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-stats:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-tax-returns:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/finance/modules/accounting-treasury:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@buildlish/module-accounting':
+        specifier: workspace:*
+        version: link:../accounting
+
+  modules/forum:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/fsm:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/gdpr:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/helpdesk:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   modules/hrms:
     dependencies:
       '@buildlish/core':
@@ -314,6 +827,114 @@ importers:
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
+
+  modules/hrms/modules/attendance:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/checkins:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/compensation:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/documents:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/employees:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/engagement:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/expenses:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/learning:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/leaves:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/lifecycle:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/loans:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/onboarding:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/payroll:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/performance:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/recruitment:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/retention:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/talent_review:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/hrms/modules/totalrewards:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
 
   modules/integrations:
     dependencies:
@@ -343,6 +964,27 @@ importers:
         specifier: workspace:*
         version: link:../secrets
 
+  modules/knowledge:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+
+  modules/livechat:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/loyalty:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   modules/mail:
     dependencies:
       '@buildlish/core':
@@ -361,6 +1003,12 @@ importers:
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
+
+  modules/maintenance:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
 
   modules/maker:
     dependencies:
@@ -390,6 +1038,12 @@ importers:
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
+
+  modules/membership:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
 
   modules/monitor:
     dependencies:
@@ -455,6 +1109,15 @@ importers:
         specifier: ^5.3.3
         version: 5.9.3
 
+  modules/openapi:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+
   modules/operations:
     dependencies:
       '@buildlish/core':
@@ -467,6 +1130,66 @@ importers:
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
+
+  modules/operations/modules/fleet:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/inventory:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/manufacturing:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/products:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/purchase:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/quality:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/sales:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/sales-commission:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/shipping:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+
+  modules/operations/modules/utm:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
 
   modules/personas:
     dependencies:
@@ -488,6 +1211,24 @@ importers:
       express:
         specifier: ^4.18.2
         version: 4.22.1
+
+  modules/pos:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+
+  modules/presence:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
 
   modules/products:
     dependencies:
@@ -530,6 +1271,9 @@ importers:
       '@buildlish/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
     devDependencies:
       '@types/node':
         specifier: ^20.10.0
@@ -538,11 +1282,47 @@ importers:
         specifier: ^5.3.3
         version: 5.9.3
 
+  modules/quotas:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+
+  modules/reducto:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-documents':
+        specifier: workspace:*
+        version: link:../documents
+
+  modules/rental:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   modules/reporting:
     dependencies:
       '@buildlish/core':
         specifier: workspace:*
         version: link:../../packages/core
+
+  modules/search:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
+      '@buildlish/module-queue':
+        specifier: workspace:*
+        version: link:../queue
 
   modules/secrets:
     dependencies:
@@ -560,6 +1340,12 @@ importers:
         specifier: ^5.3.3
         version: 5.9.3
 
+  modules/sms:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   modules/social:
     dependencies:
       '@buildlish/core':
@@ -572,6 +1358,21 @@ importers:
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
+
+  modules/survey:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
+  modules/templates:
+    dependencies:
+      '@buildlish/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@buildlish/module-base':
+        specifier: workspace:*
+        version: link:../base
 
   modules/timesheets:
     dependencies:
@@ -922,6 +1723,9 @@ importers:
       '@buildlish/module-ai':
         specifier: workspace:*
         version: link:../ai
+      lucide-react:
+        specifier: ^0.460.0
+        version: 0.460.0(react@19.2.4)
       next:
         specifier: ^16.1.0
         version: 16.1.6(@opentelemetry/api@1.9.1)(react-dom@19.2.4)(react@19.2.4)
@@ -1006,6 +1810,13 @@ importers:
       zustand:
         specifier: '*'
         version: 4.5.7(@types/react@19.2.14)(react@19.2.4)
+    optionalDependencies:
+      esbuild:
+        specifier: ^0.21.0
+        version: 0.21.5
+      typescript:
+        specifier: ^5.3.0
+        version: 5.9.3
 
   packages/cli:
     dependencies:
@@ -1227,6 +2038,34 @@ importers:
         version: 4.1.18
       typescript:
         specifier: ^5
+        version: 5.9.3
+
+  platfrom/marketplace:
+    dependencies:
+      lucide-react:
+        specifier: ^0.469.0
+        version: 0.469.0(react@19.2.4)
+      next:
+        specifier: 16.2.6
+        version: 16.2.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.1)(react-dom@19.2.4)(react@19.2.4)
+      react:
+        specifier: 19.2.4
+        version: 19.2.4
+      react-dom:
+        specifier: 19.2.4
+        version: 19.2.4(react@19.2.4)
+    devDependencies:
+      '@types/node':
+        specifier: ^20.19.33
+        version: 20.19.33
+      '@types/react':
+        specifier: ^19.2.0
+        version: 19.2.14
+      '@types/react-dom':
+        specifier: ^19.2.0
+        version: 19.2.3(@types/react@19.2.14)
+      typescript:
+        specifier: ^5.9.3
         version: 5.9.3
 
   platfrom/website:
@@ -2479,7 +3318,6 @@ packages:
     cpu: [ppc64]
     os: [aix]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/aix-ppc64@0.25.12:
@@ -2505,7 +3343,6 @@ packages:
     cpu: [arm64]
     os: [android]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/android-arm64@0.25.12:
@@ -2531,7 +3368,6 @@ packages:
     cpu: [arm]
     os: [android]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/android-arm@0.25.12:
@@ -2557,7 +3393,6 @@ packages:
     cpu: [x64]
     os: [android]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/android-x64@0.25.12:
@@ -2583,7 +3418,6 @@ packages:
     cpu: [arm64]
     os: [darwin]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/darwin-arm64@0.25.12:
@@ -2609,7 +3443,6 @@ packages:
     cpu: [x64]
     os: [darwin]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/darwin-x64@0.25.12:
@@ -2635,7 +3468,6 @@ packages:
     cpu: [arm64]
     os: [freebsd]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/freebsd-arm64@0.25.12:
@@ -2661,7 +3493,6 @@ packages:
     cpu: [x64]
     os: [freebsd]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/freebsd-x64@0.25.12:
@@ -2687,7 +3518,6 @@ packages:
     cpu: [arm64]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-arm64@0.25.12:
@@ -2713,7 +3543,6 @@ packages:
     cpu: [arm]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-arm@0.25.12:
@@ -2739,7 +3568,6 @@ packages:
     cpu: [ia32]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-ia32@0.25.12:
@@ -2765,7 +3593,6 @@ packages:
     cpu: [loong64]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-loong64@0.25.12:
@@ -2791,7 +3618,6 @@ packages:
     cpu: [mips64el]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-mips64el@0.25.12:
@@ -2817,7 +3643,6 @@ packages:
     cpu: [ppc64]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-ppc64@0.25.12:
@@ -2843,7 +3668,6 @@ packages:
     cpu: [riscv64]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-riscv64@0.25.12:
@@ -2869,7 +3693,6 @@ packages:
     cpu: [s390x]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-s390x@0.25.12:
@@ -2895,7 +3718,6 @@ packages:
     cpu: [x64]
     os: [linux]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/linux-x64@0.25.12:
@@ -2938,7 +3760,6 @@ packages:
     cpu: [x64]
     os: [netbsd]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/netbsd-x64@0.25.12:
@@ -2981,7 +3802,6 @@ packages:
     cpu: [x64]
     os: [openbsd]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/openbsd-x64@0.25.12:
@@ -3024,7 +3844,6 @@ packages:
     cpu: [x64]
     os: [sunos]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/sunos-x64@0.25.12:
@@ -3050,7 +3869,6 @@ packages:
     cpu: [arm64]
     os: [win32]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/win32-arm64@0.25.12:
@@ -3076,7 +3894,6 @@ packages:
     cpu: [ia32]
     os: [win32]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/win32-ia32@0.25.12:
@@ -3102,7 +3919,6 @@ packages:
     cpu: [x64]
     os: [win32]
     requiresBuild: true
-    dev: true
     optional: true
 
   /@esbuild/win32-x64@0.25.12:
@@ -4366,6 +5182,32 @@ packages:
     requiresBuild: true
     dev: false
     optional: true
+
+  /@noble/ciphers@2.2.0:
+    resolution: {integrity: sha512-Z6pjIZ/8IJcCGzb2S/0Px5J81yij85xASuk1teLNeg75bfT07MV3a/O2Mtn1I2se43k3lkVEcFaR10N4cgQcZA==}
+    engines: {node: '>= 20.19.0'}
+    dev: false
+
+  /@noble/curves@2.2.0:
+    resolution: {integrity: sha512-T/BoHgFXirb0ENSPBquzX0rcjXeM6Lo892a2jlYJkqk83LqZx0l1Of7DzlKJ6jkpvMrkHSnAcgb5JegL8SeIkQ==}
+    engines: {node: '>= 20.19.0'}
+    dependencies:
+      '@noble/hashes': 2.2.0
+    dev: false
+
+  /@noble/hashes@2.2.0:
+    resolution: {integrity: sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==}
+    engines: {node: '>= 20.19.0'}
+    dev: false
+
+  /@noble/post-quantum@0.6.1:
+    resolution: {integrity: sha512-+pormrDZwjRw05U8ADK4JpHejo87+gBd+muRBB/ozztH5yhDLMDF4jHQWN3NQQAsu1zBNPWTG0ZwVI0CR29H0A==}
+    engines: {node: '>= 20.19.0'}
+    dependencies:
+      '@noble/ciphers': 2.2.0
+      '@noble/curves': 2.2.0
+      '@noble/hashes': 2.2.0
+    dev: false
 
   /@nodable/entities@2.1.0:
     resolution: {integrity: sha512-nyT7T3nbMyBI/lvr6L5TyWbFJAI9FTgVRakNoBqCD+PmID8DzFrrNdLLtHMwMszOtqZa8PAOV24ZqDnQrhQINA==}
@@ -6939,6 +7781,18 @@ packages:
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
     dev: true
 
+  /@selderee/plugin-htmlparser2@0.12.0(selderee@0.12.0):
+    resolution: {integrity: sha512-oELmoyA6ML9jDRMV3kgcMQFKxUfBU0yFVn6yTctVaLT5ygXnxH52I3TZEgV9EhXJC68/uFvE5Daj1/25c0Xa/A==}
+    requiresBuild: true
+    peerDependencies:
+      selderee: ~0.12.0
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      selderee: 0.12.0
+    dev: false
+    optional: true
+
   /@sinclair/typebox@0.27.10:
     resolution: {integrity: sha512-MTBk/3jGLNB2tVxv6uLlFh1iu64iYOQ2PbdOSK3NW8JZsmlaOh2q6sdtKowBhfw8QFLmYNzTW4/oK4uATIi6ZA==}
 
@@ -9271,6 +10125,16 @@ packages:
       d3-zoom: 3.0.0
     dev: false
 
+  /@zone-eu/mailsplit@5.4.12:
+    resolution: {integrity: sha512-w7Gy+NvjZ0MiXm8F6zfjImAqcTONKDImgWVBjDKQVFUXWuz3VFM5levNArkL2M877ajql5+bkS2pDV56injlmg==}
+    requiresBuild: true
+    dependencies:
+      libbase64: 1.3.0
+      libmime: 5.3.8
+      libqp: 2.1.1
+    dev: false
+    optional: true
+
   /abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
@@ -10680,6 +11544,13 @@ packages:
     resolution: {integrity: sha512-oIPzksmTg4/MriiaYGO+okXDT7ztn/w3Eptv/+gSIdMdKsJo0u4CfYNFJPy+4SKMuCqGw2wxnA+URMg3t8a/bQ==}
     dev: true
 
+  /deepmerge-ts@7.1.5:
+    resolution: {integrity: sha512-HOJkrhaYsweh+W+e74Yn7YStZOilkoPb6fycpwNLKzSPtruFs48nYis0zy5yJz1+ktUhHxoRDJ27RQAWLIJVJw==}
+    engines: {node: '>=16.0.0'}
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /deepmerge@4.3.1:
     resolution: {integrity: sha512-3sUqbMEc77XqpdNO7FRyRog+eW3ph+GYCbj+rK+uYyRMuwsVy0rMiVtPn+QJlKFvWP/1PYpapqYn0Me2knFn+A==}
     engines: {node: '>=0.10.0'}
@@ -10789,6 +11660,41 @@ packages:
       csstype: 3.2.3
     dev: false
 
+  /dom-serializer@2.0.0:
+    resolution: {integrity: sha512-wIkAryiqt/nV5EQKqQpo3SToSOV9J0DnbJqwK7Wv/Trc92zIAYZ4FlMu+JPFW1DfGFt81ZTCGgDEabffXeLyJg==}
+    requiresBuild: true
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      entities: 4.5.0
+    dev: false
+    optional: true
+
+  /domelementtype@2.3.0:
+    resolution: {integrity: sha512-OLETBj6w0OsagBwdXnPdN0cnMfF9opN69co+7ZrbfPGrdpPVNBUj02spi6B1N7wChLQiPn4CSH/zJvXw56gmHw==}
+    requiresBuild: true
+    dev: false
+    optional: true
+
+  /domhandler@5.0.3:
+    resolution: {integrity: sha512-cgwlv/1iFQiFnU96XXgROh8xTeetsnJiDsTc7TYCLFd9+/WNkIqPTxiM/8pSd8VIrhXGTf1Ny1q1hquVqDJB5w==}
+    engines: {node: '>= 4'}
+    requiresBuild: true
+    dependencies:
+      domelementtype: 2.3.0
+    dev: false
+    optional: true
+
+  /domutils@3.2.2:
+    resolution: {integrity: sha512-6kZKyUajlDuqlHKVX1w7gyslj9MPIXzIFiz/rGu35uC1wMi+kMhQwGhl4lt9unC9Vb9INnY9Z3/ZA3+FhASLaw==}
+    requiresBuild: true
+    dependencies:
+      dom-serializer: 2.0.0
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+    dev: false
+    optional: true
+
   /dotenv@16.6.1:
     resolution: {integrity: sha512-uBq4egWHTcTt33a72vpSG0z3HnPuIl6NqYcTrKEg2azoEyl2hpW0zqlxysq2pK9HlDIHyHyakeYaYnSAwd8bow==}
     engines: {node: '>=12'}
@@ -10855,6 +11761,13 @@ packages:
     engines: {node: '>= 0.8'}
     dev: false
 
+  /encoding-japanese@2.2.0:
+    resolution: {integrity: sha512-EuJWwlHPZ1LbADuKTClvHtwbaFn4rOD+dRAbWysqEOXRc2Uui0hJInNJrsdH0c+OhJA4nrCBdSkW4DD5YxAo6A==}
+    engines: {node: '>=8.10.0'}
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /end-of-stream@1.4.5:
     resolution: {integrity: sha512-ooEGc6HP26xXq/N+GCGOT0JKCLDGrq2bQUZrQ7gyrJiZANJ/8YDTxTpQBXGMn+WbIQXNVpyWymm7KYVICQnyOg==}
     dependencies:
@@ -10910,6 +11823,13 @@ packages:
     resolution: {integrity: sha512-V0hjH4dGPh9Ao5p0MoRY6BVqtwCjhz6vI5LT8AJ55H+4g9/4vbHx1I54fS0XuclLhDHArPQCiMjDxjaL8fPxhw==}
     engines: {node: '>=0.12'}
     dev: false
+
+  /entities@7.0.1:
+    resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
+    engines: {node: '>=0.12'}
+    requiresBuild: true
+    dev: false
+    optional: true
 
   /error-ex@1.3.4:
     resolution: {integrity: sha512-sqQamAnR14VgCr1A618A3sGrygcpK+HEbenA/HiEAkkUwcZIIB/tgWqHFxWgOyDh4nB4JCRimh79dR5Ywc9MDQ==}
@@ -11070,7 +11990,6 @@ packages:
       '@esbuild/win32-arm64': 0.21.5
       '@esbuild/win32-ia32': 0.21.5
       '@esbuild/win32-x64': 0.21.5
-    dev: true
 
   /esbuild@0.25.12:
     resolution: {integrity: sha512-bbPBYYrtZbkt6Os6FiTLCTFxvq4tt3JKall1vRwshA3fdVztsLAatFaZobhkBC8/BrPetoa0oksYoKXoG4ryJg==}
@@ -12400,6 +13319,13 @@ packages:
     dependencies:
       function-bind: 1.1.2
 
+  /he@1.2.0:
+    resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
+    hasBin: true
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /helmet@7.2.0:
     resolution: {integrity: sha512-ZRiwvN089JfMXokizgqEPXsl2Guk094yExfoDXR0cBYWxtBbaSww/w+vT4WEJsBW2iTUi1GgZ6swmoug3Oy4Xw==}
     engines: {node: '>=16.0.0'}
@@ -12427,6 +13353,30 @@ packages:
   /html-escaper@2.0.2:
     resolution: {integrity: sha512-H2iMtd0I4Mt5eYiapRdIDjp+XzelXQ0tFE4JS7YFwFevXXMmOp9myNrUvCg0D6ws8iqkRPBfKHgbwig1SmlLfg==}
     dev: true
+
+  /html-to-text@10.0.0:
+    resolution: {integrity: sha512-2OH59Gtprdczel+7Rxgpz9hGVJREaf8Lt1H4kZwWHpEn70VQKRuMNGsb2eDbwaTzrYzb0hheiOG1P7Dim0B4dQ==}
+    engines: {node: '>=20.19.0'}
+    requiresBuild: true
+    dependencies:
+      '@selderee/plugin-htmlparser2': 0.12.0(selderee@0.12.0)
+      deepmerge-ts: 7.1.5
+      dom-serializer: 2.0.0
+      htmlparser2: 10.1.0
+      selderee: 0.12.0
+    dev: false
+    optional: true
+
+  /htmlparser2@10.1.0:
+    resolution: {integrity: sha512-VTZkM9GWRAtEpveh7MSF6SjjrpNVNNVJfFup7xTY3UpFtm67foy9HDVXneLtFVt4pMz5kZtgNcvCniNFb1hlEQ==}
+    requiresBuild: true
+    dependencies:
+      domelementtype: 2.3.0
+      domhandler: 5.0.3
+      domutils: 3.2.2
+      entities: 7.0.1
+    dev: false
+    optional: true
 
   /http-cache-semantics@4.2.0:
     resolution: {integrity: sha512-dTxcvPXqPvXBQpq5dUr6mEMJX4oIEFv6bwom3FDwKRDsuIjjJGANqhBuoAn9c1RQJIdAKav33ED65E2ys+87QQ==}
@@ -12498,6 +13448,22 @@ packages:
     resolution: {integrity: sha512-Hs59xBNfUIunMFgWAbGX5cq6893IbWg4KnrjbYwX3tx0ztorVgTDA6B2sxf8ejHJ4wz8BqGUMYlnzNBer5NvGg==}
     engines: {node: '>= 4'}
     dev: true
+
+  /imapflow@1.4.1:
+    resolution: {integrity: sha512-4FzAeZmc4+Bz6AZXKXwjE8cINhgqK0/5juofkxSzzgHQ6g1Nn4HapiKuvO3zOCroqFmymFoqtSYiOgXcV2r0Sw==}
+    requiresBuild: true
+    dependencies:
+      '@zone-eu/mailsplit': 5.4.12
+      encoding-japanese: 2.2.0
+      iconv-lite: 0.7.2
+      libbase64: 1.3.0
+      libmime: 5.3.8
+      libqp: 2.1.1
+      nodemailer: 9.0.0
+      pino: 10.3.1
+      socks: 2.8.9
+    dev: false
+    optional: true
 
   /immediate@3.0.6:
     resolution: {integrity: sha512-XXOFtyqDjNDAQxVfYxuF7g9Il/IbWmmlQg2MYKOH8ExIT1qg6xc4zyS3HaEEATgs1btfzxq15ciUiY7gjSXRGQ==}
@@ -13164,6 +14130,12 @@ packages:
       readable-stream: 2.3.8
     dev: false
 
+  /leac@0.7.0:
+    resolution: {integrity: sha512-qMrZeyEekgdRQ9o6a4NAB2EQZrv827GJdn1vnapwSJ90hWRB4TzUSunvacPkxQ2TnNqHNI1/zSt0hlo0crG8Jw==}
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /leaflet@1.9.4:
     resolution: {integrity: sha512-nxS1ynzJOmOlHp+iL3FyWqK89GtNL8U8rvlMOsQdTTssxZwCXh8N2NB3GDQOL+YR3XnWyZAxwQixURb+FA74PA==}
     dev: false
@@ -13179,6 +14151,29 @@ packages:
       prelude-ls: 1.2.1
       type-check: 0.4.0
     dev: true
+
+  /libbase64@1.3.0:
+    resolution: {integrity: sha512-GgOXd0Eo6phYgh0DJtjQ2tO8dc0IVINtZJeARPeiIJqge+HdsWSuaDTe8ztQ7j/cONByDZ3zeB325AHiv5O0dg==}
+    requiresBuild: true
+    dev: false
+    optional: true
+
+  /libmime@5.3.8:
+    resolution: {integrity: sha512-ZrCY+Q66mPvasAfjsQ/IgahzoBvfE1VdtGRpo1hwRB1oK3wJKxhKA3GOcd2a6j7AH5eMFccxK9fBoCpRZTf8ng==}
+    requiresBuild: true
+    dependencies:
+      encoding-japanese: 2.2.0
+      iconv-lite: 0.7.2
+      libbase64: 1.3.0
+      libqp: 2.1.1
+    dev: false
+    optional: true
+
+  /libqp@2.1.1:
+    resolution: {integrity: sha512-0Wd+GPz1O134cP62YU2GTOPNA7Qgl09XwCqM5zpBv87ERCXdfDtyKXvV7c9U22yWJh44QZqBocFnXN11K96qow==}
+    requiresBuild: true
+    dev: false
+    optional: true
 
   /lie@3.3.0:
     resolution: {integrity: sha512-UaiMJzeWRlEujzAuw5LokY1L5ecNQYZKfmyZ9L7wDHb/p5etKaxXhohBcrw0EYby+G/NA52vRSN4N39dxHAIwQ==}
@@ -13453,6 +14448,14 @@ packages:
       uc.micro: 2.1.0
     dev: false
 
+  /linkify-it@5.0.1:
+    resolution: {integrity: sha512-wVoTjP4Q6R0NW5hiZkVJaFZPWgtXfoGF+6LucL3/FtiNjmcHhYjEr5f1Kqjirc1nBW07J/ZuRFumqr2oqccEWg==}
+    requiresBuild: true
+    dependencies:
+      uc.micro: 2.1.0
+    dev: false
+    optional: true
+
   /linkifyjs@4.3.2:
     resolution: {integrity: sha512-NT1CJtq3hHIreOianA8aSXn6Cw0JzYOuDQbOrSPe7gqFnCpKP++MQe3ODgO3oh2GJFORkAAdqredOa60z63GbA==}
     dev: false
@@ -13620,6 +14623,14 @@ packages:
     dependencies:
       yallist: 3.1.1
 
+  /lucide-react@0.460.0(react@19.2.4):
+    resolution: {integrity: sha512-BVtq/DykVeIvRTJvRAgCsOwaGL8Un3Bxh8MbDxMhEWlZay3T4IpEKDEpwt5KZ0KJMHzgm6jrltxlT5eXOWXDHg==}
+    peerDependencies:
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0-rc
+    dependencies:
+      react: 19.2.4
+    dev: false
+
   /lucide-react@0.469.0(react@19.2.4):
     resolution: {integrity: sha512-28vvUnnKQ/dBwiCQtwJw7QauYnE7yd2Cyp4tTTJpvglX4EMpbflcdBgrgToX2j71B3YvugK/NH3BGUk+E/p/Fw==}
     peerDependencies:
@@ -13661,6 +14672,23 @@ packages:
       '@babel/types': 7.29.0
       source-map-js: 1.2.1
     dev: true
+
+  /mailparser@3.9.10:
+    resolution: {integrity: sha512-/PWScCewV4/97Y0wDNgQkcQ4FK8AK0aGVPAg51lVyisiRep9BkzkzT3/l/7aSkQ1k2T1iJu1tdXVF84wjGdDqw==}
+    requiresBuild: true
+    dependencies:
+      '@zone-eu/mailsplit': 5.4.12
+      encoding-japanese: 2.2.0
+      he: 1.2.0
+      html-to-text: 10.0.0
+      iconv-lite: 0.7.2
+      libmime: 5.3.8
+      linkify-it: 5.0.1
+      nodemailer: 9.0.0
+      punycode.js: 2.3.1
+      tlds: 1.261.0
+    dev: false
+    optional: true
 
   /make-dir@4.0.0:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
@@ -14153,6 +15181,13 @@ packages:
     engines: {node: '>=6.0.0'}
     dev: false
 
+  /nodemailer@9.0.0:
+    resolution: {integrity: sha512-tbPTid7d/p9jAA8CRZ3iomvrMaST0o6NYuY7v6JQZHpPRZ61mLFSPKYd7342NtOFuej9/+L48SOIxwfu2uDvtw==}
+    engines: {node: '>=6.0.0'}
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /normalize-path@3.0.0:
     resolution: {integrity: sha512-6eZs5Ls3WtCisHWp9S2GUy8dqkpGi4BVSz3GaqiE6ezub0512ESztXUwUB6C6IKbQkY2Pnb/mD4WYojCRwcwLA==}
     engines: {node: '>=0.10.0'}
@@ -14175,6 +15210,12 @@ packages:
     dependencies:
       path-key: 3.1.1
     dev: true
+
+  /oauth-1.0a@2.2.6:
+    resolution: {integrity: sha512-6bkxv3N4Gu5lty4viIcIAnq5GbxECviMBeKR3WX/q87SPQ8E8aursPZUtsXDnxCs787af09WPRBLqYrf/lwoYQ==}
+    requiresBuild: true
+    dev: false
+    optional: true
 
   /object-assign@4.1.1:
     resolution: {integrity: sha512-rJgTQnkUnH1sFw8yT6VSU3zD3sWmu6sZhIseY8VX+GRu3P6F7Fu+JNDoXfklElbLJSnc3FUQHVe4cU5hj+BcUg==}
@@ -14517,6 +15558,15 @@ packages:
       json-parse-even-better-errors: 2.3.1
       lines-and-columns: 1.2.4
 
+  /parseley@0.13.1:
+    resolution: {integrity: sha512-uNBJZzmb60l6p6VWLTmevizNAGnE0xoSf1n0B4q3ntegDNzcS68NRCcBDZTcyXHxt2XhBChsCuqj4M+nChvE/A==}
+    requiresBuild: true
+    dependencies:
+      leac: 0.7.0
+      peberminta: 0.10.0
+    dev: false
+    optional: true
+
   /parseurl@1.3.3:
     resolution: {integrity: sha512-CiyeOxFT/JZyN5m0z9PfXw4SCBJ6Sygz1Dpl0wqjlhDEGGBP1GnsUVEL0p63hoG1fcj3fHynXi9NYO4nWOL+qQ==}
     engines: {node: '>= 0.8'}
@@ -14599,6 +15649,12 @@ packages:
       pdfkit: 0.17.2
       xmldoc: 2.0.3
     dev: false
+
+  /peberminta@0.10.0:
+    resolution: {integrity: sha512-80B2AsU+I4Qdb0ZAPSfe9UwvGzwkM37IKIFEvdS3D/3Ndgv2bsuJ0bfG1+iEYO+l7Gfd4EUJmuRyq7efLgRMzQ==}
+    requiresBuild: true
+    dev: false
+    optional: true
 
   /peek-readable@5.4.2:
     resolution: {integrity: sha512-peBp3qZyuS6cNIJ2akRNG1uo1WJ1d0wTxg/fxMdZ0BqCVhx242bSFHM9eNqflfJVS9SsgkzgT/1UgnsurBOTMg==}
@@ -14721,6 +15777,25 @@ packages:
   /pino-std-serializers@7.1.0:
     resolution: {integrity: sha512-BndPH67/JxGExRgiX1dX0w1FvZck5Wa4aal9198SrRhZjH3GxKQUKIBnYJTdj2HDN3UQAS06HlfcSbQj2OHmaw==}
     dev: false
+
+  /pino@10.3.1:
+    resolution: {integrity: sha512-r34yH/GlQpKZbU1BvFFqOjhISRo1MNx1tWYsYvmj6KIRHSPMT2+yHOEb1SG6NMvRoHRF0a07kCOox/9yakl1vg==}
+    hasBin: true
+    requiresBuild: true
+    dependencies:
+      '@pinojs/redact': 0.4.0
+      atomic-sleep: 1.0.0
+      on-exit-leak-free: 2.1.2
+      pino-abstract-transport: 3.0.0
+      pino-std-serializers: 7.1.0
+      process-warning: 5.0.0
+      quick-format-unescaped: 4.0.4
+      real-require: 0.2.0
+      safe-stable-stringify: 2.5.0
+      sonic-boom: 4.2.1
+      thread-stream: 4.2.0
+    dev: false
+    optional: true
 
   /pino@9.14.0:
     resolution: {integrity: sha512-8OEwKp5juEvb/MjpIc4hjqfgCNysrS94RIOMXYvpYCdm/jglrKEiAYmiumbmGhCvs+IcInsphYDFwqrjr7398w==}
@@ -15584,6 +16659,12 @@ packages:
     engines: {node: '>= 12.13.0'}
     dev: false
 
+  /real-require@1.0.0:
+    resolution: {integrity: sha512-P4nbQYQfePJxRSmY+v/KINxVucm4NF3p3s7pJveMTtom52FR4YGltUQLB8idDXwDDWW+eYrWDFbuzUnjoWHF7g==}
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /recharts-scale@0.4.5:
     resolution: {integrity: sha512-kivNFO+0OcUNu7jQquLXAxz1FIwZj8nrj+YkOKc5694NbjCvcT6aSZiIzNzd2Kul4o4rTto8QVR9lMNtxD4G1w==}
     dependencies:
@@ -15916,6 +16997,14 @@ packages:
     resolution: {integrity: sha512-l4KnYfEyqYJxDwlNVyRfO2E4NTHfMKAWdUuA8J0yve2Dz/E/PdBepY03RvyJpssIpRFwJoCD55wA+mEDs6ByWA==}
     dev: false
 
+  /selderee@0.12.0:
+    resolution: {integrity: sha512-b1YMh3+DHZp59DLna3qVwQ5iOla/nrI6mLBNW02XxU77M3046Df6VLkoaJyFz20VsGIG5kkp+FK0kg4K4HnUFw==}
+    requiresBuild: true
+    dependencies:
+      parseley: 0.13.1
+    dev: false
+    optional: true
+
   /semver-regex@4.0.5:
     resolution: {integrity: sha512-hunMQrEy1T6Jr2uEVjrAIqjwWcQTgOAcIM52C8MY1EZSD3DDNft04XzvYKPqjED65bNVVko0YI38nYeEHCX3yw==}
     engines: {node: '>=12'}
@@ -16176,6 +17265,13 @@ packages:
     engines: {node: '>=8'}
     dev: true
 
+  /smart-buffer@4.2.0:
+    resolution: {integrity: sha512-94hK0Hh8rPqQl2xXc3HsaBoOXKV20MToPkcXvwbISWLEs+64sBq5kFgn2kJDHb1Pry9yrP0dxrCI9RRci7RXKg==}
+    engines: {node: '>= 6.0.0', npm: '>= 3.0.0'}
+    requiresBuild: true
+    dev: false
+    optional: true
+
   /socket.io-adapter@2.5.6:
     resolution: {integrity: sha512-DkkO/dz7MGln0dHn5bmN3pPy+JmywNICWrJqVWiVOyvXjWQFIv9c2h24JrQLLFJ2aQVQf/Cvl1vblnd4r2apLQ==}
     dependencies:
@@ -16227,6 +17323,16 @@ packages:
       - supports-color
       - utf-8-validate
     dev: false
+
+  /socks@2.8.9:
+    resolution: {integrity: sha512-LJhUYUvItdQ0LkJTmPeaEObWXAqFyfmP85x0tch/ez9cahmhlBBLbIqDFnvBnUJGagb0JbIQrkBs1wJ+yRYpEw==}
+    engines: {node: '>= 10.0.0', npm: '>= 3.0.0'}
+    requiresBuild: true
+    dependencies:
+      ip-address: 10.2.0
+      smart-buffer: 4.2.0
+    dev: false
+    optional: true
 
   /sonic-boom@4.2.1:
     resolution: {integrity: sha512-w6AxtubXa2wTXAUsZMMWERrsIRAdrK0Sc+FUytWvYAhBJLyuI4llrMIC1DtlNSdI99EI86KZum2MMq3EAZlF9Q==}
@@ -16629,6 +17735,15 @@ packages:
       real-require: 0.2.0
     dev: false
 
+  /thread-stream@4.2.0:
+    resolution: {integrity: sha512-e2zZ96wSChazBsbENf/Pcm/4swHt2cEKQ92rhUjkL9GCKiTDJIaTBenjE/m9DXi0QBmTMDkFDdOomUy20A1tDQ==}
+    engines: {node: '>=20'}
+    requiresBuild: true
+    dependencies:
+      real-require: 1.0.0
+    dev: false
+    optional: true
+
   /threads@1.7.0:
     resolution: {integrity: sha512-Mx5NBSHX3sQYR6iI9VYbgHKBLisyB+xROCBGjjWm1O9wb9vfLxdaGtmT/KCjUqMsSNW6nERzCW3T6H43LqjDZQ==}
     dependencies:
@@ -16678,6 +17793,13 @@ packages:
     resolution: {integrity: sha512-Bf+ILmBgretUrdJxzXM0SgXLZ3XfiaUuOj/IKQHuTXip+05Xn+uyEYdVg0kYDipTBcLrCVyUzAPz7QmArb0mmw==}
     engines: {node: '>=14.0.0'}
     dev: true
+
+  /tlds@1.261.0:
+    resolution: {integrity: sha512-QXqwfEl9ddlGBaRFXIvNKK6OhipSiLXuRuLJX5DErz0o0Q0rYxulWLdFryTkV5PkdZct5iMInwYEGe/eR++1AA==}
+    hasBin: true
+    requiresBuild: true
+    dev: false
+    optional: true
 
   /tldts-core@7.4.0:
     resolution: {integrity: sha512-/mb9kRld+x1sIMXxWNOAp5m6C+D4GrAORWlJkOJ5dElvxdN1eutz/o7qHLp9gFvDF4Y3/L2xeScoxz6AbEo8rQ==}

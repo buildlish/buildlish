@@ -16,5 +16,8 @@
     "acc_einvoice_certificates",
     "acc_einvoice_audit_logs"
   ],
+  "data": [
+    "data/einvoice_certificates.ts"
+  ],
   "menus_app": "accounting"
 }

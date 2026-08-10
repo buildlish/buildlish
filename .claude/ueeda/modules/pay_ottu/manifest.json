@@ -1,0 +1,25 @@
+{
+  "name": "Pay Ottu",
+  "code": "pay_ottu",
+  "version": "0.1.0",
+  "description": "Ottu payment-aggregator adapter.",
+  "category": "Ueeda",
+  "domain": "pay",
+  "system": false,
+  "moduleClass": "UeedaPayOttuModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "invoicing",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "credit-card",
+    "color": "#a855f7",
+    "sequence": 620,
+    "category": "Ueeda",
+    "description": "Ottu payment-aggregator adapter."
+  },
+  "data": []
+}

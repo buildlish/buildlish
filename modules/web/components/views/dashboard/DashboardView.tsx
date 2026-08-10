@@ -1,63 +1,50 @@
-import React, { useState, useEffect } from 'react'
-import { DashboardFilters } from './DashboardFilters'
-import { WidgetContainer } from './widgets/WidgetContainer'
-import { useDashboardFilters } from './hooks/useDashboardFilters'
-import type { DashboardWidgetDefinition, DashboardFilterDefinition } from '@/types/view.types'
+import React, { useState } from 'react'
+import { DashboardCanvas } from './DashboardCanvas'
+import type { DashboardWidgetDefinition } from '@/types/view.types'
 
 interface DashboardViewProps {
   definition: any
   token: string
 }
 
+/**
+ * DashboardView — the **manual composition** surface.
+ *
+ * Power BI-style canvas: drag widgets around, resize from corners, save
+ * the layout. No AI auto-generation, no mode toggle, no insights panel.
+ * For those, use the Insights surface (`view.insights` →
+ * `InsightsView`). The two views deliberately stay distinct so the
+ * toolbar reads cleanly for each audience.
+ *
+ * All of the heavy lifting (grid, edit mode, persistence, filters, the
+ * Add Widget gallery) lives in DashboardCanvas — this file is the thin
+ * binding between a view definition and the canvas.
+ */
 export const DashboardView: React.FC<DashboardViewProps> = ({ definition, token }) => {
-  const widgets: DashboardWidgetDefinition[] = definition.widgets || []
-  const filterDefs: DashboardFilterDefinition[] = definition.filters || []
-
-  const { filters, setFilter, domain } = useDashboardFilters(filterDefs)
-
-  // Auto-refresh
-  const [refreshKey, setRefreshKey] = useState(0)
-  useEffect(() => {
-    const interval = definition.refreshInterval
-    if (!interval || interval <= 0) return
-    const timer = setInterval(() => setRefreshKey(k => k + 1), interval * 1000)
-    return () => clearInterval(timer)
-  }, [definition.refreshInterval])
+  // Widgets come from the view definition; the user's edits are kept
+  // in local state and persisted via the canvas's localStorage hook.
+  const [widgets, setWidgets] = useState<DashboardWidgetDefinition[]>(
+    () => Array.isArray(definition.widgets) ? definition.widgets : [],
+  )
 
   return (
-    <div className="space-y-4">
-      {filterDefs.length > 0 && (
-        <DashboardFilters
-          filters={filterDefs}
-          values={filters}
-          onChange={setFilter}
-        />
-      )}
-
-      <div className="grid grid-cols-12 gap-4 auto-rows-[180px]">
-        {widgets.map(widget => {
-          const colspan = widget.colspan || 6
-          const rowspan = widget.rowspan || (widget.type === 'list' ? 2 : 1)
-
-          return (
-            <div
-              key={widget.id}
-              className="min-w-0"
-              style={{
-                gridColumn: `span ${Math.min(colspan, 12)}`,
-                gridRow: `span ${rowspan}`,
-              }}
-            >
-              <WidgetContainer
-                widget={widget}
-                globalDomain={domain}
-                token={token}
-                refreshKey={refreshKey}
-              />
-            </div>
-          )
-        })}
-      </div>
-    </div>
+    <DashboardCanvas
+      canvasId={definition.id}
+      token={token}
+      widgets={widgets}
+      setWidgets={setWidgets}
+      filterDefs={definition.filters || []}
+      cols={definition.cols}
+      rowHeight={definition.rowHeight}
+      refreshInterval={definition.refreshInterval}
+      readonly={definition.readonly === true}
+      defaultModel={definition.model}
+      emptyTitle="Empty dashboard"
+      emptyDescription="Click the edit button to add widgets."
+    />
   )
 }
+
+// Re-export the registry helpers so external modules can register
+// custom dashboard widgets from one place.
+export { registerDashboardWidget } from './widgets/customRegistry'

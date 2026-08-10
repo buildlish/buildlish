@@ -1,0 +1,20 @@
+{
+  "name": "Region",
+  "code": "commerce.region",
+  "version": "1.0.0",
+  "description": "Region + currency + tax-rate definitions. A region is a commercial geography (country / country group) with its own currency, tax behaviour, and list of accepted payment + shipping providers. Cart pricing pivots on the region the shopper is in.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "RegionModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": [
+    "commerce_regions",
+    "commerce_currencies",
+    "commerce_region_countries",
+    "commerce_tax_rates"
+  ],
+  "data": ["data/currencies.ts"]
+}

@@ -160,6 +160,7 @@ export default {
   'base.view.kanban': 'Kanban',
   'base.view.calendar': 'Calendar',
   'base.view.dashboard': 'Dashboard',
+  'base.view.insights': 'Insights',
   'base.view.report': 'Report',
   'base.view.tree': 'Tree',
   'base.view.gantt': 'Gantt',
@@ -345,6 +346,23 @@ export default {
   'base.kanban.board': 'Board',
   'base.kanban.empty_hint': 'Records will appear here once they exist.',
   'base.kanban.empty_hint_create': 'Get started by creating your first record.',
+
+  // ── Shared Empty States (used by all view types) ──
+  'base.empty.no_data_title': 'No records yet',
+  'base.empty.no_data_desc': 'Get started by creating your first record.',
+  'base.empty.no_results_title': 'No results found',
+  'base.empty.no_results_desc': 'Try adjusting your search or filters.',
+  'base.empty.no_access_title': 'Access restricted',
+  'base.empty.no_access_desc': "You don't have permission to view this content.",
+  'base.empty.error_title': 'Something went wrong',
+  'base.empty.error_desc': "We couldn't load the data. Please try again.",
+  'base.empty.no_filter_title': 'No matching records',
+  'base.empty.no_filter_desc': 'All records were filtered out. Try changing your filters.',
+  'base.empty.empty_folder_title': 'This section is empty',
+  'base.empty.empty_folder_desc': 'No items in this folder yet.',
+  'base.empty.create_first': 'Create the first one',
+  'base.empty.clear_filters': 'Clear filters',
+  'base.calendar.no_events_period': 'No events in this period — click a slot to create one',
 
   // ── Saved Filters ──
   'base.action.saved_filters': 'Saved Filters',

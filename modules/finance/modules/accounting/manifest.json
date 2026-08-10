@@ -10,7 +10,9 @@
   "entryPoint": "./index.ts",
   "dependencies": [
     "base",
-    "contacts"
+    "contacts",
+    "hrms.employees",
+    "documents"
   ],
   "models": [
     "acc_accounts",
@@ -45,7 +47,9 @@
     "data/account_types.ts",
     "data/account_purposes.ts",
     "data/payment_terms.ts",
-    "data/followup_actions.ts"
+    "data/followup_actions.ts",
+    "data/document_types.ts",
+    "data/document_target_mappings.ts"
   ],
   "app": {
     "icon": "calculator",

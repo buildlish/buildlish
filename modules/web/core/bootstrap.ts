@@ -52,6 +52,7 @@ import { FormView } from '../components/views/form/FormView'
 import { KanbanView } from '../components/views/kanban/KanbanView'
 import { CalendarView } from '../components/views/calendar/CalendarView'
 import { DashboardView } from '../components/views/dashboard/DashboardView'
+import { InsightsView } from '../components/views/dashboard/InsightsView'
 import { TreeView } from '../components/views/tree/TreeView'
 import { GanttView } from '../components/views/gantt/GanttView'
 import { PivotView } from '../components/views/pivot/PivotView'
@@ -72,6 +73,10 @@ import { ChatView } from '../components/views/chat/ChatView'
 import { StreamView } from '../components/views/stream/StreamView'
 import { OrgChartView } from '../components/views/org_chart/OrgChartView'
 import { WorkloadView } from '../components/views/workload/WorkloadView'
+import { ModalView } from '../components/views/modal/ModalView'
+import { SpreadsheetView } from '../components/views/spreadsheet/SpreadsheetView'
+import { MindmapView } from '../components/views/mindmap/MindmapView'
+import { WhiteboardView } from '../components/views/whiteboard/WhiteboardView'
 import { UnsupportedView } from '../components/views/UnsupportedView'
 
 // ── Built-in field imports ───────────────────────────────────────────
@@ -83,7 +88,7 @@ import {
   JsonField, FileField, UuidField, One2ManyField,
   RatingField, Many2ManyField, SignatureField, DurationField,
   DynamicLinkField, TagField, BarcodeField, AddressField,
-  ImageCropperField,
+  ImageCropperField, PercentageField, ComputeField,
 } from '../components/views/fields'
 
 // ── Auto-discover module overrides (synchronous — eager glob) ────────
@@ -146,7 +151,15 @@ function registerBuiltinViews(): void {
     'view.form': FormView,
     'view.kanban': KanbanView,
     'view.calendar': CalendarView,
+    // Two distinct surfaces, two distinct components. Both compose the
+    // shared <DashboardCanvas> for the grid + edit + filter machinery,
+    // but their toolbars and behaviour are tuned for different
+    // audiences:
+    //   • Dashboard — manual canvas. No AI toggle, no insights panel.
+    //   • Insights  — AI-by-default. Auto-builds from the model schema
+    //                 and surfaces a rule-based callout panel.
     'view.dashboard': DashboardView,
+    'view.insights': InsightsView,
     'view.tree': TreeView,
     'view.gantt': GanttView,
     'view.pivot': PivotView,
@@ -157,7 +170,11 @@ function registerBuiltinViews(): void {
     'view.search': SearchView,
     'view.report': ReportView,
     'view.table': TableView,
-    'view.spreadsheet': TableView,
+    // Spreadsheet — distinct virtualized variant for 10k+ rows. Table
+    // stays the dense-grid default for small to mid datasets.
+    'view.spreadsheet': SpreadsheetView,
+    // Modal — Form view wrapped in a Dialog. Quick-create / quick-edit.
+    'view.modal': ModalView,
     // ── New v0.2 view types ─────────────────────────────────────────
     'view.timeline': HTimelineView,
     'view.doc': DocView,
@@ -175,25 +192,20 @@ function registerBuiltinViews(): void {
     'view.hierarchy': OrgChartView,                                       // alias (top-down hierarchy)
     'view.workload': WorkloadView,
     'view.roadmap': GanttView,                                            // alias of gantt
-    'view.board': KanbanView,                                             // alias of kanban
+    'view.board': KanbanView,                                              // alias of kanban
+    'view.mindmap': MindmapView,                                           // radial node graph (xyflow)
+    'view.whiteboard': WhiteboardView,                                     // freeform canvas (HTML5 canvas)
   }
   for (const [key, comp] of Object.entries(builtins)) {
     ComponentRegistry.registerDefault(key, comp)
   }
-
-  // Placeholder slots for view types whose dedicated renderer is on
-  // the roadmap. AutoViewGenerator + validators already allow them,
-  // so menus + auto-discovery can reference any of these without
-  // crashing the app. Module authors override per type by registering
-  // a higher-priority `view.<type>` component.
-  const placeholderTypes = [
-    'mindmap',                           // radial node graph — TODO
-    'whiteboard',                        // freeform canvas — TODO
-  ]
-  for (const t of placeholderTypes) {
-    ComponentRegistry.registerDefault(`view.${t}`, UnsupportedView)
-  }
 }
+// `UnsupportedView` stays imported as a defensive fallback —
+// `ComponentRegistry.resolve` returns null for unknown keys and the
+// renderer shows it via the not-implemented card. Keeping the import
+// makes it cheap for a module author to opt into the fallback by
+// registering `view.<custom>` themselves.
+void UnsupportedView;
 
 /**
  * Register all built-in field components as defaults.
@@ -240,6 +252,14 @@ function registerBuiltinFields(): void {
     'field.barcode': BarcodeField,
     'field.address': AddressField,
     'field.image': ImageCropperField,
+    // Computed / derived — `compute: '…'` on the schema renders here.
+    'field.compute': ComputeField,
+    'field.computed': ComputeField,
+    // Percentage — Money's percentage cousin. Store as fraction by
+    // default (0.0825 = 8.25%); set `mode: 'whole'` on the field to
+    // bypass the divide.
+    'field.percentage': PercentageField,
+    'field.percent': PercentageField,
   }
   for (const [key, comp] of Object.entries(fields)) {
     ComponentRegistry.registerDefault(key, comp)
@@ -379,4 +399,27 @@ export function bootstrapComponentRegistry(): void {
   import('../extensions').catch((e) =>
     console.warn('[bootstrap] SDK extensions failed to load:', e),
   )
+
+  // 6. Discover module-level client bootstraps. Each module that wants
+  //    to wire up channel extensions, theme overrides, custom
+  //    component registry entries, etc. ships a side-effect file at:
+  //
+  //        modules/<m>/client-boot.ts
+  //
+  //    Imported eagerly so registrations happen BEFORE first render.
+  //    Errors are logged but don't kill the app — a broken bootstrap
+  //    in one module shouldn't blank-screen the whole shell.
+  try {
+    // `import.meta.glob` is Vite-only — provide a cast since the
+    // workspace's tsconfig doesn't reference `vite/client` types.
+    const bootModules = (import.meta as any).glob('../../*/client-boot.ts', { eager: true }) as Record<string, unknown>
+    for (const [path, mod] of Object.entries(bootModules)) {
+      const init = (mod as any)?.default
+      if (typeof init === 'function') {
+        try { init() } catch (e) { console.warn(`[bootstrap] ${path} client-boot failed:`, e) }
+      }
+    }
+  } catch (e) {
+    console.warn('[bootstrap] client-boot discovery failed:', e)
+  }
 }

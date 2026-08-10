@@ -1,0 +1,25 @@
+{
+  "name": "Fleet Service Packages",
+  "code": "fleet_service_packages",
+  "version": "0.1.0",
+  "description": "Prepaid service plans (e.g. 5-year / 100k km bundle).",
+  "category": "Ueeda",
+  "domain": "fleet",
+  "system": false,
+  "moduleClass": "UeedaFleetServicePackagesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "invoicing",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "package",
+    "color": "#0ea5e9",
+    "sequence": 220,
+    "category": "Ueeda",
+    "description": "Prepaid service plans (e.g. 5-year / 100k km bundle)."
+  },
+  "data": []
+}

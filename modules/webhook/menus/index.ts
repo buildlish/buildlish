@@ -20,7 +20,7 @@ export const menus: MenuDefinition[] = [
       {
         name: 'Delivery Log',
         code: 'webhook_deliveries',
-        model: 'WebhookDelivery',
+        model: 'WebhookEventDelivery',
         view_id: 'webhook_delivery.list',
         view_type: 'list',
         icon: 'send',

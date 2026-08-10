@@ -2,8 +2,11 @@
   "name": "@buildlish/module-base",
   "version": "1.0.0",
   "description": "Base module with foundational models for Buildlish",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
+  "type": "module",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
   "scripts": {
     "build": "tsc",
     "test": "jest",

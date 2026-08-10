@@ -72,6 +72,26 @@ export class WorkflowModule {
       const { apiAuthenticate } = await import('@buildlish/core')
       app.use('/api/workflow', apiAuthenticate, workflowRoutes)
 
+      // Register queue handlers for durable workflow jobs. Today:
+      //   • workflow_escalation — fires at an approval's `dueAt` and
+      //     calls ApprovalEngine.escalateApproval(id). Idempotent on
+      //     the approval id (see scheduleEscalationJob).
+      // Best-effort: skipped if the queue module isn't installed,
+      // and the 30s WorkflowScheduler poller is the safety net.
+      try {
+        const { QueueProcessor } = await import('@buildlish/module-queue')
+        QueueProcessor.registerHandler('workflow_escalation', async (job: any) => {
+          const approvalId = job?.payload?.approvalId
+          if (!approvalId) throw new Error('workflow_escalation requires payload.approvalId')
+          const { ApprovalEngine } = await import('./src/ApprovalEngine.js')
+          const escalated = await ApprovalEngine.escalateApproval(String(approvalId))
+          return { approvalId, escalated }
+        })
+        logger.info('[Workflow] Registered queue handler: workflow_escalation')
+      } catch (err: any) {
+        logger.debug(`[Workflow] queue handler registration skipped: ${err?.message || err}`)
+      }
+
       this.apisGenerated = true
       logger.info('[Workflow] APIs generated')
     } catch (error) {

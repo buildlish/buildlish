@@ -1,0 +1,31 @@
+{
+  "name": "Survey",
+  "code": "survey",
+  "version": "1.0.0",
+  "description": "Universal survey engine: NPS, CSAT, employee engagement, 360 reviews, post-event/post-booking feedback, lead-capture forms. Public + authenticated invitations, branching logic, anonymous mode, real-time analytics. Replaces Typeform + SurveyMonkey + Qualtrics.",
+  "category": "Productivity",
+  "system": false,
+  "application": true,
+  "moduleClass": "SurveyModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "clipboard-list",
+    "color": "#F59E0B",
+    "sequence": 45,
+    "category": "Productivity",
+    "description": "Surveys, polls, NPS, and feedback forms"
+  },
+  "models": [
+    "survey_surveys",
+    "survey_pages",
+    "survey_questions",
+    "survey_question_options",
+    "survey_invitations",
+    "survey_responses",
+    "survey_answers"
+  ]
+}

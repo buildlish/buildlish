@@ -1,4 +1,14 @@
 import { logger, Express } from '@buildlish/core'
+// Pull BaseModel & db at module-parse time via subpath exports. The
+// dynamic `await import('@buildlish/core')` we used to do here was
+// being rewritten by tsx/esbuild into a static-equivalent that then
+// failed to resolve `BaseModel` through the `export * from './model'`
+// re-export chain in core's root index, putting the gateway into
+// degraded mode at boot. Static subpath imports hit the source file
+// directly and bypass the analyzer issue.
+import { BaseModel } from '@buildlish/core/model'
+import { db } from '@buildlish/core/database'
+import { registerBaseModels } from './models/index.js'
 
 // Export all models
 export * from './models'
@@ -21,10 +31,15 @@ export class BaseModule {
     try {
       logger.info('🚀 Initializing Base module...')
 
-      const { registerBaseModels } = await import('./models/index.js')
+      // registerBaseModels comes via static import at the top of this
+      // file. A dynamic `await import('./models/index.js')` here used
+      // to create a second module URL (`.js` vs the static-import `.ts`)
+      // that triggered a fresh ESM re-link of every transitive
+      // `import { BaseModel } from '@buildlish/core'` and failed with
+      // "does not provide an export named 'BaseModel'", crashing the
+      // gateway into degraded mode at boot.
       await registerBaseModels()
 
-      const { BaseModel, db } = await import('@buildlish/core')
       await BaseModel.createAllTables()
 
       // One-time migration — company_themes.companyId used to be NOT NULL
@@ -68,6 +83,16 @@ export class BaseModule {
       } catch (e: any) {
         logger.warn('apps→modules FK migration skipped:', e.message)
       }
+
+      // No dev auto-install sweep here. The Apps UI is the install
+      // gate — users pick what they want and the install endpoint runs
+      // the full lifecycle (deps cascade, table create, menus + views
+      // seed). Auto-flipping every `application:true` row to installed
+      // bypasses that gate, hides the install button, and seeds menus
+      // for things the user never asked for. The matching change in
+      // packages/core/src/module/ModuleLoader.ts disables the dev-mode
+      // branch of autoInstallApps so a fresh boot honours whatever
+      // status the row carries instead of overwriting it.
 
       if (process.env.ENABLE_AUDIT_LOG === 'true') {
         const { AuditLog } = await import('@buildlish/core')

@@ -1,0 +1,17 @@
+{
+  "name": "@buildlish/module-esg",
+  "version": "1.0.0",
+  "description": "ESG & sustainability tracking module for Buildlish",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3"
+  }
+}

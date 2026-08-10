@@ -27,11 +27,15 @@ interface YahyaChatSurfaceProps {
   topbarSlot?: React.ReactNode
   /** Optional left sidebar (conversation history, etc). */
   sidebar?: React.ReactNode
+  /** Display name for the personalised hero greeting. Optional —
+   *  falls back to a generic prompt when absent. */
+  userName?: string
 }
 
 export const YahyaChatSurface: React.FC<YahyaChatSurfaceProps> = ({
   topbarSlot,
   sidebar,
+  userName,
 }) => {
   return (
     <div className="h-screen flex flex-col bg-background">
@@ -51,7 +55,7 @@ export const YahyaChatSurface: React.FC<YahyaChatSurfaceProps> = ({
         <div className="ms-auto flex items-center gap-1.5">{topbarSlot}</div>
       </header>
 
-      <YahyaChat sidebar={sidebar} />
+      <YahyaChat sidebar={sidebar} userName={userName} />
     </div>
   )
 }

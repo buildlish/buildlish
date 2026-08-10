@@ -1,0 +1,15 @@
+{
+  "name": "@buildlish/module-commerce-import-export",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client.ts"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*"
+  }
+}

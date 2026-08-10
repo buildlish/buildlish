@@ -12,7 +12,8 @@
     "contacts",
     "operations.products",
     "operations.utm",
-    "operations.sales-commission"
+    "operations.sales_commission",
+    "hrms.employees"
   ],
   "models": [
     "ops_sales_orders",

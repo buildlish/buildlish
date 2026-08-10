@@ -1,0 +1,32 @@
+{
+  "name": "ESG",
+  "code": "esg",
+  "version": "1.0.0",
+  "description": "ESG & sustainability tracking — indicators, GHG emissions (Scope 1/2/3), targets, initiatives, materiality assessment, and framework-aligned disclosure reporting (GRI, SASB, TCFD, CSRD/ESRS, CDP)",
+  "category": "Sustainability",
+  "system": false,
+  "application": true,
+  "moduleClass": "EsgModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [],
+  "menus_app": "base",
+  "models": [
+    "esg_frameworks",
+    "esg_indicators",
+    "esg_entries",
+    "esg_emissions",
+    "esg_targets",
+    "esg_initiatives",
+    "esg_materiality_topics",
+    "esg_reports"
+  ],
+  "app": {
+    "name": "ESG",
+    "icon": "leaf",
+    "color": "#16a34a",
+    "sequence": 48,
+    "category": "Sustainability",
+    "description": "Track ESG performance — carbon emissions, targets, initiatives, materiality, and disclosure reports"
+  },
+  "data": ["data/frameworks.ts", "data/indicators.ts"]
+}

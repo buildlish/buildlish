@@ -1,0 +1,22 @@
+{
+  "name": "Telegram",
+  "code": "discuss.telegram",
+  "version": "1.0.0",
+  "description": "First-class Telegram Bot API channel for Discuss. Direct sendMessage + webhook Update parsing with secret-token verification.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "TelegramModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["telegram_connections"],
+  "app": {
+    "icon": "send",
+    "color": "#0088CC",
+    "sequence": 47,
+    "category": "Communication",
+    "description": "Telegram — direct Bot API"
+  }
+}

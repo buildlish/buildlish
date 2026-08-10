@@ -1,0 +1,25 @@
+{
+  "name": "Fleet Catalog",
+  "code": "fleet_catalog",
+  "version": "0.1.0",
+  "description": "Vehicle catalog — brand → model → trim → year hierarchy with specs and images.",
+  "category": "Ueeda",
+  "domain": "fleet",
+  "system": false,
+  "moduleClass": "UeedaFleetCatalogModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "products",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "library",
+    "color": "#0ea5e9",
+    "sequence": 110,
+    "category": "Ueeda",
+    "description": "Vehicle catalog — brand → model → trim → year hierarchy with specs and images."
+  },
+  "data": []
+}

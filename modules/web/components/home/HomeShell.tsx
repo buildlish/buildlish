@@ -98,8 +98,15 @@ export const HomeShell: React.FC<HomeShellProps> = ({ token }) => {
       if (drillKey === 'System') return systemSet.has(cat)
       return cat === drillKey
     }
+    // Every module returned by the apps API is already gated by
+    // `application: true` + `status: 'installed'`, so a dotted code
+    // (e.g. `hrms.employees`, `finance.@accounting`) means "namespaced
+    // submodule that IS a first-class launchable app", not "internal
+    // implementation detail to hide". Filtering by `!a.code.includes('.')`
+    // erased every HRMS / Operations / Finance sub-app from the drill
+    // view — the whole point of the umbrella modules.
     return apps.filter(
-      (a) => a.status === 'active' && matches(a.category) && !a.code.includes('.'),
+      (a) => a.status === 'active' && matches(a.category),
     )
   }, [apps, drillKey, systemSet])
 

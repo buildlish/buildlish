@@ -8,7 +8,7 @@
   "application": true,
   "moduleClass": "TimesheetsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "projects"],
+  "dependencies": ["base", "projects", "hrms.employees"],
   "models": [
     "ts_time_entries",
     "ts_timesheets",

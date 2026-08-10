@@ -17,5 +17,8 @@
     "acc_cashflow_projections",
     "acc_cashflow_scenarios"
   ],
+  "data": [
+    "data/cashflow_signals.ts"
+  ],
   "menus_app": "accounting"
 }

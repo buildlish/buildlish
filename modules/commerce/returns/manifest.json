@@ -1,0 +1,19 @@
+{
+  "name": "Returns",
+  "code": "commerce.returns",
+  "version": "1.0.0",
+  "description": "RMA workflow — customer requests, merchant approves, items inspected on receipt, refund issued. Restocks inventory when line is returned in resalable condition. Issues refund through the original payment session OR as a gift card.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "ReturnsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "commerce.cart", "commerce.providers"],
+  "models": [
+    "commerce_returns",
+    "commerce_return_lines",
+    "commerce_return_reasons"
+  ],
+  "data": ["data/reasons.ts"]
+}

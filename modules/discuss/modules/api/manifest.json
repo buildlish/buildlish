@@ -1,0 +1,22 @@
+{
+  "name": "API Channel",
+  "code": "discuss.api",
+  "version": "1.0.0",
+  "description": "Generic programmatic channel for Discuss (Chatwoot's Channel::Api). REST ingestion + signed outbound webhook for any custom integration.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "ApiChannelModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["api_channels"],
+  "app": {
+    "icon": "code",
+    "color": "#475569",
+    "sequence": 51,
+    "category": "Communication",
+    "description": "API channel — REST ingestion + webhook"
+  }
+}

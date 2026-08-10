@@ -2,17 +2,35 @@
   "name": "HR Documents",
   "code": "documents",
   "version": "1.0.0",
-  "description": "Employee document vault — polymorphic attachments to any HR record (employee, contract, loan, expense, appraisal), document templates, expiry-tracked statutory docs, and self-service document requests with e-sign support.",
+  "description": "Employee document vault — polymorphic attachments to any HR record (employee, contract, loan, expense, appraisal), document templates, expiry-tracked statutory docs, self-service document requests with e-sign support, and the on-demand HR letters catalog (salary certificate, NOC, experience, warning, promotion, embassy).",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "HrDocumentsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees"
+  ],
   "models": [
     "hr_document_categories",
     "hr_document_templates",
     "hr_documents",
     "hr_document_requests",
-    "hr_document_acknowledgements"
-  ]
+    "hr_document_acknowledgements",
+    "hr_hr_letter_types",
+    "hr_hr_letter_templates",
+    "hr_hr_letters"
+  ],
+  "data": [
+    "data/hr_letter_types.ts"
+  ],
+  "app": {
+    "icon": "folder-open",
+    "color": "#4f46e5",
+    "sequence": 130,
+    "category": "Human Resources",
+    "description": "Document vault, expiry tracking, e-sign, on-demand HR letters"
+  }
 }

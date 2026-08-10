@@ -28,7 +28,7 @@ export class Session extends BaseModel {
     isActive: { type: 'boolean', default: true },
     revokedAt: { type: 'timestamptz' },
     revokedBy: { type: 'uuid' },
-    revokeReason: { type: 'string' },
+    revokeReason: { type: 'string', length: 255 },
 
     metadata: { type: 'jsonb' },
 

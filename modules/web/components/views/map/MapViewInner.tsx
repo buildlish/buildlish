@@ -1,10 +1,10 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { MapPin } from 'lucide-react'
+import { EmptyState } from '../shared/EmptyState'
 import { useTranslation } from '@/lib/i18n'
 import { serverSearch, type SearchParams } from '@/lib/searchApi'
 
@@ -42,7 +42,8 @@ function FitBounds({ positions }: { positions: [number, number][] }) {
   useEffect(() => {
     if (positions.length === 0) return
     if (positions.length === 1) {
-      map.setView(positions[0], 13)
+      const first = positions[0]!
+      map.setView(first, 13)
     } else {
       const bounds = L.latLngBounds(positions.map(p => L.latLng(p[0], p[1])))
       map.fitBounds(bounds, { padding: [40, 40] })
@@ -111,16 +112,15 @@ export const MapViewInner: React.FC<MapViewInnerProps> = ({
 
   useEffect(() => { fetchRecords() }, [fetchRecords])
 
-  // No lat/lng fields detected
+  // No lat/lng fields detected — terminal config error, not data state
   if (!latField || !lngField) {
     return (
-      <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-        <MapPin className="h-12 w-12 mb-4 opacity-40" />
-        <p className="text-lg font-medium">No location fields detected</p>
-        <p className="text-sm mt-1">
-          This model needs latitude/longitude fields (e.g. <code>lat</code>, <code>lng</code>).
-        </p>
-      </div>
+      <EmptyState
+        type="error"
+        icon={<MapPin />}
+        title={t('base.map.no_location_fields') || 'No location fields detected'}
+        description={t('base.map.no_location_fields_hint') || 'This model needs latitude/longitude fields (e.g. lat, lng).'}
+      />
     )
   }
 

@@ -1,0 +1,30 @@
+{
+  "name": "HR Cases",
+  "code": "cases",
+  "version": "1.0.0",
+  "description": "HR case management / helpdesk — employee queries, benefits questions, harassment / grievance investigations, confidential ethics cases. Includes AI triage, reply drafting from knowledge base, and SLA-breach prediction.",
+  "category": "Human Resources",
+  "system": false,
+  "application": true,
+  "moduleClass": "CasesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "ai"
+  ],
+  "models": [
+    "hr_case_types",
+    "hr_case_policies",
+    "hr_knowledge_articles",
+    "hr_cases",
+    "hr_case_messages"
+  ],
+  "app": {
+    "icon": "life-buoy",
+    "color": "#a855f7",
+    "sequence": 500,
+    "category": "Human Resources",
+    "description": "Helpdesk cases with AI triage + KB-grounded reply drafts"
+  }
+}

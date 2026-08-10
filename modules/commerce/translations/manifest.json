@@ -1,0 +1,14 @@
+{
+  "name": "Translations",
+  "code": "commerce.translations",
+  "version": "1.0.0",
+  "description": "Per-locale overrides for product (and category) text. Storefront resolves the right copy based on the shopper's Accept-Language. Editor view lets merchants paste translations or call Yahya's translate skill to fill them.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "TranslationsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products"],
+  "models": ["commerce_content_translations"]
+}

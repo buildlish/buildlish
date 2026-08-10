@@ -1,0 +1,35 @@
+{
+  "name": "Point of Sale",
+  "code": "pos",
+  "version": "1.0.0",
+  "description": "Cashier-facing POS that REFERENCES the universal products catalog instead of duplicating it. One POSConfig per terminal, sessions track open/close cash, orders carry typed payment lines, and an InventoryAdjuster decrements stock on sale. Touch-screen UI for the till, manager dashboards for closing cash + day-end Z reports. Inspired by Square + Shopify POS + Odoo POS, built for retail / cafe / restaurant verticals on top of Buildlish.",
+  "author": "Buildlish",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "PosModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products", "contacts"],
+  "models": [
+    "pos_configs",
+    "pos_sessions",
+    "pos_orders",
+    "pos_order_lines",
+    "pos_payments",
+    "pos_payment_methods",
+    "pos_categories",
+    "pos_category_products",
+    "pos_cash_movements",
+    "pos_receipts"
+  ],
+  "app": {
+    "icon": "store",
+    "color": "#16A34A",
+    "sequence": 28,
+    "category": "Operations",
+    "description": "Touch-screen point of sale — sessions, payments, receipts, cash drawer"
+  },
+  "data": [
+    "data/payment_methods.ts"
+  ]
+}

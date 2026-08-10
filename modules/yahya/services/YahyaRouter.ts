@@ -128,12 +128,88 @@ export class YahyaRouter {
       payload: env.raw || null,
     } as any)
 
-    // Approval reply short-circuit — confirms a pending tool call instead
-    // of starting a new run. The harness consults YahyaMessage rows with
-    // `awaitingApproval=true` to find the run to unblock; that wiring
-    // lives in the harness itself.
+    // Approval reply short-circuit — when the inbound is the user's
+    // YES/NO reply to a `yahya_post_approval`, we don't start a fresh
+    // run; we re-dispatch the original run with the approval recorded.
+    //
+    // Resolution path:
+    //   1. Adapter extracts the approval token from the user's reply.
+    //   2. We look up the awaiting YahyaMessage by that token.
+    //   3. We mark that message as approved + record who approved.
+    //   4. We trigger a synthetic AgentHarness run that carries the
+    //      original tool call + args + approval token in `input`. The
+    //      agent's prompt is expected to honour the token and execute
+    //      without re-prompting (AiToolGrant pins the policy).
+    //
+    // We deliberately re-trigger via `AgentHarness.run` rather than a
+    // dedicated `resume` API — keeps Yahya independent of the harness's
+    // internal pause/resume implementation. The price: the agent sees
+    // a fresh run-id; we link the two via `metadata.continuesRunId`.
     const approvalToken = (AdapterRegistry.get(channel.platform) as any)?.verifyApprovalReply?.(env)
     if (approvalToken) {
+      const pending: any[] = await YahyaMessage.findAll({
+        where: { conversationId: conversation.id, awaitingApproval: true },
+        // Most recent first — the user usually approves the latest ask.
+        orderBy: ['-createdAt'],
+        limit: 5,
+      } as any).catch(() => [])
+
+      const matched = pending.find(m => (m.payload?.approvalToken === approvalToken))
+      if (!matched) {
+        // Token didn't line up with anything outstanding — leave a
+        // breadcrumb on the inbound message so an operator can trace.
+        await YahyaMessage.update(inMsg.id, {
+          payload: { ...(inMsg.payload || {}), approvalNote: `no pending message matched token ${approvalToken}` },
+        } as any).catch(() => {})
+        return null
+      }
+
+      // Mark the original prompt resolved so it doesn't match a future
+      // reply (defensive — same token shouldn't fire twice).
+      await YahyaMessage.update(matched.id, {
+        awaitingApproval: false,
+        payload: { ...(matched.payload || {}), approvedBy: identity?.id || env.fromExternalId, approvedAt: new Date().toISOString() },
+      } as any).catch(() => {})
+
+      try {
+        const ai: any = await import('@buildlish/module-ai')
+        const claim: any = {
+          kind: 'channel_link',
+          channelIdentityId: identity?.id,
+          userId: identity?.userId,
+          tenantId: (identity as any)?.tenantId,
+          persona: identity?.personaCode,
+        }
+        const resolved = ai.SecurityGate.resolveIdentity(claim, `yahya_${channel.platform}`)
+        if (!verified) resolved.trusted = false
+
+        const result = await ai.AgentHarness.run(resolved, {
+          triggerType: 'yahya_approval_resume',
+          triggerRef: inMsg.id,
+          agentCode: conversation.agentCode || channel.defaultAgentCode || undefined,
+          input: {
+            // Synthetic input the agent's prompt knows how to consume:
+            // the original tool + args + approval token. The agent
+            // should call that tool exactly once and post the result.
+            resume: true,
+            approvalToken,
+            tool: matched.payload?.tool,
+            args: matched.payload?.args || {},
+            rationale: matched.payload?.rationale,
+            conversationId: conversation.id,
+            originalMessageId: matched.id,
+          },
+          metadata: { continuesRunId: matched.runId },
+        })
+        if (result?.runId) {
+          await YahyaMessage.update(inMsg.id, { runId: result.runId } as any).catch(() => {})
+          return result.runId
+        }
+      } catch (err: any) {
+        await YahyaMessage.update(inMsg.id, {
+          payload: { ...(inMsg.payload || {}), resumeError: err?.message || String(err) },
+        } as any).catch(() => {})
+      }
       return null
     }
 

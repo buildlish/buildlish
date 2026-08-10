@@ -30,8 +30,27 @@ const SYSTEM_FIELDS = new Set([
   'tenant_id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'deletedAt',
 ])
 
+/**
+ * Extract the field name from an orderBy entry, tolerating the
+ * direction syntaxes used across the codebase:
+ *   "name"          → name
+ *   "-name"         → name   (leading minus = descending)
+ *   "name DESC"     → name   (SQL style)
+ *   "name:asc"      → name   (colon style)
+ */
+function parseOrderByField(item: string): string {
+  return item.trim().replace(/^[-+]/, '').split(/[\s:]+/)[0]
+}
+
 export class ViewDefinitionValidator {
-  static validate(views: any[]): ValidationIssue[] {
+  /**
+   * @param knownTables Optional set of every table name declared by
+   *   any discovered module (loaded or not). Lets the relation check
+   *   distinguish a real typo (no module declares the table) from a
+   *   valid cross-module relation whose module simply isn't loaded
+   *   in this environment (e.g. sms → commerce_orders).
+   */
+  static validate(views: any[], knownTables?: Set<string>): ValidationIssue[] {
     const issues: ValidationIssue[] = []
     const seenIds = new Set<string>()
 
@@ -77,7 +96,7 @@ export class ViewDefinitionValidator {
 
       // Fields
       if (def.fields && typeof def.fields === 'object') {
-        this.validateFields(def.fields, schema, p, issues)
+        this.validateFields(def.fields, schema, p, issues, knownTables)
       }
 
       // Layout
@@ -111,7 +130,7 @@ export class ViewDefinitionValidator {
       // OrderBy
       if (def.orderBy && Array.isArray(def.orderBy)) {
         for (const item of def.orderBy) {
-          const fieldName = typeof item === 'string' ? (item.startsWith('-') ? item.slice(1) : item) : null
+          const fieldName = typeof item === 'string' ? parseOrderByField(item) : null
           if (fieldName && !schema[fieldName] && !SYSTEM_FIELDS.has(fieldName)) {
             issues.push({ severity: 'warning', category: 'view', path: `${p}.orderBy`, message: `orderBy field "${fieldName}" not found in model schema` })
           }
@@ -137,6 +156,7 @@ export class ViewDefinitionValidator {
     schema: Record<string, any>,
     prefix: string,
     issues: ValidationIssue[],
+    knownTables?: Set<string>,
   ): void {
     for (const [fieldName, fieldDef] of Object.entries(fields)) {
       if (WIDGET_ONLY_FIELDS.has(fieldName)) continue
@@ -160,7 +180,10 @@ export class ViewDefinitionValidator {
           issues.push({ severity: 'warning', category: 'view', path: `${prefix}.fields.${fieldName}`, message: `many2one field "${fieldName}" is missing "relation" property` })
         } else {
           const relModel = ModelResolver.resolve(relation)
-          if (!relModel) {
+          // Not in the live registry — but if some discovered module
+          // declares this table, it's a valid cross-module relation
+          // whose module just isn't loaded here, not a typo.
+          if (!relModel && !(knownTables && knownTables.has(relation))) {
             issues.push({ severity: 'warning', category: 'view', path: `${prefix}.fields.${fieldName}.relation`, message: `Relation "${relation}" not found in ModelRegistry` })
           }
         }

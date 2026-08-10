@@ -1,0 +1,32 @@
+{
+  "name": "Forum",
+  "code": "forum",
+  "version": "1.0.0",
+  "description": "Public community Q&A and discussion: communities, categories, posts (questions / discussions / announcements / show-and-tell), threaded comments, voting, accepted answers, badges, reputation, moderation queue, integration with knowledge base. Replaces Discourse + Stack Overflow Teams + Vanilla Forums.",
+  "category": "Productivity",
+  "system": false,
+  "application": true,
+  "moduleClass": "ForumModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "messages-square",
+    "color": "#7C3AED",
+    "sequence": 56,
+    "category": "Productivity",
+    "description": "Community Q&A, discussion, voting, badges"
+  },
+  "models": [
+    "forum_communities",
+    "forum_categories",
+    "forum_posts",
+    "forum_comments",
+    "forum_votes",
+    "forum_badges",
+    "forum_member_profiles",
+    "forum_moderation_actions"
+  ]
+}

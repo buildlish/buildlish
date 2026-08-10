@@ -50,7 +50,7 @@ export class AccountPurpose extends BaseModel {
     currencyId: { type: 'uuid', reference: { table: 'currencies', field: 'id', onDelete: 'SET NULL' } },
 
     branchId: { type: 'uuid', reference: { table: 'branches', field: 'id', onDelete: 'SET NULL' } },
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
 
     // The actual account this purpose resolves to
     accountId: {

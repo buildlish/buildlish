@@ -1,0 +1,16 @@
+{
+  "name": "Retention",
+  "code": "audit.retention",
+  "version": "1.0.0",
+  "description": "Keeps the audit_logs table bounded. Per-tenant + per-entity retention windows, a daily sweep that rolls hot rows into a compact AuditRollup before deleting them, and an admin surface to inspect / configure. Runs on the durable queue so a missed schedule self-recovers next tick.",
+  "author": "Buildlish",
+  "category": "Administration",
+  "system": true,
+  "application": false,
+  "moduleClass": "AuditRetentionModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["audit", "queue", "cron"],
+  "menus_app": "audit",
+  "models": ["audit_retention_policies", "audit_rollups"],
+  "data": ["data/defaults.ts", "data/cron_jobs.ts"]
+}

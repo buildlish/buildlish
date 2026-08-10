@@ -2,19 +2,26 @@
   "name": "Bank Feeds",
   "code": "@accounting-banking",
   "version": "1.0.0",
-  "description": "Multi-provider bank account connections (Plaid, GoCardless, Teller, EnableBanking, Tarabut, Lean, Salt Edge, manual CSV/OFX), institution catalog, and sync run history. Sibling of accounting; install when you want live bank feeds instead of manual statements.",
+  "description": "Multi-provider bank feed aggregation (Plaid, Yodlee, SaltEdge, Lean, Fintable, Basiq, Tarabut, GoCardless, Teller, EnableBanking, Stripe Financial Connections, TrueLayer, Tink, MX, Finicity, and manual CSV/OFX/MT940/CAMT.053). Institution catalog, per-tenant connections with encrypted secrets + PSD2 SCA reauth handling, raw imported statement lines that AI codes and reconciles via ai_suggestions, and inbound webhook events.",
   "category": "Finance",
   "system": false,
   "moduleClass": "AccountingBankingModule",
   "entryPoint": "./index.ts",
   "dependencies": [
     "base",
-    "accounting"
+    "accounting",
+    "ai"
   ],
   "models": [
     "acc_bank_institutions",
     "acc_bank_connections",
-    "acc_bank_sync_runs"
+    "acc_bank_sync_runs",
+    "acc_bank_feed_providers",
+    "acc_bank_feed_transactions",
+    "acc_bank_feed_webhook_events"
+  ],
+  "data": [
+    "data/bank_institutions.ts"
   ],
   "menus_app": "accounting"
 }

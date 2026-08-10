@@ -1,0 +1,22 @@
+{
+  "name": "Web Widget",
+  "code": "discuss.web_widget",
+  "version": "1.0.0",
+  "description": "Embeddable website chat widget for Discuss (Chatwoot's flagship channel). Visitor REST API + dependency-free embed script served at /api/widget/:token/widget.js.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "WebWidgetModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["web_widget_connections"],
+  "app": {
+    "icon": "message-circle",
+    "color": "#7C3AED",
+    "sequence": 52,
+    "category": "Communication",
+    "description": "Website chat — embeddable widget"
+  }
+}

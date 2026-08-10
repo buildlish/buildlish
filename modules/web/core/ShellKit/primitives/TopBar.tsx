@@ -1,5 +1,6 @@
 import React from 'react'
 import { cn } from '@/lib/utils'
+import { useShellPrefs } from '../hooks/useShellPrefs'
 
 /**
  * TopBar — the horizontal strip at the top of the shell, spanning the
@@ -40,10 +41,16 @@ export const TopBar: React.FC<TopBarProps> = ({
   className,
   bordered = true,
 }) => {
+  // Layout-pref opt-out — if the user picked "Top bar: Hidden" in the
+  // customise dialog, render nothing. Cheaper than display:none
+  // because we also skip the slot React subtrees + their effects.
+  const { layout } = useShellPrefs()
+  if (layout.topBar === 'hide') return null
+
   return (
     <header
       className={cn(
-        'flex items-center px-3 gap-3 flex-shrink-0',
+        'shell-topbar flex items-center px-3 gap-3 flex-shrink-0',
         'bg-[var(--shell-workbench-bg)] text-[var(--shell-workbench-fg)]',
         bordered && 'border-b border-[var(--shell-border)]',
         className,

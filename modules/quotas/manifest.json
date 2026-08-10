@@ -1,0 +1,16 @@
+{
+  "name": "Tenant Quotas",
+  "code": "quotas",
+  "version": "1.0.0",
+  "description": "Per-tenant resource limits + usage tracking — API calls, storage bytes, user seats, records-per-model, AI tokens, custom counters. Plans declare limits, the service checks/consumes, periodic counters auto-reset on window boundaries.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": true,
+  "application": false,
+  "loadOrder": "first",
+  "moduleClass": "QuotasModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["tenant_quota_plans", "tenant_quota_assignments", "tenant_quota_usage", "tenant_quota_events"],
+  "data": ["data/default_plans.ts"]
+}

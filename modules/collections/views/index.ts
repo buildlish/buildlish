@@ -1,0 +1,141 @@
+type FM = Record<string, any>
+const MOD = 'collections'
+const auto = (id: string, model: string, f: FM, k?: string) => {
+  const out: any[] = [
+    { id: `${id}.list`, name: id, model, type: 'list', module: MOD, is_default: true,
+      definition: { id: `${id}.list`, name: id, type: 'list', model, search: true, create: true, edit: true, delete: true, fields: f } },
+    { id: `${id}.form`, name: id, model, type: 'form', module: MOD, is_default: true,
+      definition: { id: `${id}.form`, name: id, type: 'form', model, edit: true, fields: f,
+        layout: { tabs: [{ name: 'details', groups: [{ columns: 2, fields: Object.keys(f) }] }] } } },
+  ]
+  if (k) out.push({ id: `${id}.kanban`, name: id, model, type: 'kanban', module: MOD, is_default: false,
+    definition: { id: `${id}.kanban`, name: id, type: 'kanban', model, groupBy: k, limit: 30, fields: f,
+      card: { header: f.code ? 'code' : (f.name ? 'name' : 'id'), bodyFields: Object.keys(f).slice(1, 5) } } })
+  return out
+}
+
+const policyFields: FM = {
+  code: { type: 'string' }, name: { type: 'string' }, description: { type: 'text' },
+  appliesToCustomerSegment: { type: 'enum' },
+  minOverdueAmount: { type: 'decimal' }, triggerOnDaysPastDue: { type: 'integer' },
+  suspendOnCustomerHold: { type: 'boolean' }, skipDuringDispute: { type: 'boolean' },
+  chargeLateInterest: { type: 'boolean' }, lateInterestAnnualPct: { type: 'decimal' },
+  chargeLateFee: { type: 'boolean' }, lateFeeAmount: { type: 'decimal' }, lateFeePct: { type: 'decimal' },
+  autoPlaceCreditHoldAfterDays: { type: 'integer' },
+  autoReferToLegalAfterDays: { type: 'integer' },
+  autoEscalateToManagerAfterDays: { type: 'integer' },
+  defaultAssignedTeamCode: { type: 'string' },
+  defaultAssignedUserId: { type: 'many2one', reference: 'users' },
+  priority: { type: 'integer' }, isActive: { type: 'boolean' },
+}
+const caseFields: FM = {
+  code: { type: 'string' },
+  customerContactId: { type: 'many2one', reference: 'contacts' },
+  customerName: { type: 'string' },
+  invoiceId: { type: 'many2one', reference: 'acc_invoices' },
+  invoiceNumber: { type: 'string' }, invoiceDueDate: { type: 'date' },
+  policyId: { type: 'many2one', reference: 'col_dunning_policies' },
+  scope: { type: 'enum' }, state: { type: 'enum' }, riskLevel: { type: 'enum' },
+  dunningStageReached: { type: 'integer', readonly: true },
+  nextActionDueAt: { type: 'datetime' },
+  lastContactedAt: { type: 'datetime', readonly: true },
+  contactAttemptsCount: { type: 'integer', readonly: true },
+  daysPastDue: { type: 'integer', readonly: true },
+  originalAmount: { type: 'decimal' }, paidAmount: { type: 'decimal', readonly: true },
+  outstandingAmount: { type: 'decimal', readonly: true },
+  interestAccruedAmount: { type: 'decimal', readonly: true },
+  feesChargedAmount: { type: 'decimal', readonly: true },
+  writtenOffAmount: { type: 'decimal', readonly: true }, currencyCode: { type: 'string' },
+  assignedUserId: { type: 'many2one', reference: 'users' },
+  assignedTeamCode: { type: 'string' },
+  customerOnCreditHold: { type: 'boolean', readonly: true },
+  customerCreditHoldSince: { type: 'datetime', readonly: true },
+  referredToAgencyAt: { type: 'datetime', readonly: true },
+  referredToLegalAt: { type: 'datetime', readonly: true },
+  disputeReason: { type: 'string' }, resolutionOutcome: { type: 'string' },
+  closedAt: { type: 'datetime', readonly: true },
+  helpdeskTicketId: { type: 'many2one', reference: 'helpdesk_tickets' },
+  tags: { type: 'tags' }, internalNotes: { type: 'text' },
+}
+const actionFields: FM = {
+  caseId: { type: 'many2one', reference: 'col_cases' }, sequence: { type: 'integer' },
+  actionKind: { type: 'enum' }, channel: { type: 'enum' }, direction: { type: 'enum' },
+  occurredAt: { type: 'datetime' }, scheduledFor: { type: 'datetime' },
+  completedAt: { type: 'datetime', readonly: true },
+  performedByUserId: { type: 'many2one', reference: 'users' },
+  subject: { type: 'string' }, body: { type: 'text' },
+  outcome: { type: 'enum' }, callDurationSeconds: { type: 'integer' },
+  callRecordingUrl: { type: 'string' }, attachmentUrl: { type: 'string' },
+  costAmount: { type: 'decimal' }, currencyCode: { type: 'string' }, notes: { type: 'text' },
+}
+const ptpFields: FM = {
+  caseId: { type: 'many2one', reference: 'col_cases' },
+  promiseDate: { type: 'date' }, promisedAmount: { type: 'decimal' }, currencyCode: { type: 'string' },
+  obtainedByUserId: { type: 'many2one', reference: 'users' },
+  obtainedThroughActionId: { type: 'many2one', reference: 'col_actions' },
+  customerContactName: { type: 'string' }, customerContactPhone: { type: 'string' },
+  customerCommitmentLevel: { type: 'enum' }, state: { type: 'enum' },
+  paidAmount: { type: 'decimal', readonly: true },
+  keptAt: { type: 'datetime', readonly: true }, brokenAt: { type: 'datetime', readonly: true },
+  brokenReason: { type: 'string' }, paymentMethod: { type: 'string' }, notes: { type: 'text' },
+}
+const planFields: FM = {
+  code: { type: 'string' }, caseId: { type: 'many2one', reference: 'col_cases' },
+  customerContactId: { type: 'many2one', reference: 'contacts' },
+  planKind: { type: 'enum' }, totalAmount: { type: 'decimal' },
+  interestPctApplied: { type: 'decimal' }, setupFeeAmount: { type: 'decimal' }, currencyCode: { type: 'string' },
+  numberOfInstallments: { type: 'integer' }, cadence: { type: 'enum' },
+  startDate: { type: 'date' }, endDate: { type: 'date' }, state: { type: 'enum' },
+  autoChargeEnabled: { type: 'boolean' },
+  customerSignedAt: { type: 'datetime', readonly: true },
+  contractEnvelopeId: { type: 'many2one', reference: 'esign_envelopes' },
+  paidAmount: { type: 'decimal', readonly: true }, remainingAmount: { type: 'decimal', readonly: true },
+  nextInstallmentDueAt: { type: 'date', readonly: true },
+  installmentsPaidCount: { type: 'integer', readonly: true },
+  installmentsMissedCount: { type: 'integer', readonly: true },
+  approvedByUserId: { type: 'many2one', reference: 'users' }, notes: { type: 'text' },
+}
+const instFields: FM = {
+  planId: { type: 'many2one', reference: 'col_payment_plans' },
+  caseId: { type: 'many2one', reference: 'col_cases' },
+  sequence: { type: 'integer' }, dueDate: { type: 'date' },
+  amountDue: { type: 'decimal' }, amountPaid: { type: 'decimal', readonly: true },
+  currencyCode: { type: 'string' }, state: { type: 'enum' },
+  paidAt: { type: 'datetime', readonly: true }, paymentMethod: { type: 'string' },
+  paymentSessionId: { type: 'many2one', reference: 'acc_payment_sessions' },
+  receiptUrl: { type: 'string', readonly: true },
+  failureReason: { type: 'string', readonly: true },
+  autoChargeAttempts: { type: 'integer', readonly: true },
+  reminderSentCount: { type: 'integer', readonly: true }, notes: { type: 'string' },
+}
+const woFields: FM = {
+  code: { type: 'string' },
+  caseId: { type: 'many2one', reference: 'col_cases' },
+  customerContactId: { type: 'many2one', reference: 'contacts' },
+  invoiceId: { type: 'many2one', reference: 'acc_invoices' },
+  amount: { type: 'decimal' }, currencyCode: { type: 'string' }, reason: { type: 'enum' },
+  badDebtExpenseAccountId: { type: 'many2one', reference: 'acc_accounts' },
+  journalEntryId: { type: 'many2one', reference: 'acc_journal_entries' },
+  state: { type: 'enum' },
+  proposedByUserId: { type: 'many2one', reference: 'users' },
+  proposedAt: { type: 'datetime', readonly: true },
+  approvedByUserId: { type: 'many2one', reference: 'users' },
+  approvedAt: { type: 'datetime', readonly: true },
+  rejectedByUserId: { type: 'many2one', reference: 'users' },
+  rejectedAt: { type: 'datetime', readonly: true },
+  rejectionReason: { type: 'string' },
+  postedAt: { type: 'datetime', readonly: true },
+  reversedAt: { type: 'datetime', readonly: true },
+  reversalReason: { type: 'string' }, notes: { type: 'text' },
+}
+
+export const allCollectionsViews = [
+  ...auto('coldunningpolicy', 'ColDunningPolicy', policyFields, 'appliesToCustomerSegment'),
+  ...auto('colcase', 'ColCase', caseFields, 'state'),
+  ...auto('colaction', 'ColAction', actionFields, 'actionKind'),
+  ...auto('colpromisetopay', 'ColPromiseToPay', ptpFields, 'state'),
+  ...auto('colpaymentplan', 'ColPaymentPlan', planFields, 'state'),
+  ...auto('colpaymentplaninstallment', 'ColPaymentPlanInstallment', instFields, 'state'),
+  ...auto('colwriteoff', 'ColWriteOff', woFields, 'state'),
+]
+export { allCollectionsViews as allViews }

@@ -18,5 +18,8 @@
     "acc_tax_return_submissions",
     "acc_tax_return_adjustments"
   ],
+  "data": [
+    "data/tax_return_templates.ts"
+  ],
   "menus_app": "accounting"
 }

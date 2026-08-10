@@ -239,7 +239,7 @@ export const allViews = [
     countryCode: { type: 'string',  string: 'Country code' },
     countryId:   { type: 'many2one',string: 'Country', reference: 'countries' },
     branchId:    { type: 'many2one',string: 'Branch',  reference: 'branches' },
-    departmentId:{ type: 'many2one',string: 'Department', reference: 'departments' },
+    departmentId:{ type: 'many2one',string: 'Department', reference: 'hr_departments' },
     isHalfDay:   { type: 'boolean', string: 'Half-day' },
     isPaid:      { type: 'boolean', string: 'Paid' },
     isMandatory: { type: 'boolean', string: 'Mandatory' },

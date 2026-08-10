@@ -1,0 +1,16 @@
+{
+  "name": "@buildlish/module-discuss-whatsapp",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./index.ts",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./client": "./client.ts"
+  },
+  "dependencies": {
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-discuss": "workspace:*",
+    "@buildlish/module-base": "workspace:*"
+  }
+}

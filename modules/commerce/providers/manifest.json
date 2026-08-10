@@ -1,0 +1,18 @@
+{
+  "name": "Providers",
+  "code": "commerce.providers",
+  "version": "1.0.0",
+  "description": "Registry + interface for payment / shipping / tax providers. Each concern is a pluggable surface: workspaces register Stripe, Aramex, TaxJar (or their own) at boot and the cart engine resolves the right one per region. Ships with `manual` stubs so every workspace runs out of the box.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "ProvidersModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "commerce.cart"],
+  "models": [
+    "commerce_payment_sessions",
+    "commerce_shipping_options",
+    "commerce_provider_configs"
+  ]
+}

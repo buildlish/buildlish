@@ -1,0 +1,22 @@
+{
+  "name": "TikTok",
+  "code": "discuss.tiktok",
+  "version": "1.0.0",
+  "description": "First-class TikTok Business Messaging channel for Discuss. Standalone OAuth credential model + adapter + webhook; shares the Conversation/Message data model and InboxRouter/DeliveryTracker like every other channel.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "TikTokModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["tiktok_connections"],
+  "app": {
+    "icon": "music",
+    "color": "#000000",
+    "sequence": 46,
+    "category": "Communication",
+    "description": "TikTok Business Messaging via the Business API"
+  }
+}

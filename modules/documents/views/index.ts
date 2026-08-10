@@ -441,6 +441,8 @@ const documentTypeViews = auto('documenttype', 'DocumentType', documentTypeField
 
 const documentViews = auto('document', 'Document', documentFields, {
   orderBy: ['-createdAt'],
+  actions: ['actionReextract', 'actionApplyTargetMappings'],
+  listActions: ['actionReextract', 'actionApplyTargetMappings'],
   filters: [
     { name: 'doc.filter.mine',           domain: [['ownerUserId', '=', '$uid']] },
     { name: 'doc.filter.pending_review', domain: [['processingState', '=', 'awaiting_review']] },
@@ -465,6 +467,7 @@ const documentViews = auto('document', 'Document', documentFields, {
     { label: 'doc.smart.attachments', icon: 'paperclip',  model: 'doc_document_attachments',  domain: [['documentId', '=', '$id']] },
     { label: 'doc.smart.fields',      icon: 'list-check', model: 'doc_document_field_values', domain: [['documentId', '=', '$id']] },
     { label: 'doc.smart.shares',      icon: 'share-2',    model: 'doc_document_access_grants', domain: [['documentId', '=', '$id']] },
+    { label: 'doc.smart.proposals',   icon: 'gavel',      model: 'doc_target_proposals',      domain: [['documentId', '=', '$id']] },
   ],
   kanban: { groupBy: 'processingState', cardFields: ['name', 'typeCode', 'processingState', 'validationState', 'expiresAt'] },
 })
@@ -556,6 +559,104 @@ const requestItemViews = auto('documentrequestitem', 'DocumentRequestItem', requ
   kanban: { groupBy: 'state', cardFields: ['typeCode', 'label', 'state', 'documentsUploadedCount', 'validationState'] },
 })
 
+// ─────────────────────────────────────────────────────────────────
+// DocumentTargetMapping — fieldKey → column wiring for any target model
+// ─────────────────────────────────────────────────────────────────
+const targetMappingViews = auto('documenttargetmapping', 'DocumentTargetMapping', {
+  code:                  { type: 'string',   string: 'doc.field.code', required: true },
+  name:                  { type: 'string',   string: 'doc.field.name', required: true },
+  description:           { type: 'text',     string: 'doc.field.description' },
+  documentTypeId:        { type: 'many2one', string: 'doc.field.type',           reference: 'doc_types', required: true },
+  documentTypeCode:      { type: 'string',   string: 'doc.field.type_code',      readonly: true },
+  targetModel:           { type: 'string',   string: 'doc.tm.field.target_model', required: true },
+  targetLabel:           { type: 'string',   string: 'doc.tm.field.target_label' },
+  mode:                  { type: 'enum',     string: 'doc.tm.field.mode',         widget: 'badge', required: true },
+  trigger:               { type: 'enum',     string: 'doc.tm.field.trigger',      widget: 'badge', required: true },
+  linkStrategy:          { type: 'enum',     string: 'doc.tm.field.link_strategy', widget: 'badge', required: true },
+  matchColumn:           { type: 'string',   string: 'doc.tm.field.match_column' },
+  matchFieldKey:         { type: 'string',   string: 'doc.tm.field.match_field_key' },
+  attachmentFilter:      { type: 'json',     string: 'doc.tm.field.attachment_filter' },
+  columnMap:             { type: 'json',     string: 'doc.tm.field.column_map', required: true },
+  childMaps:             { type: 'json',     string: 'doc.tm.field.child_maps' },
+  requireValidationPassed:{ type: 'boolean', string: 'doc.tm.field.require_validation_passed' },
+  requireConfidenceMin:  { type: 'decimal',  string: 'doc.tm.field.require_confidence_min' },
+  requireApproval:       { type: 'boolean',  string: 'doc.tm.field.require_approval' },
+  onConflict:            { type: 'enum',     string: 'doc.tm.field.on_conflict' },
+  isActive:              { type: 'boolean',  string: 'doc.field.is_active' },
+  isSystem:              { type: 'boolean',  string: 'doc.field.is_system', readonly: true },
+  sequence:              { type: 'integer',  string: 'doc.field.sequence' },
+  ownerModuleCode:       { type: 'string',   string: 'doc.tm.field.owner_module' },
+  runCount:              { type: 'integer',  string: 'doc.tm.field.run_count',     readonly: true },
+  successCount:          { type: 'integer',  string: 'doc.tm.field.success_count', readonly: true },
+  failureCount:          { type: 'integer',  string: 'doc.tm.field.failure_count', readonly: true },
+  lastRunAt:             { type: 'datetime', string: 'doc.tm.field.last_run_at',   readonly: true },
+  lastErrorMessage:      { type: 'string',   string: 'doc.tm.field.last_error',    readonly: true },
+}, {
+  orderBy: ['sequence', 'targetModel', 'name'],
+  filters: [
+    { name: 'doc.filter.active',  domain: [['isActive', '=', true]] },
+    { name: 'doc.filter.system',  domain: [['isSystem', '=', true]] },
+  ],
+  actions: ['actionTestMapping'],
+  formLayout: {
+    tabs: [
+      { name: 'doc.tab.identity', groups: [
+        { columns: 2, fields: ['code', 'name', 'documentTypeId', 'targetModel', 'targetLabel', 'mode', 'trigger', 'sequence', 'isActive', 'ownerModuleCode'] },
+        { columns: 1, fields: ['description'] },
+      ]},
+      { name: 'doc.tm.tab.resolution', groups: [
+        { columns: 2, fields: ['linkStrategy', 'matchColumn', 'matchFieldKey'] },
+        { columns: 1, fields: ['attachmentFilter'] },
+      ]},
+      { name: 'doc.tm.tab.columns', groups: [
+        { columns: 1, fields: ['columnMap'] },
+      ]},
+      { name: 'doc.tm.tab.children', groups: [
+        { columns: 1, fields: ['childMaps'] },
+      ]},
+      { name: 'doc.tm.tab.safety', groups: [
+        { columns: 2, fields: ['requireValidationPassed', 'requireConfidenceMin', 'requireApproval', 'onConflict'] },
+      ]},
+      { name: 'doc.tm.tab.telemetry', groups: [
+        { columns: 2, fields: ['runCount', 'successCount', 'failureCount', 'lastRunAt'] },
+        { columns: 1, fields: ['lastErrorMessage'] },
+      ]},
+    ],
+  },
+})
+
+// ─────────────────────────────────────────────────────────────────
+// DocumentTargetProposal — staged writes awaiting approval
+// ─────────────────────────────────────────────────────────────────
+const targetProposalViews = auto('documenttargetproposal', 'DocumentTargetProposal', {
+  code:             { type: 'string',   string: 'doc.field.code', readonly: true },
+  documentId:       { type: 'many2one', string: 'doc.field.document', reference: 'doc_documents' },
+  mappingId:        { type: 'many2one', string: 'doc.tm.field.mapping', reference: 'doc_target_mappings' },
+  targetModel:      { type: 'string',   string: 'doc.tm.field.target_model' },
+  targetRecordId:   { type: 'string',   string: 'doc.tm.field.target_record_id' },
+  proposedAction:   { type: 'enum',     string: 'doc.tm.field.proposed_action', widget: 'badge' },
+  payload:          { type: 'json',     string: 'doc.tm.field.payload' },
+  childPayloads:    { type: 'json',     string: 'doc.tm.field.child_payloads' },
+  diff:             { type: 'json',     string: 'doc.tm.field.diff' },
+  state:            { type: 'enum',     string: 'doc.field.processing_state', widget: 'badge' },
+  reviewedAt:       { type: 'datetime', string: 'doc.tm.field.reviewed_at' },
+  reviewedByUserId: { type: 'many2one', string: 'doc.tm.field.reviewed_by', reference: 'users' },
+  reviewNotes:      { type: 'text',     string: 'doc.tm.field.review_notes' },
+  appliedAt:        { type: 'datetime', string: 'doc.tm.field.applied_at' },
+  errorMessage:     { type: 'string',   string: 'doc.tm.field.error',     readonly: true },
+}, {
+  orderBy: ['-createdAt'],
+  filters: [
+    { name: 'doc.tm.filter.pending',  domain: [['state', '=', 'pending']] },
+    { name: 'doc.tm.filter.applied',  domain: [['state', '=', 'applied']] },
+    { name: 'doc.tm.filter.rejected', domain: [['state', '=', 'rejected']] },
+    { name: 'doc.tm.filter.failed',   domain: [['state', '=', 'failed']] },
+  ],
+  actions: ['actionApply', 'actionReject'],
+  listActions: ['actionApply', 'actionReject'],
+  kanban: { groupBy: 'state', cardFields: ['code', 'targetModel', 'proposedAction', 'state'] },
+})
+
 // ═══════════════════════════════════════════════════════════════════
 // Export
 // ═══════════════════════════════════════════════════════════════════
@@ -569,6 +670,8 @@ export const allDocumentsViews = [
   ...accessGrantViews,
   ...requestViews,
   ...requestItemViews,
+  ...targetMappingViews,
+  ...targetProposalViews,
 ]
 
 export { allDocumentsViews as allViews }

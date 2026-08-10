@@ -29,6 +29,35 @@ import { type AppItem } from '@/stores/navigation'
 
 export type RailMode = 'labels' | 'icons'
 
+// ── Layout prefs ──────────────────────────────────────────────────
+// The CANONICAL definition + storage + hook live in ShellKit
+// (`useShellPrefs`) so the layout primitives (Shell / TopBar) can
+// consume without depending on this application-level dialog. We
+// re-export under the old `useLayoutPrefs` name for back-compat with
+// any caller that imports from here.
+import {
+  DEFAULT_LAYOUT,
+  DENSITIES,
+  loadLayoutPrefs as _loadLayoutPrefs,
+  persistLayoutPrefs,
+  useShellPrefs,
+  type LayoutPrefs,
+  type SidebarPosition,
+  type TopBarMode,
+  type Density,
+} from '@/core/ShellKit'
+
+export { DEFAULT_LAYOUT, useShellPrefs as useLayoutPrefs }
+export type { LayoutPrefs, SidebarPosition, TopBarMode, Density }
+
+// Density labels live alongside the values so adding a new density
+// (e.g. 'cozy') is a one-line edit here, not a JSX hunt.
+const DENSITY_LABELS: Record<Density, string> = {
+  compact: 'Compact',
+  comfortable: 'Comfortable',
+  spacious: 'Spacious',
+}
+
 function storageKey(prefix: string, userId?: string): string {
   return `rail.${prefix}.${userId || 'anon'}`
 }
@@ -55,12 +84,17 @@ export function loadHiddenCodes(userId?: string): Set<string> {
   }
 }
 
+/** Back-compat shim — delegates to ShellKit's `loadLayoutPrefs` so
+ *  callers that imported from this file keep working unchanged.
+ *  New code should import directly from `@/core/ShellKit`. */
+export const loadLayoutPrefs = _loadLayoutPrefs
+
 /**
  * Best-effort PUT to /api/auth/preferences. Caller already wrote to
  * localStorage so a failed network call doesn't lose the change.
  */
 async function pushPrefsToServer(
-  payload: Partial<{ railMode: RailMode; railHiddenApps: string[] }>,
+  payload: Partial<{ railMode: RailMode; railHiddenApps: string[]; railLayout: LayoutPrefs }>,
   token: string | null,
 ): Promise<void> {
   if (!token) return
@@ -93,9 +127,18 @@ export async function hydrateRailPrefsFromServer(token: string | null, userId?: 
     if (!data) return
     const mode: RailMode = data.railMode === 'icons' ? 'icons' : 'labels'
     const hidden: string[] = Array.isArray(data.railHiddenApps) ? data.railHiddenApps : []
+    // Layout may be absent (older user_preferences row) — default in
+    // that case so a fresh server-side payload doesn't blow away a
+    // valid local override with `undefined`.
+    const layout: LayoutPrefs = {
+      sidebar: data?.railLayout?.sidebar === 'right' ? 'right' : 'left',
+      topBar: data?.railLayout?.topBar === 'hide' ? 'hide' : 'show',
+      density: (DENSITIES as readonly string[]).includes(data?.railLayout?.density) ? data.railLayout.density : DEFAULT_LAYOUT.density,
+    }
     try {
       localStorage.setItem(storageKey('mode', userId), mode)
       localStorage.setItem(storageKey('hidden', userId), JSON.stringify(hidden))
+      localStorage.setItem(storageKey('layout', userId), JSON.stringify(layout))
     } catch {}
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('rail:prefs'))
   } catch {
@@ -117,6 +160,13 @@ function persistHidden(codes: Set<string>, userId: string | undefined, token: st
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('rail:prefs'))
   void pushPrefsToServer({ railHiddenApps: arr }, token)
 }
+// Thin alias so the dialog's UI handlers can call `persistLayout`
+// without thinking about which arg shape ShellKit expects. ShellKit's
+// `persistLayoutPrefs` already writes the same localStorage key,
+// dispatches `rail:prefs`, and PUTs the same /api/auth/preferences
+// payload — so we just forward.
+const persistLayout = (layout: LayoutPrefs, userId: string | undefined, token: string | null) =>
+  persistLayoutPrefs(layout, userId, token)
 
 function getIcon(name?: string): React.ElementType {
   if (!name) return LucideIcons.Box
@@ -142,11 +192,13 @@ export const RailCustomizeDialog: React.FC<Props> = ({ open, onOpenChange, candi
   const token = useToken()
   const [mode, setMode] = useState<RailMode>(() => loadRailMode(user?.id))
   const [hidden, setHidden] = useState<Set<string>>(() => loadHiddenCodes(user?.id))
+  const [layout, setLayout] = useState<LayoutPrefs>(() => loadLayoutPrefs(user?.id))
 
   // Re-sync when the user changes (logout → other user logs in).
   useEffect(() => {
     setMode(loadRailMode(user?.id))
     setHidden(loadHiddenCodes(user?.id))
+    setLayout(loadLayoutPrefs(user?.id))
   }, [user?.id])
 
   const setModeAndPersist = (next: RailMode) => {
@@ -162,6 +214,14 @@ export const RailCustomizeDialog: React.FC<Props> = ({ open, onOpenChange, candi
     setHidden(next)
     persistHidden(next, user?.id, token)
     onChange?.({ mode, hidden: next })
+  }
+
+  /** Partial-update helper — saves any subset of layout fields without
+   *  the caller having to spread DEFAULT_LAYOUT every time. */
+  const updateLayout = (patch: Partial<LayoutPrefs>) => {
+    const next = { ...layout, ...patch }
+    setLayout(next)
+    persistLayout(next, user?.id, token)
   }
 
   return (
@@ -266,6 +326,95 @@ export const RailCustomizeDialog: React.FC<Props> = ({ open, onOpenChange, candi
               </AppearanceCard>
             </div>
           </div>
+
+          {/* Sidebar position — left or right. Persisted via layout.sidebar
+              and consumed by AppShell via useLayoutPrefs() (CSS var
+              `--shell-sidebar-side` flips flex order). */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground/70 font-medium">
+              Sidebar position
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <AppearanceCard
+                label="Left"
+                selected={layout.sidebar === 'left'}
+                onClick={() => updateLayout({ sidebar: 'left' })}
+              >
+                <SwatchSidebar side="left" />
+              </AppearanceCard>
+              <AppearanceCard
+                label="Right"
+                selected={layout.sidebar === 'right'}
+                onClick={() => updateLayout({ sidebar: 'right' })}
+              >
+                <SwatchSidebar side="right" />
+              </AppearanceCard>
+            </div>
+          </div>
+
+          {/* Top bar — show or hide. Hidden frees up vertical space for
+              data-heavy screens; the rail itself stays for navigation. */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground/70 font-medium">
+              Top bar
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <AppearanceCard
+                label="Visible"
+                selected={layout.topBar === 'show'}
+                onClick={() => updateLayout({ topBar: 'show' })}
+              >
+                <SwatchTopBar visible />
+              </AppearanceCard>
+              <AppearanceCard
+                label="Hidden"
+                selected={layout.topBar === 'hide'}
+                onClick={() => updateLayout({ topBar: 'hide' })}
+              >
+                <SwatchTopBar visible={false} />
+              </AppearanceCard>
+            </div>
+          </div>
+
+          {/* Density — controls spacing across forms / lists / cards.
+              The shell maps to `--shell-density` CSS var which downstream
+              components multiply into padding / gap utilities. */}
+          <div className="space-y-1.5">
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground/70 font-medium">
+              Density
+            </p>
+            <div
+              className="grid gap-2"
+              style={{ gridTemplateColumns: `repeat(${DENSITIES.length}, minmax(0, 1fr))` }}
+            >
+              {DENSITIES.map((d) => (
+                <AppearanceCard
+                  key={d}
+                  label={DENSITY_LABELS[d]}
+                  selected={layout.density === d}
+                  onClick={() => updateLayout({ density: d })}
+                >
+                  <SwatchDensity density={d} />
+                </AppearanceCard>
+              ))}
+            </div>
+          </div>
+
+          {/* Reset to defaults — the layout swatches have no
+              undo/cancel; this is the bail-out path if a user picks a
+              combo they don't like. */}
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setLayout({ ...DEFAULT_LAYOUT })
+                persistLayout({ ...DEFAULT_LAYOUT }, user?.id, token)
+              }}
+              className="text-[11px] font-medium text-muted-foreground hover:text-foreground hover:underline"
+            >
+              Reset layout to defaults
+            </button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
@@ -323,6 +472,49 @@ function SwatchIconsAndLabels() {
         <div className="h-3 w-3 rounded-sm bg-foreground/40" />
         <div className="h-1 w-5 rounded-full bg-foreground/40" />
       </div>
+    </div>
+  )
+}
+
+/** Sidebar position swatch — narrow column on left or right, with a
+ *  larger content area beside it. Mirrors the AppShell layout. */
+function SwatchSidebar({ side }: { side: 'left' | 'right' }) {
+  return (
+    <div className={cn('w-full h-full flex gap-1 p-1', side === 'right' && 'flex-row-reverse')}>
+      <div className="w-2.5 h-full rounded-sm bg-foreground/70" />
+      <div className="flex-1 h-full rounded-sm bg-foreground/20" />
+    </div>
+  )
+}
+
+/** Top-bar visibility swatch — header band above content vs. content
+ *  edge-to-edge. */
+function SwatchTopBar({ visible }: { visible: boolean }) {
+  return (
+    <div className="w-full h-full flex flex-col gap-1 p-1">
+      {visible && <div className="h-1.5 w-full rounded-sm bg-foreground/70" />}
+      <div className="flex-1 w-full rounded-sm bg-foreground/20" />
+    </div>
+  )
+}
+
+/** Per-density swatch dimensions. Single source of truth — adding a
+ *  density requires one line here, not a ternary cascade. */
+const SWATCH_SPEC: Record<Density, { rows: number; gap: string }> = {
+  compact:     { rows: 4, gap: 'gap-0.5' },
+  comfortable: { rows: 3, gap: 'gap-1' },
+  spacious:    { rows: 2, gap: 'gap-2' },
+}
+
+/** Density swatch — number + spacing of stacked rows hints at
+ *  resulting list / form density. */
+function SwatchDensity({ density }: { density: Density }) {
+  const { rows, gap } = SWATCH_SPEC[density]
+  return (
+    <div className={cn('w-full h-full flex flex-col py-1.5 px-2', gap)}>
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className="h-1 w-full rounded-full bg-foreground/40" />
+      ))}
     </div>
   )
 }
@@ -386,4 +578,10 @@ export function useRailPrefs(): {
     },
   }
 }
+
+// `useLayoutPrefs` is exported from the top of this file as an alias
+// of ShellKit's `useShellPrefs` — no duplicate hook lives here. The
+// shell primitives consume the same hook directly from ShellKit;
+// this re-export keeps existing application call sites working
+// without an import-path migration.
 

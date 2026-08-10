@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useNavigationStore, type MenuItem } from "@/stores/navigation";
+import { useMenuTree } from "@/hooks/useMenus";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,83 +38,22 @@ function getIcon(iconName?: string): React.ElementType {
  * Horizontal navigation for topbar layout mode.
  * Renders top-level menus as buttons, children as dropdowns.
  */
-export const HeaderNavigation: React.FC<{ token: string }> = ({ token }) => {
+export const HeaderNavigation: React.FC<{ token: string }> = ({ token: _token }) => {
   const { t } = useTranslation();
-  const [allMenus, setAllMenus] = useState<MenuItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const setNavMenuItems = useNavigationStore((s) => s.setMenuItems);
   const activeMenuCode = useNavigationStore((s) => s.activeMenuCode);
   const navigateToMenu = useNavigationStore((s) => s.navigateToMenu);
   const activeAppCode = useNavigationStore((s) => s.activeAppCode);
   const apps = useNavigationStore((s) => s.apps);
 
+  // Shared module-level menus cache + tree builder — same source as
+  // Navigation sidebar, so three nav surfaces issue ONE /api/v1/menus
+  // fetch per page-load instead of three.
+  const { tree: allMenus, loading } = useMenuTree();
+
   useEffect(() => {
-    const fetchMenus = async () => {
-      try {
-        const domain = JSON.stringify([["is_active", "=", true]]);
-        const response = await fetch(`/api/v1/menus?limit=500&sort=sequence&domain=${encodeURIComponent(domain)}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          credentials: "include",
-        });
-        if (response.ok) {
-          const data = await response.json();
-          const menus = data.data || [];
-          const menuMap = new Map<string, MenuItem>();
-          const rootMenus: MenuItem[] = [];
-
-          menus.forEach((menu: any) => {
-            const item: MenuItem = {
-              id: menu.id,
-              name: menu.name,
-              code: menu.code,
-              description: menu.description,
-              icon: menu.icon,
-              path: menu.path || `/${menu.code}`,
-              type: menu.type || "menu",
-              sequence: menu.sequence || 0,
-              level: menu.level || 0,
-              parentId: ((v: any) => typeof v === 'object' && v?.id ? v.id : v)(menu.parentId || menu.parent_id),
-              appId: ((v: any) => typeof v === 'object' && v?.id ? v.id : v)(menu.appId || menu.app_id),
-              isActive: menu.isActive !== false && menu.is_active !== false,
-              isVisible: menu.isVisible !== false && menu.is_visible !== false,
-              model: menu.model,
-              view_type: menu.view_type,
-              view_id: menu.view_id,
-              metadata: menu.metadata,
-              children: [],
-            };
-            menuMap.set(item.id, item);
-          });
-
-          menuMap.forEach((item) => {
-            if (item.parentId) {
-              const parent = menuMap.get(item.parentId);
-              if (parent) {
-                parent.children = parent.children || [];
-                parent.children.push(item);
-                parent.children.sort((a, b) => a.sequence - b.sequence);
-              }
-            } else {
-              rootMenus.push(item);
-            }
-          });
-
-          rootMenus.sort((a, b) => a.sequence - b.sequence);
-          setAllMenus(rootMenus);
-          setNavMenuItems(rootMenus);
-        }
-      } catch (error) {
-        console.error("Error fetching menus:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMenus();
-  }, [token]);
+    setNavMenuItems(allMenus as unknown as MenuItem[]);
+  }, [allMenus, setNavMenuItems]);
 
   const appMenus = useMemo(() => {
     if (!activeAppCode) return [];
@@ -231,9 +171,8 @@ export const HeaderNavigation: React.FC<{ token: string }> = ({ token }) => {
  * Floating menu button for fullscreen layout mode.
  * Opens a Sheet (slide-over panel) with full navigation.
  */
-export const FloatingNavTrigger: React.FC<{ token: string }> = ({ token }) => {
+export const FloatingNavTrigger: React.FC<{ token: string }> = ({ token: _token }) => {
   const { t } = useTranslation();
-  const [allMenus, setAllMenus] = useState<MenuItem[]>([]);
   const [open, setOpen] = useState(false);
   const activeMenuCode = useNavigationStore((s) => s.activeMenuCode);
   const navigateToMenu = useNavigationStore((s) => s.navigateToMenu);
@@ -242,70 +181,9 @@ export const FloatingNavTrigger: React.FC<{ token: string }> = ({ token }) => {
   const apps = useNavigationStore((s) => s.apps);
   const activeApp = useNavigationStore((s) => s.getActiveApp)();
 
-  useEffect(() => {
-    const fetchMenus = async () => {
-      try {
-        const domain = JSON.stringify([["is_active", "=", true]]);
-        const response = await fetch(`/api/v1/menus?limit=500&sort=sequence&domain=${encodeURIComponent(domain)}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          credentials: "include",
-        });
-        if (response.ok) {
-          const data = await response.json();
-          const menus = data.data || [];
-          const menuMap = new Map<string, MenuItem>();
-          const rootMenus: MenuItem[] = [];
-
-          menus.forEach((menu: any) => {
-            const item: MenuItem = {
-              id: menu.id,
-              name: menu.name,
-              code: menu.code,
-              description: menu.description,
-              icon: menu.icon,
-              path: menu.path || `/${menu.code}`,
-              type: menu.type || "menu",
-              sequence: menu.sequence || 0,
-              level: menu.level || 0,
-              parentId: ((v: any) => typeof v === 'object' && v?.id ? v.id : v)(menu.parentId || menu.parent_id),
-              appId: ((v: any) => typeof v === 'object' && v?.id ? v.id : v)(menu.appId || menu.app_id),
-              isActive: menu.isActive !== false && menu.is_active !== false,
-              isVisible: menu.isVisible !== false && menu.is_visible !== false,
-              model: menu.model,
-              view_type: menu.view_type,
-              view_id: menu.view_id,
-              metadata: menu.metadata,
-              children: [],
-            };
-            menuMap.set(item.id, item);
-          });
-
-          menuMap.forEach((item) => {
-            if (item.parentId) {
-              const parent = menuMap.get(item.parentId);
-              if (parent) {
-                parent.children = parent.children || [];
-                parent.children.push(item);
-                parent.children.sort((a, b) => a.sequence - b.sequence);
-              }
-            } else {
-              rootMenus.push(item);
-            }
-          });
-
-          rootMenus.sort((a, b) => a.sequence - b.sequence);
-          setAllMenus(rootMenus);
-        }
-      } catch (error) {
-        console.error("Error fetching menus:", error);
-      }
-    };
-
-    fetchMenus();
-  }, [token]);
+  // Same shared cache the sidebar uses — opening the floating trigger
+  // doesn't fire a second /api/v1/menus call.
+  const { tree: allMenus } = useMenuTree();
 
   const appMenus = useMemo(() => {
     if (!activeAppCode) return [];

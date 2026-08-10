@@ -1,0 +1,61 @@
+export const frameworkViews = [
+  {
+    id: 'esg_framework.list',
+    name: 'Frameworks',
+    model: 'EsgFramework',
+    type: 'list',
+    module: 'esg',
+    is_default: true,
+    definition: {
+      id: 'esg_framework.list',
+      name: 'Frameworks',
+      type: 'list',
+      model: 'EsgFramework',
+      search: true, create: true, edit: true, delete: true,
+      orderBy: ['name'],
+      fields: {
+        name: { type: 'string', string: 'Name' },
+        code: { type: 'string', string: 'Code' },
+        pillar: { type: 'enum', string: 'Pillar', widget: 'badge' },
+        version: { type: 'string', string: 'Version' },
+        isActive: { type: 'boolean', string: 'Active' },
+      },
+      filters: [
+        { id: 'active', name: 'Active', domain: [['isActive', '=', true]], default: true },
+        { id: 'all', name: 'All', domain: [] },
+      ],
+    },
+  },
+  {
+    id: 'esg_framework.form',
+    name: 'Framework',
+    model: 'EsgFramework',
+    type: 'form',
+    module: 'esg',
+    is_default: true,
+    definition: {
+      id: 'esg_framework.form',
+      name: 'Framework',
+      type: 'form',
+      model: 'EsgFramework',
+      edit: true,
+      fields: {
+        name: { type: 'string', string: 'Name', required: true },
+        code: { type: 'string', string: 'Code', required: true },
+        fullName: { type: 'string', string: 'Full Name' },
+        pillar: { type: 'enum', string: 'Pillar', widget: 'badge' },
+        version: { type: 'string', string: 'Version' },
+        website: { type: 'url', string: 'Website' },
+        isActive: { type: 'boolean', string: 'Active' },
+        description: { type: 'text', string: 'Description' },
+      },
+      layout: {
+        header: [{ columns: 3, fields: ['name', 'code', 'pillar'] }],
+        groups: [
+          { columns: 2, fields: ['fullName', 'version', 'website', 'isActive'] },
+          { columns: 1, fields: ['description'] },
+        ],
+      },
+    },
+  },
+]

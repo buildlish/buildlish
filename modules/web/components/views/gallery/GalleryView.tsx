@@ -3,6 +3,7 @@ import { ModelCard, type ModelCardField } from '@/components/views/ModelCard'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Loader2, ImageOff } from 'lucide-react'
+import { EmptyState } from '../shared/EmptyState'
 import { useTranslation } from '@/lib/i18n'
 import type { SearchParams } from '@/lib/searchApi'
 import { useModelList } from '@/hooks/useModelQuery'
@@ -122,18 +123,14 @@ export const GalleryView: React.FC<GalleryViewProps> = ({
     )
   }
 
-  // Empty state
+  // Empty state — uses the shared <EmptyState> so the gallery shows
+  // the same look as kanban/list/tree when there are no records.
   if (records.length === 0 && !loading) {
     return (
-      <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-        <ImageOff className="h-12 w-12 mb-4 opacity-40" />
-        <p className="text-lg font-medium">
-          {searchParams?.search ? t('base.view.no_results') : t('base.view.no_records')}
-        </p>
-        {searchParams?.search && (
-          <p className="text-sm mt-1">{t('base.view.try_different_search')}</p>
-        )}
-      </div>
+      <EmptyState
+        type={searchParams?.search ? 'no_filter' : 'no_data'}
+        icon={<ImageOff />}
+      />
     )
   }
 

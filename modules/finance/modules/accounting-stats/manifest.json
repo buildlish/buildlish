@@ -1,17 +1,24 @@
 {
   "name": "Statistical Accounts",
-  "code": "accounting-stats",
+  "code": "@accounting-stats",
   "version": "1.0.0",
   "description": "Non-financial 'GL': headcount, units sold, MRR, ARR, square feet, kWh, carbon kg — any KPI captured alongside financial entries with the same multi-dimensional rigor. Reports mix financial and non-financial naturally (ARR/HC, revenue per FTE, $/m²).",
   "category": "Finance",
   "system": false,
   "moduleClass": "AccountingStatsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "accounting"],
+  "dependencies": [
+    "base",
+    "accounting",
+    "hrms.employees"
+  ],
   "models": [
     "acc_statistical_accounts",
     "acc_statistical_entries",
     "acc_statistical_series"
+  ],
+  "data": [
+    "data/statistical_accounts.ts"
   ],
   "menus_app": "finance"
 }

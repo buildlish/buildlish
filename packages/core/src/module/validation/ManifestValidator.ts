@@ -133,8 +133,10 @@ export class ManifestValidator {
     }
 
     // System modules CAN expose an app block (e.g. base → Settings),
-    // but flag it so authors are intentional about it.
-    if (raw.system === true && raw.app && raw.application !== false) {
+    // but flag it so authors are intentional about it. Any explicit
+    // `application` value (true or false) counts as confirmation —
+    // only the ambiguous undefined case warrants a warning.
+    if (raw.system === true && raw.app && raw.application === undefined) {
       issues.push({ severity: 'warning', category: 'manifest', path: at('app'), message: 'System module exposes an app block — set "application: false" to hide from launcher, or "application: true" to confirm intent' })
     }
 

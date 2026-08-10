@@ -7,7 +7,13 @@
   "system": false,
   "moduleClass": "PurchaseModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "operations.products", "operations.inventory"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "operations.products",
+    "operations.inventory",
+    "hrms.employees"
+  ],
   "models": [
     "ops_purchase_requisitions",
     "ops_purchase_rfqs",

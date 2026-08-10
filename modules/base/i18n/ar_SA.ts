@@ -160,6 +160,7 @@ export default {
   'base.view.kanban': 'كانبان',
   'base.view.calendar': 'تقويم',
   'base.view.dashboard': 'لوحة التحكم',
+  'base.view.insights': 'الرؤى',
   'base.view.report': 'تقرير',
   'base.view.tree': 'شجرة',
   'base.view.gantt': 'جانت',
@@ -345,6 +346,23 @@ export default {
   'base.kanban.board': 'لوحة',
   'base.kanban.empty_hint': 'ستظهر السجلات هنا بمجرد إنشائها.',
   'base.kanban.empty_hint_create': 'ابدأ بإنشاء أول سجل لك.',
+
+  // ── حالات الفراغ المشتركة (تستخدمها جميع أنواع العرض) ──
+  'base.empty.no_data_title': 'لا توجد سجلات بعد',
+  'base.empty.no_data_desc': 'ابدأ بإنشاء أول سجل لك.',
+  'base.empty.no_results_title': 'لم يتم العثور على نتائج',
+  'base.empty.no_results_desc': 'حاول تعديل البحث أو الفلاتر.',
+  'base.empty.no_access_title': 'الوصول مقيد',
+  'base.empty.no_access_desc': 'ليس لديك صلاحية لعرض هذا المحتوى.',
+  'base.empty.error_title': 'حدث خطأ',
+  'base.empty.error_desc': 'تعذّر تحميل البيانات. حاول مرة أخرى.',
+  'base.empty.no_filter_title': 'لا توجد سجلات مطابقة',
+  'base.empty.no_filter_desc': 'تمت فلترة جميع السجلات. جرّب تغيير الفلاتر.',
+  'base.empty.empty_folder_title': 'هذا القسم فارغ',
+  'base.empty.empty_folder_desc': 'لا توجد عناصر في هذا المجلد بعد.',
+  'base.empty.create_first': 'أنشئ السجل الأول',
+  'base.empty.clear_filters': 'مسح الفلاتر',
+  'base.calendar.no_events_period': 'لا توجد أحداث في هذه الفترة — انقر على فتحة لإنشاء حدث',
 
   // ── Saved Filters ──
   'base.action.saved_filters': 'الفلاتر المحفوظة',

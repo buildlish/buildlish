@@ -44,7 +44,7 @@ export class User extends BaseModel {
 
     password: { type: 'password', required: true },
     passwordChangedAt: { type: 'timestamptz' },
-    passwordResetToken: { type: 'string' },
+    passwordResetToken: { type: 'string', length: 255 },
     passwordResetExpires: { type: 'timestamptz' },
 
     firstName: { type: 'string', required: true, length: 100 },
@@ -88,7 +88,10 @@ export class User extends BaseModel {
 
     companyId: { type: 'uuid', reference: { table: 'companies', field: 'id' } },
     companyIds: { type: 'jsonb', default: [] },
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id' } },
+    // Soft link to hrms.employees / hr_departments. No FK constraint:
+    // base loads before hrms, so the constraint would fail at boot. The
+    // value is still a uuid + UI binds it via the hr_departments lookup.
+    departmentId: { type: 'uuid' },
     branchId: { type: 'uuid', reference: { table: 'branches', field: 'id' } },
     managerId: { type: 'uuid', reference: { table: 'users', field: 'id' } },
 
@@ -120,7 +123,7 @@ export class User extends BaseModel {
     lockedUntil: { type: 'timestamptz' },
 
     twoFactorEnabled: { type: 'boolean', default: false },
-    twoFactorSecret: { type: 'string' },
+    twoFactorSecret: { type: 'string', length: 255 },
     twoFactorRecoveryCodes: { type: 'jsonb' },
 
     apiKeys: { type: 'jsonb' },
@@ -207,7 +210,8 @@ export class User extends BaseModel {
 
   static relations = {
     company: { type: 'belongsTo', model: 'Company', foreignKey: 'companyId' },
-    department: { type: 'belongsTo', model: 'Department', foreignKey: 'departmentId' },
+    // Department relation lives in hrms.employees; cross-app relation
+    // declared from the consumer side (Employee.userId) instead.
     branch: { type: 'belongsTo', model: 'Branch', foreignKey: 'branchId' },
     language: { type: 'belongsTo', model: 'Language', foreignKey: 'languageId' },
     timezone: { type: 'belongsTo', model: 'Timezone', foreignKey: 'timezoneId' },

@@ -110,7 +110,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   const resolvedIcon = icon ?? defaults.icon
 
   return (
-    <div className={cn('flex flex-col items-center justify-center gap-5 py-16 animate-fade-in-up', className)}>
+    <div className={cn('flex flex-1 min-h-0 flex-col items-center justify-center gap-5 py-16 animate-fade-in-up', className)}>
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted/40 text-muted-foreground/50 border border-border/40 animate-float">
         {React.isValidElement(resolvedIcon)
           ? React.cloneElement(resolvedIcon as React.ReactElement, {

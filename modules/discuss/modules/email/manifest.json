@@ -1,0 +1,22 @@
+{
+  "name": "Email",
+  "code": "discuss.email",
+  "version": "1.0.0",
+  "description": "First-class email channel for Discuss over IMAP (inbound poll) + SMTP (outbound). Threads by sender address; mail libs are optional/lazy.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "EmailModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["email_connections"],
+  "app": {
+    "icon": "mail",
+    "color": "#64748B",
+    "sequence": 50,
+    "category": "Communication",
+    "description": "Email — IMAP/SMTP mailbox"
+  }
+}

@@ -1,13 +1,18 @@
 {
-  "name": "Check-ins & 1:1s",
+  "name": "Check-ins",
   "code": "checkins",
   "version": "1.0.0",
   "description": "Continuous-feedback layer — recurring 1:1 meetings between manager and employee with templated agendas + private notes, weekly check-ins (Lattice/15Five style) capturing wins/challenges/priorities/mood, peer high-fives, career conversations, and development goals tracked separately from delivery goals.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "CheckinsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees"
+  ],
   "models": [
     "hr_checkin_templates",
     "hr_one_on_ones",
@@ -16,5 +21,12 @@
     "hr_high_fives",
     "hr_development_goals",
     "hr_career_conversations"
-  ]
+  ],
+  "app": {
+    "icon": "message-circle",
+    "color": "#eab308",
+    "sequence": 310,
+    "category": "Human Resources",
+    "description": "1:1s, weekly check-ins, high-fives, development goals"
+  }
 }

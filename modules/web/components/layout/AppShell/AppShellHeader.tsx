@@ -64,13 +64,25 @@ export const AppShellHeader: React.FC<AppShellHeaderProps> = ({ showSidebar }) =
 
   return (
     <header
+      // marginRight reserves space on the right for the docked
+      // AssistantPanel (--assistant-dock-width is published on
+      // documentElement by AssistantPanel; unset → 0). Without it,
+      // the header sits FULL-WIDTH under the fixed assistant panel:
+      // the right-cluster (NotificationBell, Studio, etc.) ends up
+      // hidden behind the panel, and the absolutely-centered
+      // ModeSwitcher reads as off-center because its 50% is taken
+      // against the full header width, not the visible portion.
+      // Using marginRight (not paddingRight) keeps the existing
+      // `px-[--page-padding-x]` page padding intact instead of
+      // collapsing it into the dock-width reservation.
+      style={{ marginRight: 'var(--assistant-dock-width, 0px)' }}
       className={cn(
         // Subtle backdrop-blur instead of a hard white stripe. Keeps
         // the "floating controls" feel from the prior borderless look
         // while still giving a clear visual boundary against the
         // sidebar — without one, sidebar-header text and breadcrumb
         // text wrap into the same physical row and read as one mess.
-        'relative flex h-header shrink-0 items-center gap-2 px-[--page-padding-x] md:px-[--page-padding-x-md] transition-all duration-normal bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border/40',
+        'relative flex h-header shrink-0 items-center gap-2 px-[--page-padding-x] md:px-[--page-padding-x-md] transition-[margin] duration-normal bg-background/80 backdrop-blur supports-[backdrop-filter]:bg-background/60 border-b border-border/40',
         config.header.sticky && 'sticky top-0 z-sticky',
       )}
     >

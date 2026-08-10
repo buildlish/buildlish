@@ -7,7 +7,7 @@ import {
   type WebhookDeliveryAttempt,
 } from '@buildlish/core'
 import { WebhookSubscription } from '../models/WebhookSubscription.model'
-import { WebhookDelivery } from '../models/WebhookDelivery.model'
+import { WebhookEventDelivery } from '../models/WebhookDelivery.model'
 
 /**
  * Wire the core webhook dispatcher to the WebhookSubscription /
@@ -47,7 +47,7 @@ export function startWebhookBridge(): void {
     recordDelivery: async (attempt: WebhookDeliveryAttempt): Promise<void> => {
       await TenantContext.runAsync({ tenantId: attempt.tenantId }, async () => {
         try {
-          await WebhookDelivery.create({
+          await WebhookEventDelivery.create({
             subscriptionId: attempt.subscriptionId,
             event: attempt.event,
             url: attempt.url,

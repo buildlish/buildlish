@@ -72,15 +72,10 @@ export const CategoryAppRail: React.FC = () => {
   // a deep URL and never went through the launcher.
   useEffect(() => {
     if (apps.length > 0 || !token) return
-    // Same domain as AppLauncher / useAppFetch — `application=true` is
-    // the single source of truth for "shows in the launcher rail."
-    const domain = JSON.stringify([
-      ['status', '=', 'installed'],
-      ['isActive', '=', true],
-      ['application', '=', true],
-      ['hidden', '=', false],
-    ])
-    fetch(`/api/v1/modules?limit=100&domain=${encodeURIComponent(domain)}`, {
+    // Single source of truth for "shows in the launcher rail" — the
+    // /api/modules/launcher endpoint already filters out ghost apps
+    // (no-menu modules and sub-modules that inherit into a parent).
+    fetch(`/api/modules/launcher`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((r) => (r.ok ? r.json() : null))

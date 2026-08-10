@@ -1,6 +1,11 @@
 import { nanoid } from "nanoid";
-import { hash, compare } from "bcryptjs";
+// bcryptjs is CJS-only; under ESM, named imports throw
+// "does not provide an export named 'compare'". Take the default
+// (the CJS module.exports object) and destructure off of it.
+import bcrypt from "bcryptjs";
 import { config } from "../config";
+
+const { hash: bcryptHash, compare: bcryptCompare } = bcrypt;
 
 export const generateId = (prefix?: string): string => {
   const id = nanoid();
@@ -13,14 +18,14 @@ export const generateUUID = (): string => {
 
 export const hashPassword = async (password: string): Promise<string> => {
   const rounds = config.get("BCRYPT_ROUNDS");
-  return await hash(password, rounds);
+  return await bcryptHash(password, rounds);
 };
 
 export const comparePassword = async (
   password: string,
   hash: string,
 ): Promise<boolean> => {
-  return await compare(password, hash);
+  return await bcryptCompare(password, hash);
 };
 
 export const sleep = (ms: number): Promise<void> => {

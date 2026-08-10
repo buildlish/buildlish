@@ -53,7 +53,7 @@ export class PerformanceObligation extends BaseModel {
 
     // ─── Pricing ────────────────────────────────────────────────────
     quantity: { type: 'decimal', precision: 18, scale: 4, default: '1' },
-    standalone­SellingPrice: { type: 'decimal', precision: 24, scale: 6 },
+    standaloneSellingPrice: { type: 'decimal', precision: 24, scale: 6 },
     standaloneSellingPriceSource: {
       type: 'enum',
       enumName: 'acc_po_ssp_source_enum',
@@ -86,7 +86,7 @@ export class PerformanceObligation extends BaseModel {
 
     // ─── Multi-dim (for revenue dashboards) ─────────────────────────
     salespersonId: { type: 'uuid', reference: { table: 'users', field: 'id', onDelete: 'SET NULL' } },
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     productCategoryCode: { type: 'string', length: 60 },
     customFields: { type: 'jsonb' },
   }

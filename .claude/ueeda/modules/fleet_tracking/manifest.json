@@ -1,0 +1,24 @@
+{
+  "name": "Fleet Tracking",
+  "code": "fleet_tracking",
+  "version": "0.1.0",
+  "description": "Geofences, trips, live location aggregated from telemetry.",
+  "category": "Ueeda",
+  "domain": "fleet",
+  "system": false,
+  "moduleClass": "UeedaFleetTrackingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "map-pin",
+    "color": "#0ea5e9",
+    "sequence": 190,
+    "category": "Ueeda",
+    "description": "Geofences, trips, live location aggregated from telemetry."
+  },
+  "data": []
+}

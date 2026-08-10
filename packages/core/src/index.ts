@@ -1,3 +1,14 @@
+// Explicit re-exports of the high-traffic bindings BEFORE the `export *`
+// chain. Some loaders (tsx watch + Node ESM linker, observed in the
+// Buildlish dev pipeline) fail to resolve named bindings transitively
+// through nested `export *` re-exports — with `BaseModel` in particular
+// going invisible at static link time and breaking the whole base
+// module load. Naming the binding explicitly here guarantees it's part
+// of the package-root namespace regardless of how a linker walks the
+// star chain. Keep this list short — only add bindings if you see the
+// same "does not provide an export named X" failure.
+export { BaseModel } from './model/BaseModel'
+export { db } from './database/connection'
 export * from './database'
 export * from './cache'
 export * from './queue'
@@ -25,6 +36,15 @@ export * from './module/ModuleLoader'
 export * from './module/ModuleBackup'
 export * from './module/ModuleMigrationRunner'
 export * from './module/validation'
+// OpenAPI 3.0 spec generation + Swagger UI / ReDoc shells. Surfaced
+// in core so any consumer can build a spec from the live ModelRegistry
+// without depending on the `openapi` module being installed.
+export * from './openapi'
+// Server-side i18n formatting (money / number / date / relative) —
+// pure helpers over Intl.*. Same reason as openapi: every module that
+// emits user-facing values should be able to use them without
+// importing yet another module.
+export * from './formatting'
 export * from './version'
 export * from './reporting'
 export * from './graphql'
@@ -65,4 +85,8 @@ export type {
 } from './agent'
 
 // Re-export Express types so modules only need @buildlish/core
-export type { Express, Request, Response, NextFunction, Router } from 'express'
+export type { Express, Request, Response, NextFunction } from 'express'
+// `Router` is both a value (factory function) and a type — re-export both
+// so modules can do `import { Router } from '@buildlish/core'` and call it.
+export { Router } from 'express'
+export type { Router as RouterType } from 'express'

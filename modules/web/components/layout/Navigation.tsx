@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useEffect, useMemo } from "react";
 import { useNavigationStore, type MenuItem } from "@/stores/navigation";
+import { useMenus } from "@/hooks/useMenus";
 import {
   SidebarGroup,
   SidebarGroupLabel,
@@ -24,7 +25,12 @@ import * as LucideIcons from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 
 interface NavigationProps {
-  token: string;
+  /**
+   * Kept for back-compat with plugin-registered `layout.navigation`
+   * components that still read it; this implementation pulls the token
+   * via `useToken()` inside the shared `useMenus()` cache.
+   */
+  token?: string;
 }
 
 function getIcon(iconName?: string): React.ElementType {
@@ -69,10 +75,8 @@ function filterMenus(
   return result;
 }
 
-export const Navigation: React.FC<NavigationProps> = ({ token }) => {
+export const Navigation: React.FC<NavigationProps> = () => {
   const { t } = useTranslation();
-  const [allMenus, setAllMenus] = useState<MenuItem[]>([]);
-  const [loading, setLoading] = useState(true);
   const setNavMenuItems = useNavigationStore((s) => s.setMenuItems);
   const activeMenuCode = useNavigationStore((s) => s.activeMenuCode);
   const navigateToMenu = useNavigationStore((s) => s.navigateToMenu);
@@ -81,95 +85,67 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
   const searchQuery = useNavigationStore((s) => s.searchQuery);
   const setSearchQuery = useNavigationStore((s) => s.setSearchQuery);
 
-  useEffect(() => {
-    const fetchMenus = async (retries = 8) => {
-      try {
-        const domain = JSON.stringify([["is_active", "=", true]]);
-        const response = await fetch(
-          `/api/v1/menus?limit=500&sort=sequence&domain=${encodeURIComponent(domain)}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-            credentials: "include",
-          },
-        );
+  // Shared module-level cache: the sidebar, top-bar nav, and command
+  // palette all read from the same in-memory copy instead of each
+  // issuing its own /api/v1/menus fetch on mount.
+  const { menus: rawMenus, loading } = useMenus();
 
-        if (
-          (response.status === 503 || response.status === 404) &&
-          retries > 0
-        ) {
-          setTimeout(() => fetchMenus(retries - 1), 3000);
-          return;
+  // Build the tree (parent → children) once per cache update. The
+  // server returns a flat list ordered by sequence; the renderer wants
+  // root menus with nested children.
+  const allMenus = useMemo<MenuItem[]>(() => {
+    const menuMap = new Map<string, MenuItem>();
+    const rootMenus: MenuItem[] = [];
+    // FK fields may be expanded to { id, name } by the API — extract id.
+    const fkId = (val: any): string | undefined =>
+      typeof val === "object" && val?.id ? val.id : val;
+
+    rawMenus.forEach((menu: any) => {
+      const item: MenuItem = {
+        id: menu.id,
+        name: menu.name,
+        code: menu.code,
+        description: menu.description,
+        icon: menu.icon,
+        path: menu.path || `/${menu.code}`,
+        type: menu.type || "menu",
+        sequence: menu.sequence || 0,
+        level: menu.level || 0,
+        parentId: fkId(menu.parentId || menu.parent_id),
+        appId: fkId(menu.appId || menu.app_id),
+        isActive: menu.isActive !== false && menu.is_active !== false,
+        isVisible: menu.isVisible !== false && menu.is_visible !== false,
+        model: menu.model,
+        view_type: menu.view_type,
+        view_id: menu.view_id,
+        metadata: menu.metadata,
+        children: [],
+      };
+      menuMap.set(item.id, item);
+    });
+
+    menuMap.forEach((item) => {
+      if (item.parentId) {
+        const parent = menuMap.get(item.parentId);
+        if (parent) {
+          parent.children = parent.children || [];
+          parent.children.push(item);
+          parent.children.sort((a, b) => a.sequence - b.sequence);
         }
-
-        if (response.ok) {
-          const data = await response.json();
-          const menus = data.data || [];
-
-          const menuMap = new Map<string, MenuItem>();
-          const rootMenus: MenuItem[] = [];
-
-          // Helper: FK fields may be expanded to { id, name } by the API — extract raw id
-          const fkId = (val: any): string | undefined =>
-            typeof val === "object" && val?.id ? val.id : val;
-
-          menus.forEach((menu: any) => {
-            const item: MenuItem = {
-              id: menu.id,
-              name: menu.name,
-              code: menu.code,
-              description: menu.description,
-              icon: menu.icon,
-              path: menu.path || `/${menu.code}`,
-              type: menu.type || "menu",
-              sequence: menu.sequence || 0,
-              level: menu.level || 0,
-              parentId: fkId(menu.parentId || menu.parent_id),
-              appId: fkId(menu.appId || menu.app_id),
-              isActive: menu.isActive !== false && menu.is_active !== false,
-              isVisible:
-                menu.isVisible !== false && menu.is_visible !== false,
-              model: menu.model,
-              view_type: menu.view_type,
-              view_id: menu.view_id,
-              metadata: menu.metadata,
-              children: [],
-            };
-            menuMap.set(item.id, item);
-          });
-
-          menuMap.forEach((item) => {
-            if (item.parentId) {
-              const parent = menuMap.get(item.parentId);
-              if (parent) {
-                parent.children = parent.children || [];
-                parent.children.push(item);
-                parent.children.sort((a, b) => a.sequence - b.sequence);
-              }
-            } else {
-              rootMenus.push(item);
-            }
-          });
-
-          rootMenus.sort((a, b) => a.sequence - b.sequence);
-          setAllMenus(rootMenus);
-          setNavMenuItems(rootMenus);
-        }
-      } catch (error) {
-        if (retries > 0) {
-          setTimeout(() => fetchMenus(retries - 1), 3000);
-          return;
-        }
-        console.error("Error fetching menus:", error);
-      } finally {
-        setLoading(false);
+      } else {
+        rootMenus.push(item);
       }
-    };
+    });
 
-    fetchMenus();
-  }, [token]);
+    rootMenus.sort((a, b) => a.sequence - b.sequence);
+    return rootMenus;
+  }, [rawMenus]);
+
+  // Push the tree into the global navigation store so other surfaces
+  // (breadcrumbs, page titles) can read it without re-fetching.
+  useEffect(() => {
+    setNavMenuItems(allMenus);
+  }, [allMenus, setNavMenuItems]);
 
   // Filter menus by active app
   const appMenus = useMemo(() => {
@@ -239,11 +215,15 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
   // matches the structural nesting.
   const renderLeafItem = (item: MenuItem, indent = false, compact = false) => {
     if (!item.isVisible || !item.isActive) return null;
-    // Hide leaves with no view/action: a leaf without view_id, view_type, or
-    // model has nothing to navigate to — clicking it would be a dead-end.
-    // Parent items (with children) bypass this check via renderParentItem /
+    // Hide leaves with no view/action: a leaf without view_id, view_type,
+    // model, custom component (metadata.component), or url has nothing
+    // to navigate to — clicking it would be a dead-end. Parent items
+    // (with children) bypass this check via renderParentItem /
     // renderGroupSection, so collapsible groups still show.
-    const hasTarget = !!(item.view_id || item.view_type || item.model);
+    const hasTarget = !!(
+      item.view_id || item.view_type || item.model ||
+      item.metadata?.component || (item as any).url
+    );
     if (!hasTarget) return null;
     const isActive = activeMenuCode === item.code;
     const Icon = getIcon(item.icon);
@@ -276,13 +256,17 @@ export const Navigation: React.FC<NavigationProps> = ({ token }) => {
   };
 
   // A child is renderable if it has its own children (it'll be a parent),
-  // OR it has a navigation target (view_id / view_type / model). Anything
+  // OR it has a navigation target — view_id / view_type / model, or a
+  // custom component declared via metadata.component, or a url. Anything
   // else is dead weight and shouldn't expand its parent.
   const isChildRenderable = (c: MenuItem): boolean => {
     if (!c.isVisible || !c.isActive) return false;
     const hasOwnRenderableChildren = (c.children || []).some(isChildRenderable);
     if (hasOwnRenderableChildren) return true;
-    return !!(c.view_id || c.view_type || c.model);
+    return !!(
+      c.view_id || c.view_type || c.model ||
+      c.metadata?.component || (c as any).url
+    );
   };
 
   const renderParentItem = (item: MenuItem) => {

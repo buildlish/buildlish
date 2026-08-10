@@ -49,7 +49,7 @@ export default {
       aiAutoExtract: true,
       defaultSensitivity: 'pii',
       defaultRetentionDays: 2555,
-      defaultAccessLevel: 'restricted',
+      defaultAccessLevel: 'private',
       customerInstructions: 'Upload a clear color photo or scan of your passport bio page. Make sure all four corners are visible.',
       isRequestable: true,
       isSystem: true,

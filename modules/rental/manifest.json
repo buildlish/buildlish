@@ -1,0 +1,32 @@
+{
+  "name": "Rental",
+  "code": "rental",
+  "version": "1.0.0",
+  "description": "Short- and long-term physical asset rental: cars, equipment, gear, party supplies, AV kit, venues. Reuses the standard product catalog (ops_product_templates + ops_product_variants + ops_product_instances) and only adds rental-specific facets — no duplicate catalog. Pickup/return workflow with condition reports, late-fee automation, deposits, damage charges.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "RentalModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "products"
+  ],
+  "app": {
+    "icon": "key-round",
+    "color": "#06B6D4",
+    "sequence": 49,
+    "category": "Operations",
+    "description": "Equipment, vehicle, and venue rental — pickup, return, deposits"
+  },
+  "models": [
+    "rent_template_facets",
+    "rent_instance_facets",
+    "rent_pricing_rules",
+    "rent_orders",
+    "rent_order_lines",
+    "rent_handovers",
+    "rent_damage_reports"
+  ]
+}

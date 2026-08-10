@@ -46,7 +46,7 @@ const provFields: FM = {
   relatedAssetId: { type: 'many2one', reference: 'acc_capital_assets' },
   relatedDebtId: { type: 'many2one', reference: 'acc_debt_instruments' },
   companyId: { type: 'many2one', reference: 'companies' },
-  departmentId: { type: 'many2one', reference: 'departments' },
+  departmentId: { type: 'many2one', reference: 'hr_departments' },
   projectId: { type: 'many2one', reference: 'projects' },
   state: { type: 'enum' },
   approvalRunId: { type: 'many2one', reference: 'acc_approval_runs' },

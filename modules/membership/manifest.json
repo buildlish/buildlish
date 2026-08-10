@@ -1,0 +1,30 @@
+{
+  "name": "Membership",
+  "code": "membership",
+  "version": "1.0.0",
+  "description": "Recurring memberships for clubs, gyms, associations, co-working spaces, schools, religious organisations. Plans link to the standard product catalog (ops_product_variants) for billing; this module only carries membership-specific entitlements (benefits, check-ins, family sharing, freeze policy). Distinct from subscriptions (pure recurring billing) and loyalty (points/tiers on top of regular purchases).",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "MembershipModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "id-card",
+    "color": "#A855F7",
+    "sequence": 50,
+    "category": "Operations",
+    "description": "Recurring memberships, family plans, check-ins, perks"
+  },
+  "models": [
+    "mem_plans",
+    "mem_benefits",
+    "mem_family_groups",
+    "mem_memberships",
+    "mem_check_ins",
+    "mem_payments"
+  ]
+}

@@ -1,7 +1,6 @@
-import type { Request, Response, Router as RouterType } from '@buildlish/core'
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Router } = require('express') as { Router: () => RouterType }
+import type { Request, Response, RouterType } from '@buildlish/core'
 import { StarterPromptRegistry } from '../services/StarterPromptRegistry'
+import { Router } from "@buildlish/core";
 
 /**
  * Read-only registry endpoint for the AssistantPanel WelcomeCard.

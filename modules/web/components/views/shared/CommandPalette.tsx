@@ -9,6 +9,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command'
 import { useNavigationStore, type AppItem, type MenuItem } from '@/stores/navigation'
+import { useMenuTree } from '@/hooks/useMenus'
 import { useTranslation } from '@/lib/i18n'
 import { modelToEndpoint } from '@/lib/utils'
 import {
@@ -226,27 +227,30 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ token }) => {
   const abortRef = useRef<AbortController | null>(null)
 
   const apps = useNavigationStore((s) => s.apps)
-  const menuItems = useNavigationStore((s) => s.menuItems)
+  const storeMenuItems = useNavigationStore((s) => s.menuItems)
   const setMenuItems = useNavigationStore((s) => s.setMenuItems)
   const setApps = useNavigationStore((s) => s.setApps)
+  // Pull from the shared module-level menus cache rather than firing a
+  // dedicated /api/v1/menus call from the palette — same source as the
+  // sidebar and top-bar navigation.
+  const { tree: cachedMenuTree } = useMenuTree()
+  const menuItems: MenuItem[] = storeMenuItems.length > 0
+    ? storeMenuItems
+    : (cachedMenuTree as unknown as MenuItem[])
   const navigateToApp = useNavigationStore((s) => s.navigateToApp)
   const navigateToMenu = useNavigationStore((s) => s.navigateToMenu)
   const navigateToForm = useNavigationStore((s) => s.navigateToForm)
   const navigateToAppMenu = useNavigationStore((s) => s.navigateToAppMenu)
   const navigateToHome = useNavigationStore((s) => s.navigateToHome)
 
-  // Ensure menus & apps are loaded so search works even from the home/apps page
+  // Ensure menus & apps are loaded so search works even from the home/apps page.
+  // Menus come from the shared cache (no per-palette fetch); we just
+  // mirror them into the navigation store on first mount so other
+  // surfaces that read `store.menuItems` directly (breadcrumbs, etc.)
+  // see the same data.
   useEffect(() => {
-    if (menuItems.length === 0) {
-      const menuDomain = encodeURIComponent(JSON.stringify([['is_active','=',true]]))
-      fetch(`/api/v1/menus?limit=500&sort=sequence&domain=${menuDomain}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((r) => r.json())
-        .then((result) => {
-          if (result.data) setMenuItems(result.data)
-        })
-        .catch(() => {})
+    if (storeMenuItems.length === 0 && cachedMenuTree.length > 0) {
+      setMenuItems(cachedMenuTree as unknown as MenuItem[])
     }
     if (apps.length === 0) {
       const domain = encodeURIComponent(JSON.stringify([['status','=','installed'],['isActive','=',true],['application','=',true],['hidden','=',false]]))

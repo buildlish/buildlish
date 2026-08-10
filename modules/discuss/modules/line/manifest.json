@@ -1,0 +1,22 @@
+{
+  "name": "LINE",
+  "code": "discuss.line",
+  "version": "1.0.0",
+  "description": "First-class LINE Messaging API channel for Discuss. Signature-verified webhook + Push API send.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "LineModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["line_connections"],
+  "app": {
+    "icon": "message-circle",
+    "color": "#06C755",
+    "sequence": 48,
+    "category": "Communication",
+    "description": "LINE — Messaging API"
+  }
+}

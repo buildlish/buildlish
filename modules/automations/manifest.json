@@ -7,7 +7,7 @@
   "category": "Productivity",
   "system": false,
   "application": true,
-  "loadOrder": "after-base",
+  "loadOrder": "normal",
   "moduleClass": "AutomationsModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base", "workflow"],

@@ -1,0 +1,11 @@
+# Tell Grafana to load dashboard JSON from the mounted folder.
+apiVersion: 1
+providers:
+  - name: Buildlish
+    orgId: 1
+    folder: Buildlish
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

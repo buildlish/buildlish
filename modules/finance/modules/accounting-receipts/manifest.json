@@ -1,0 +1,24 @@
+{
+  "name": "Receipts",
+  "code": "@accounting-receipts",
+  "version": "1.0.0",
+  "description": "Inbound receipt + vendor-invoice OCR + AI coding pipeline. Sources: email inbox, upload, mobile camera, WhatsApp forward, drive folder sync. Runs OCR + LLM extraction into structured line items, then the receipts copilot proposes coding via ai_suggestions. Per-vendor learned coding cache. Sits on top of the standard ai module (ai_runs, ai_suggestions, ai_memories, ai_insight_extractors) — no duplicate primitives.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingReceiptsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "documents",
+    "ai",
+    "accounting"
+  ],
+  "models": [
+    "acc_receipts",
+    "acc_receipt_extraction_runs",
+    "acc_receipt_vendor_codings",
+    "acc_receipt_inbox_channels"
+  ],
+  "menus_app": "accounting"
+}

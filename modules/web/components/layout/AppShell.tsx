@@ -27,7 +27,12 @@ import { OverlayHost } from '@/core/overlay/OverlayHost'
 import { useDevModeStore } from '@/stores/devmode'
 import { useLayoutStore } from '@/stores/layout'
 import { useNavigationStore } from '@/stores/navigation'
-import { YahyaChatSurface, useYahyaMode } from '@buildlish/module-yahya/client'
+import {
+  YahyaChatSurface,
+  ConversationSidebar,
+  AppMentions,
+  useYahyaMode,
+} from '@buildlish/module-yahya/client'
 import { DevPanel } from '../dev/DevPanel'
 import { StudioOverlay } from '../studio/StudioOverlay'
 import { CommandPalette } from '../views/shared/CommandPalette'
@@ -38,10 +43,12 @@ import { AppShellContent } from './AppShell/AppShellContent'
 import { AppShellHeader } from './AppShell/AppShellHeader'
 import { AppShellSidebar } from './AppShell/AppShellSidebar'
 import { LauncherFallback } from './AppShell/LauncherFallback'
+import { TabStrip } from './AppShell/TabStrip'
 import { NotificationBell } from '../notifications/NotificationBell'
 import { UserMenuDropdown } from './AppShell/UserMenuDropdown'
 import { useAppFetch } from './AppShell/useAppFetch'
 import { useLayoutCssVars } from './AppShell/useLayoutCssVars'
+import { useTabsStore } from '@/stores/tabs'
 
 export const AppShell: React.FC = () => {
   const user = useCurrentUser()
@@ -65,6 +72,20 @@ export const AppShell: React.FC = () => {
   React.useEffect(() => {
     loadMakerComponents(token).catch(() => {})
   }, [token])
+
+  // Tab strip ↔ navigation store binding. Every nav store change
+  // (sidebar click, smart-button jump, record open) flows back into
+  // the active tab's snapshot so its label/route stays in sync, and
+  // the very first navigation creates the initial tab automatically
+  // — no `initFromCurrentNav` call needed in the host.
+  //
+  // One bare `.subscribe()` is fine here: `syncFromNav` is idempotent
+  // and cheap, the only state it reads/writes is the small `tabs`
+  // array, and we already pay one render per nav change anyway.
+  React.useEffect(() => {
+    useTabsStore.getState().syncFromNav()
+    return useNavigationStore.subscribe(() => useTabsStore.getState().syncFromNav())
+  }, [])
 
   // Publish the active app/menu into Yahya's context store. When the
   // panel opens with this set, the welcome greeting swaps from a
@@ -90,10 +111,56 @@ export const AppShell: React.FC = () => {
   // the chat surface. Tools still drive the AiCursorOverlay (mounted
   // here) over whatever artifact / form the assistant renders.
   const yahyaMode = useYahyaMode((s) => s.mode)
+  // Apps subscription is read at the top level (rules of hooks) and
+  // memoised so the AppMentions popover stays in sync as the
+  // navigation store hydrates / refreshes. The yahya module deliberately
+  // doesn't import the navigation store — the host wires it.
+  const apps = useNavigationStore((s) => s.apps)
+  const mentionApps = React.useMemo(
+    () => apps.map((a) => ({ code: a.code, name: a.name, description: a.description })),
+    [apps],
+  )
   if (yahyaMode === 'yahya') {
+    // First-name extraction is duplicated from HeroWidget /
+    // AppLauncher; keep the fallback chain identical so the greeting
+    // reads the same across all three surfaces (workspace launcher,
+    // launcher fallback, and the Yahya chat hero).
+    const firstName = (user?.firstName || user?.displayName || user?.username || '').split(' ')[0] || ''
+
+    // Conversation sidebar → host navigation. Both callbacks switch
+    // OUT of Yahya mode and into the workspace shell so the model
+    // view / view-router actually render — leaving us in chat mode
+    // would silently swallow the navigation since YahyaChatSurface
+    // doesn't host an AppShellContent.
+    const setYahyaMode = useYahyaMode.getState().setMode
+    const navigateToAppMenu = useNavigationStore.getState().navigateToAppMenu
+
+    const handleViewAllConversations = () => {
+      setYahyaMode('workspace')
+      navigateToAppMenu('yahya', 'yahya_conversations')
+    }
+
+    const handleNavigateContext = (ctx: { kind: string; id?: string; label?: string }) => {
+      // Always switch back to the workspace shell — that alone lands
+      // the user on their previously-active menu (the same one
+      // attachContext was set from in 99% of cases), so even when we
+      // can't route precisely the UX is "go back to where you were".
+      setYahyaMode('workspace')
+      // For `route` kinds the context id IS the menu code; route by
+      // code so loaded conversations that were anchored to a different
+      // menu still land correctly. `view` kinds store the MODEL name
+      // (not a menu code) which navigateToMenu can't resolve, and
+      // there's no model→menu helper in the nav store yet; fall back
+      // to the mode-switch above for those.
+      if (ctx.kind === 'route' && ctx.id) {
+        useNavigationStore.getState().navigateToMenu(ctx.id)
+      }
+    }
+
     return (
       <>
         <YahyaChatSurface
+          userName={firstName || undefined}
           topbarSlot={
             <>
               <NotificationBell token={token} />
@@ -104,6 +171,12 @@ export const AppShell: React.FC = () => {
               />
             </>
           }
+          sidebar={
+            <ConversationSidebar
+              onViewAll={handleViewAllConversations}
+              onNavigateContext={handleNavigateContext}
+            />
+          }
         />
         <MyAccountDialog
           open={accountOpen}
@@ -113,6 +186,8 @@ export const AppShell: React.FC = () => {
           onLogout={onLogout}
           onUserUpdated={onUserUpdated}
         />
+        {/* `@` popover for app references in the composer textarea. */}
+        <AppMentions apps={mentionApps} />
         <AiCursorOverlay />
       </>
     )
@@ -165,6 +240,11 @@ export const AppShell: React.FC = () => {
 
       <SidebarInset className="overflow-hidden">
         {showHeader && <AppShellHeader showSidebar={showSidebar} />}
+        {/* Tab strip sits BELOW the header (which still owns shell
+            controls + breadcrumb) and ABOVE the content. Renders
+            itself null when no tabs are open so the bare app
+            launcher doesn't get a phantom empty strip. */}
+        <TabStrip />
         <AppShellContent />
       </SidebarInset>
 

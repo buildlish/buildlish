@@ -1,0 +1,24 @@
+{
+  "name": "Rental B2B",
+  "code": "rental_b2b",
+  "version": "0.1.0",
+  "description": "Corporate / fleet-lease agreements with billing cycles.",
+  "category": "Ueeda",
+  "domain": "rental",
+  "system": false,
+  "moduleClass": "UeedaRentalB2bModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "briefcase",
+    "color": "#f59e0b",
+    "sequence": 310,
+    "category": "Ueeda",
+    "description": "Corporate / fleet-lease agreements with billing cycles."
+  },
+  "data": []
+}

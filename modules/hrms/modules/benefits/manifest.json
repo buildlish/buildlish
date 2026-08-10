@@ -1,0 +1,30 @@
+{
+  "name": "Benefits",
+  "code": "benefits",
+  "version": "1.0.0",
+  "description": "Employee benefits administration — insurance carriers, plan catalog, open enrollment windows, dependent-linked coverage, claims. Includes agentic recommenders that suggest the right plan per employee family + budget.",
+  "category": "Human Resources",
+  "system": false,
+  "application": true,
+  "moduleClass": "BenefitsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "ai"
+  ],
+  "models": [
+    "hr_benefit_carriers",
+    "hr_benefit_plans",
+    "hr_benefit_enrollment_windows",
+    "hr_benefit_enrollments",
+    "hr_benefit_claims"
+  ],
+  "app": {
+    "icon": "shield",
+    "color": "#16a34a",
+    "sequence": 430,
+    "category": "Human Resources",
+    "description": "Carriers, plans, open enrollment, claims + AI plan recommender"
+  }
+}

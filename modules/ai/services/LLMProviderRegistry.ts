@@ -8,6 +8,7 @@ import type {
 import { LlmProvider } from '../models/LlmProvider.model'
 import { LlmCredential } from '../models/LlmCredential.model'
 import { LangfuseTracer } from './LangfuseTracer'
+import { BusinessMetrics } from '@buildlish/core'
 
 /**
  * LLMProviderRegistry — the pluggable LLM layer.
@@ -140,6 +141,17 @@ export class LLMProviderRegistry {
         totalTokensUsed: { __raw__: `total_tokens_used + ${Number(result.tokensUsed.total) || 0}` } as any,
       }).catch(() => {})
     }
+    // Best-effort Prometheus telemetry — token usage for cost / unit-economics
+    // dashboards. Never throws into the request path.
+    try {
+      BusinessMetrics.recordLlmUsage({
+        provider: provider.providerName,
+        model: provider.model,
+        inputTokens: Number(result.tokensUsed.input) || 0,
+        outputTokens: Number(result.tokensUsed.output) || 0,
+        status: 'success',
+      })
+    } catch { /* metrics must never break completion */ }
     // Best-effort observability — Langfuse failures never affect the
     // caller. Standalone trace per call unless a parent was passed.
     if (LangfuseTracer.isEnabled()) {

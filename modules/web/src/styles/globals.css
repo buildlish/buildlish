@@ -573,3 +573,38 @@
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Dashboard grid (react-grid-layout overrides) ────────────────
+   Tunes the library defaults to match the rest of the app: muted
+   placeholder when dragging, dashed border in edit mode, and a corner
+   resize handle that picks up the foreground colour instead of the
+   default low-contrast SVG. */
+.rgl-buildlish .react-grid-item.react-grid-placeholder {
+  background: hsl(var(--primary) / 0.12) !important;
+  border: 1.5px dashed hsl(var(--primary) / 0.5) !important;
+  border-radius: 0.5rem;
+  opacity: 1;
+}
+.rgl-buildlish.rgl-editing .react-grid-item {
+  outline: 1px dashed hsl(var(--border));
+  outline-offset: -1px;
+  border-radius: 0.5rem;
+  transition: outline-color 150ms ease;
+}
+.rgl-buildlish.rgl-editing .react-grid-item:hover {
+  outline-color: hsl(var(--primary) / 0.5);
+}
+.rgl-buildlish .react-resizable-handle {
+  background: none;
+}
+.rgl-buildlish .react-resizable-handle::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid hsl(var(--muted-foreground));
+  border-bottom: 2px solid hsl(var(--muted-foreground));
+  opacity: 0.6;
+}

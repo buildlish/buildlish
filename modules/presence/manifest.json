@@ -1,0 +1,14 @@
+{
+  "name": "Presence",
+  "code": "presence",
+  "version": "1.0.0",
+  "description": "Real-time presence + soft field locks. Tracks who's viewing or editing a record over WebSocket, fans out updates to subscribers in the same room, and surfaces collaborative-edit hints (X is editing field Y). Pluggable backend — memory by default; Redis adapter slots in for multi-pod deployments.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": true,
+  "application": false,
+  "moduleClass": "PresenceModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["presence_field_locks"]
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Knowledge",
+  "code": "knowledge",
+  "version": "1.0.0",
+  "description": "Unified knowledge graph. Markdown entries, strategies, playbooks, and reports with wiki-style [[links]] form the substrate. Auto-derived nodes for every workspace/module/model/field/relation/skill so the AI walks ONE graph to find what's relevant. Inspired by Obsidian and Logseq; built for agent discovery rather than human-only browsing.",
+  "author": "Buildlish",
+  "category": "Productivity",
+  "system": false,
+  "application": true,
+  "moduleClass": "KnowledgeModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "ai"],
+  "models": [
+    "knowledge_nodes",
+    "knowledge_links",
+    "knowledge_entries",
+    "knowledge_collections",
+    "knowledge_tags",
+    "knowledge_strategies",
+    "knowledge_playbooks",
+    "knowledge_reports"
+  ],
+  "app": {
+    "icon": "network",
+    "color": "#7C3AED",
+    "sequence": 35,
+    "category": "Productivity",
+    "description": "Wiki + strategy + playbook graph the AI walks"
+  }
+}

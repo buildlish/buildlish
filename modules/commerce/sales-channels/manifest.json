@@ -1,0 +1,17 @@
+{
+  "name": "Sales Channels",
+  "code": "commerce.sales_channels",
+  "version": "1.0.0",
+  "description": "Same product, many channels. A SalesChannel scopes products + pricing + inventory to a specific surface (online store, POS, B2B portal, marketplace). The cart references a sales channel; pricing + availability resolution honours it.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "SalesChannelsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products", "commerce.region"],
+  "models": [
+    "commerce_sales_channels",
+    "commerce_channel_products"
+  ]
+}

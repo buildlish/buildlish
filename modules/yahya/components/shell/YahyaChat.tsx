@@ -1,13 +1,15 @@
 'use client'
 
 import React from 'react'
+import { PenSquare, GraduationCap, Code2, Workflow, Search } from 'lucide-react'
 import {
   ChatStream,
   Composer,
   ArtifactCanvas,
   useAssistant,
 } from '@buildlish/module-ai/client'
-import { YahyaHeroMark } from './YahyaMarks'
+import { YahyaPetalIcon } from './YahyaMarks'
+import { AgentSelector } from './AgentSelector'
 
 /**
  * YahyaChat — the single reusable Yahya chat surface.
@@ -46,6 +48,12 @@ export interface YahyaChatProps {
   showArtifactCanvas?: boolean
   emptyHero?: React.ReactNode
   maxChatWidth?: string
+  /** When false, hide the agent picker in the chat toolbar. Default true. */
+  showAgentSelector?: boolean
+  /** Extra controls rendered next to the agent picker (e.g. model selector). */
+  toolbarRight?: React.ReactNode
+  /** Display name woven into the empty-state greeting. Optional. */
+  userName?: string
 }
 
 export const YahyaChat: React.FC<YahyaChatProps> = ({
@@ -53,6 +61,9 @@ export const YahyaChat: React.FC<YahyaChatProps> = ({
   showArtifactCanvas = true,
   emptyHero,
   maxChatWidth = '48rem',
+  showAgentSelector = true,
+  toolbarRight,
+  userName,
 }) => {
   const hasTurns = useAssistant((s) => s.turns.length > 0)
   const currentArtifact = useAssistant((s) => s.currentArtifact)
@@ -63,10 +74,16 @@ export const YahyaChat: React.FC<YahyaChatProps> = ({
       {sidebar}
 
       <div className="flex-1 flex flex-col min-h-0">
+        {(showAgentSelector || toolbarRight) && (
+          <div className="flex items-center justify-end gap-2 px-4 py-2 border-b border-foreground/[0.06]">
+            {showAgentSelector && <AgentSelector />}
+            {toolbarRight}
+          </div>
+        )}
         {hasTurns ? (
           <ChatColumn maxChatWidth={maxChatWidth} />
         ) : (
-          emptyHero ?? <YahyaEmptyHero maxChatWidth={maxChatWidth} />
+          emptyHero ?? <YahyaEmptyHero maxChatWidth={maxChatWidth} userName={userName} />
         )}
       </div>
 
@@ -98,41 +115,85 @@ function ChatColumn({ maxChatWidth }: { maxChatWidth: string }) {
 
 // ── Empty state hero ───────────────────────────────────────────────
 
+interface YahyaEmptyHeroProps {
+  maxChatWidth: string
+  userName?: string
+}
+
 /**
  * The default empty state. The composer here is the SAME shared
  * `<Composer />` used in the active chat path — no duplicated input
  * markup. It just sits inside a centered hero card so the surface
  * doesn't feel barren before the first message.
+ *
+ * Layout takes its cues from Claude's chat surface: a single-line
+ * inline greeting (small petal mark + heading), composer below, and a
+ * row of quick-action chips beneath the composer. The earlier
+ * vertically-stacked "mark + title + subtitle + composer + tip"
+ * design felt monumentally branded; the inline form lets the surface
+ * read as a tool the user is about to use rather than a landing page.
  */
-function YahyaEmptyHero({ maxChatWidth }: { maxChatWidth: string }) {
+function YahyaEmptyHero({ maxChatWidth, userName }: YahyaEmptyHeroProps) {
+  const greeting = userName ? `Welcome back, ${userName}.` : 'How can I help today?'
   return (
-    // Anchored a bit above visual center — perfectly-centered feels
-    // bottom-heavy once the topbar is in. Roughly a Brain / ChatGPT
-    // proportion: hero ~30% from the top.
-    <div className="flex-1 flex flex-col items-center px-6 pt-[14vh] pb-12 overflow-auto">
+    <div className="flex-1 flex flex-col items-center px-6 pt-[16vh] pb-12 overflow-auto">
       <div className="w-full" style={{ maxWidth: maxChatWidth }}>
-        <div className="text-center mb-6">
-          <YahyaHeroMark />
-          <h1 className="mt-4 text-3xl font-semibold tracking-tight">
-            Yahya
-            <span className="text-foreground/40 text-xs align-super ml-1 font-normal">
-              TM
-            </span>
+        {/* Inline mark + heading — a single row instead of a stacked
+            hero block. Tracks Claude's "✷ <name> returns!" pattern. */}
+        <div className="flex items-center justify-center gap-3 mb-7">
+          <YahyaPetalIcon className="text-[28px]" />
+          <h1 className="text-[28px] font-medium tracking-tight text-foreground/90">
+            {greeting}
           </h1>
-          <p className="mt-2 text-foreground/55 text-sm leading-relaxed max-w-md mx-auto">
-            Just ask. I'll open views, run workflows, fill forms, and act on your behalf.
-          </p>
         </div>
 
         {/* Same composer used in the active chat path. No duplication. */}
         <Composer />
 
-        <p className="mt-5 text-center text-[11px] text-foreground/40">
-          Tip — switch to{' '}
-          <span className="text-foreground/70 font-medium">Workspace</span>{' '}
-          in the topbar to mix the assistant with hands-on UI.
-        </p>
+        <QuickActions />
       </div>
+    </div>
+  )
+}
+
+interface QuickAction {
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  /** Sent verbatim to the composer when the chip is clicked. */
+  prompt: string
+}
+
+const QUICK_ACTIONS: QuickAction[] = [
+  { label: 'Write',    icon: PenSquare,      prompt: 'Help me draft ' },
+  { label: 'Learn',    icon: GraduationCap,  prompt: 'Explain ' },
+  { label: 'Code',     icon: Code2,          prompt: 'Write code that ' },
+  { label: 'Workflow', icon: Workflow,       prompt: 'Build a workflow that ' },
+  { label: 'Find',     icon: Search,         prompt: 'Find ' },
+]
+
+/**
+ * Capability chips beneath the composer. These describe what Yahya
+ * can DO (write/learn/code/...) — they are NOT installed-app
+ * shortcuts, which is the distinction the host launcher's removed
+ * "Quick" chips violated. Clicking one seeds the composer with a
+ * starter prompt so the user can keep typing instead of hitting a
+ * blank textarea.
+ */
+function QuickActions() {
+  const send = useAssistant((s) => s.send)
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+      {QUICK_ACTIONS.map(({ label, icon: Icon, prompt }) => (
+        <button
+          key={label}
+          type="button"
+          onClick={() => send(prompt)}
+          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full border border-foreground/10 bg-foreground/[0.03] hover:bg-foreground/[0.06] text-foreground/75 hover:text-foreground text-[12.5px] font-medium transition-colors"
+        >
+          <Icon className="h-3.5 w-3.5" />
+          {label}
+        </button>
+      ))}
     </div>
   )
 }

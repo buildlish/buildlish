@@ -28,7 +28,7 @@ import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useNavigationStore, type AppItem } from '@/stores/navigation'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Search, GripVertical, ArrowLeft, LayoutGrid, ArrowRight, Plus, Command } from 'lucide-react'
+import { Search, GripVertical, ArrowLeft, LayoutGrid, ArrowRight, Command } from 'lucide-react'
 import * as LucideIcons from 'lucide-react'
 import { DragDropContext, Droppable, Draggable, type DropResult } from '@hello-pangea/dnd'
 import { useTranslation } from '@/lib/i18n'
@@ -147,18 +147,12 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({ token }) => {
     if (apps.length > 0) { setLoading(false); return }
     const fetchApps = async (retries = 8) => {
       try {
-        // `application=true` is the Odoo-style explicit flag for "this
-        // module shows in the App Launcher" — derived from the manifest's
-        // `application` field (or `app` block presence) by the ModuleLoader.
-        // `hidden=false` is the per-module admin opt-out — set in the DB to
-        // suppress an app without touching its manifest.
-        const domain = JSON.stringify([
-          ['status', '=', 'installed'],
-          ['isActive', '=', true],
-          ['application', '=', true],
-          ['hidden', '=', false],
-        ])
-        const response = await fetch(`/api/v1/modules?limit=100&domain=${encodeURIComponent(domain)}`, {
+        // /api/modules/launcher returns installed + application:true +
+        // hidden:false modules that ALSO own at least one menu. That
+        // last clause hides ghost apps (sub-modules that inherit menus
+        // into a parent, or no-menu utility modules), so the launcher
+        // never shows a tile that leads to an empty sidebar.
+        const response = await fetch(`/api/modules/launcher`, {
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         })
         if ((response.status === 503 || response.status === 404) && retries > 0) {
@@ -255,21 +249,6 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({ token }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, activeApps])
 
-  // ── Quick actions — first few apps as one-click deep links ──────
-  const quickActions = useMemo(() => {
-    // Pick a handful of high-signal apps for one-click chips. Tries
-    // each preferred code in order and falls back to whatever's
-    // available so installs missing some apps still show something.
-    const preferred = ['invoicing', 'contacts', 'products', 'accounting', 'operations']
-    const picks: AppItem[] = []
-    for (const code of preferred) {
-      const found = topLevelApps.find((a) => a.code === code)
-      if (found && !picks.includes(found)) picks.push(found)
-      if (picks.length >= 3) break
-    }
-    return picks
-  }, [topLevelApps])
-
   // ── Drag reorder inside a drilled group ─────────────────────────
   const onDragEnd = useCallback((result: DropResult) => {
     if (!result.destination || result.source.index === result.destination.index) return
@@ -362,34 +341,6 @@ export const AppLauncher: React.FC<AppLauncherProps> = ({ token }) => {
                 </kbd>
               </div>
 
-              {/* Quick action chips */}
-              {!search.trim() && quickActions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 mt-4">
-                  <span className="text-xs uppercase tracking-wider text-muted-foreground/70 me-1">Quick</span>
-                  {quickActions.map((app, i) => {
-                    return (
-                      <motion.button
-                        key={app.id}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ delay: 0.1 + i * 0.04, duration: 0.25 }}
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => navigateToApp(app.code)}
-                        className="inline-flex items-center gap-1.5 h-8 ps-1.5 pe-3 rounded-full border border-border/60 bg-card hover:bg-accent transition-colors text-xs font-medium"
-                      >
-                        <span
-                          className="flex h-5 w-5 items-center justify-center rounded-full"
-                          style={{ backgroundColor: app.color || 'hsl(var(--primary))' }}
-                        >
-                          <Plus className="h-3 w-3 text-white" />
-                        </span>
-                        {appName(app)}
-                      </motion.button>
-                    )
-                  })}
-                </div>
-              )}
             </motion.div>
           )}
 

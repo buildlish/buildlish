@@ -19,6 +19,7 @@
 import { ModelRegistry, logger, eventBus } from '@buildlish/core'
 import { writeFieldValues } from './sdk'
 import { validateDocument } from './validation'
+import { applyTargetMappings } from './targetMapping'
 
 export interface ExtractedField {
   fieldKey: string
@@ -179,6 +180,15 @@ export async function runExtractionForDocument(documentId: string): Promise<Extr
 
   await D.update(documentId, { processingState: finalState })
   eventBus.emit('documents:extraction_completed', { documentId, finalState, validationState: validation.state, tokensUsed: result.tokensUsed })
+
+  // Best-effort target-mapping fan-out: writes extracted values into
+  // any model declared by an active DocumentTargetMapping. Never throws
+  // back here — extraction itself succeeded.
+  try {
+    await applyTargetMappings(documentId, { trigger: 'on_extraction' })
+  } catch (err: any) {
+    logger.warn(`[documents.extraction] target mapping fan-out failed for ${documentId}`, { error: err?.message })
+  }
 
   return result
 }

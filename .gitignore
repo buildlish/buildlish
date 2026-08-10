@@ -1,3 +1,8 @@
+# Private code excluded from the open-source release —
+# marketing site and hosted-platform components stay proprietary.
+modules/website/
+platfrom/
+
 # Dependencies
 node_modules
 .pnp

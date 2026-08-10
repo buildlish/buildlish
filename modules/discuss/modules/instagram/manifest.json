@@ -1,0 +1,22 @@
+{
+  "name": "Instagram",
+  "code": "discuss.instagram",
+  "version": "1.0.0",
+  "description": "First-class Instagram DM channel for Discuss. Inherits the Meta Graph base and adds the Instagram messaging adapter.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "InstagramModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss", "discuss.meta"],
+  "models": [],
+  "app": {
+    "icon": "at-sign",
+    "color": "#E4405F",
+    "sequence": 44,
+    "category": "Communication",
+    "description": "Instagram DM — direct Graph API"
+  }
+}

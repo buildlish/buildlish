@@ -1,7 +1,7 @@
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { createStandaloneService } from '@buildlish/core'
-import { WebhookSubscription, WebhookDelivery } from './models'
+import { WebhookSubscription, WebhookEventDelivery } from './models'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -11,7 +11,7 @@ const internalSecret = process.env.INTERNAL_SECRET
 
 createStandaloneService({
   manifest: path.join(__dirname, 'manifest.json'),
-  models: [WebhookSubscription, WebhookDelivery],
+  models: [WebhookSubscription, WebhookEventDelivery],
   port,
   gatewayUrl,
   internalSecret,

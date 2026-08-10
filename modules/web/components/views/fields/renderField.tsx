@@ -35,6 +35,7 @@ import { getWidget } from '@/lib/widgetRegistry'
 import { translate } from '@/lib/i18n'
 import { ComponentRegistry } from '@/core/ComponentRegistry'
 import { FieldError, useFieldErrors } from '@/lib/validation/FieldError'
+import { FieldAiButton } from './FieldAiButton'
 
 export interface RenderFieldOptions {
   fieldName: string
@@ -87,17 +88,28 @@ export function renderField(opts: RenderFieldOptions): React.ReactNode {
 function ValidationWrapper({ fieldName, model, children }: { fieldName: string; model?: string; children: React.ReactNode }) {
   const errs = useFieldErrors(fieldName)
   const invalid = errs.length > 0
+  // Anchor the inline Yahya coachmark to the wrapper so the popover
+  // positions correctly and field.suggest can pull sibling-field
+  // values from the same form scope.
+  const wrapperRef = React.useRef<HTMLDivElement>(null)
   return (
     <div
+      ref={wrapperRef}
       // Stable Yahya targeting attrs — always on, not just in Studio.
       data-field={fieldName}
       data-model={model || undefined}
       // Legacy attr the validation provider uses for scroll-to-error.
       data-field-name={fieldName}
-      className={invalid ? '[&_input]:!border-destructive [&_textarea]:!border-destructive [&_input]:!ring-destructive/30 [&_textarea]:!ring-destructive/30' : undefined}
+      className={[
+        'relative',
+        invalid && '[&_input]:!border-destructive [&_textarea]:!border-destructive [&_input]:!ring-destructive/30 [&_textarea]:!ring-destructive/30',
+      ].filter(Boolean).join(' ')}
     >
       {children}
       <FieldError name={fieldName} />
+      {/* Inline Yahya field intelligence. No-ops when the field has
+          no model attached (e.g. standalone previews). */}
+      {model && <FieldAiButton model={model} field={fieldName} wrapperRef={wrapperRef} />}
     </div>
   )
 }

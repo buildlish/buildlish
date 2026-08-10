@@ -1,0 +1,27 @@
+{
+  "name": "AI Copilot",
+  "code": "@accounting-copilot",
+  "version": "1.0.0",
+  "description": "AI-first accounting with human-in-the-loop. Thin adapter over the standard `ai` module: registers accounting-domain proposal kinds (code expense, match bank transaction, propose journal entry, propose accrual/provision/reclass, extract receipt, flag anomaly, suggest close task), auto-apply policies per book/dimension, and the apply-handler audit trail from ai_suggestions.id → concrete accounting record. Every proposal lands on `ai_suggestions`; every learned decision writes to `ai_memories`. Menus inherit into the parent accounting app.",
+  "category": "Finance",
+  "system": false,
+  "moduleClass": "AccountingCopilotModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ai",
+    "accounting"
+  ],
+  "models": [
+    "acc_copilot_actions",
+    "acc_copilot_auto_apply_policies",
+    "acc_copilot_applied_actions",
+    "acc_copilot_review_queues"
+  ],
+  "data": [
+    "data/copilot_actions.ts",
+    "data/copilot_skills.ts",
+    "data/copilot_agents.ts"
+  ],
+  "menus_app": "accounting"
+}

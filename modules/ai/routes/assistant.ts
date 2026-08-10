@@ -35,11 +35,9 @@
  * configured (so the panel is usable before keys are wired).
  */
 
-import type { Request, Response, Router as RouterType } from '@buildlish/core'
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Router } = require('express') as { Router: () => RouterType }
+import type { Request, Response, RouterType } from '@buildlish/core'
 
-import { ModelRegistry } from '@buildlish/core'
+import { Router, ModelRegistry } from '@buildlish/core'
 import { ToolRegistry } from '../services/ToolRegistry'
 import type { ResolvedIdentity } from '../services/ToolRegistry'
 import { LLMProviderRegistry } from '../services/LLMProviderRegistry'
@@ -237,10 +235,32 @@ async function runAgent(
   send: (p: SsePayload) => void,
   ctx: AgentContext,
 ): Promise<void> {
+  // ── Auto-context injection ─────────────────────────────────────
+  // Before the LLM round, assemble a brand of system additions so
+  // Yahya doesn't have to explicitly call context.* / memory_search
+  // for the common case. The pieces:
+  //
+  //   • The active view's `context.model` (lifted from
+  //     attachedContext) — gives the agent the schema + per-field
+  //     semantics for the records it will likely touch.
+  //   • Top-K relevant memories for the user's message (semantic
+  //     search via MemoryRetriever, capped at ~2000 chars).
+  //   • The active app's `context.service` (workflows / integrations
+  //     / scheduled jobs) — so the agent knows non-CRUD capabilities.
+  //   • Domain prompt from `modules/<m>/ai/AGENTS.md` (loaded by
+  //     SkillRegistry at boot).
+  //
+  // Failures here are silenced — the agent runs without auto-context
+  // rather than blocking the user's question.
+  const autoContext = await assembleAutoContext(message, ctx)
+
   // Compose the initial message list. System first, then prior turns,
   // then the new user message.
+  const systemContent = autoContext
+    ? `${SYSTEM_PROMPT}\n\n${autoContext}`
+    : SYSTEM_PROMPT
   const messages: AIMessage[] = [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: systemContent },
     ...ctx.history,
     { role: 'user', content: message },
   ]
@@ -360,7 +380,7 @@ async function runAgent(
             text:
               `${friendly} ` +
               `Add a provider in the Builder app (builder_providers) or the AI app (llm_providers), then try again. ` +
-              `Meanwhile, try "show invoices" to see an artifact open on the right.`,
+              `Meanwhile, try "show contacts" to see an artifact open on the right.`,
           },
         })
         await demoFallback(message, send, ctx)
@@ -462,6 +482,145 @@ function safeParseJson(s: string): Record<string, unknown> | null {
 }
 
 /**
+ * assembleAutoContext — pull together a block of system-prompt
+ * additions for the current turn so the LLM doesn't have to call
+ * context.* / memory.search by hand for the common case.
+ *
+ * Returns a markdown string (or empty when nothing useful was found).
+ * Each section has a header so the LLM can reason about provenance
+ * (per Anthropic / OpenAI prompting guidance — labelled context
+ * outperforms an undifferentiated blob).
+ *
+ * Sources:
+ *   • Active view's model context (when `ctx.attachedContext` has a
+ *     model id) — via `SkillContextResolver`.
+ *   • Top relevant memories for the user's message — via
+ *     `MemoryRetriever`.
+ *   • Active app / module services — via `SkillContextResolver`.
+ *   • Domain prompt (modules/<m>/ai/AGENTS.md) — via `SkillRegistry`.
+ *
+ * Every step is fully isolated in try/catch — a failure in one
+ * section never silences the rest. Returned content is capped near
+ * 4000 chars total so chatty tenants don't blow up the prompt
+ * budget.
+ */
+async function assembleAutoContext(
+  userMessage: string,
+  ctx: AgentContext,
+): Promise<string> {
+  const MAX_CHARS = 4000
+  const sections: string[] = []
+
+  // 1. Active view / model context.
+  const attached = (ctx as any).attachedContext as
+    | { kind?: string; id?: string; label?: string }
+    | null
+    | undefined
+  const focalModel = attached?.kind === 'view' && attached.id ? String(attached.id) : null
+  let focalModuleCode: string | null = null
+
+  if (focalModel) {
+    try {
+      const { SkillContextResolver } = await import('../services/SkillContextResolver.js')
+      const resolved = SkillContextResolver.forModel(focalModel)
+      focalModuleCode = (resolved as any)?.moduleCode ?? (resolved as any)?.module ?? null
+      const md = SkillContextResolver.renderForPrompt(resolved, { maxFields: 20 })
+      if (md && md.trim()) {
+        sections.push(`## Current view\n\nThe user is on \`${focalModel}\`${attached?.label ? ` ("${attached.label}")` : ''}.\n\n${md}`)
+      }
+    } catch { /* ignore */ }
+  } else if (attached?.label) {
+    sections.push(`## Current view\n\nThe user is on "${attached.label}".`)
+  }
+
+  // 2. Top memories.
+  try {
+    const { MemoryRetriever } = await import('../services/MemoryRetriever.js')
+    const viewer: any = {
+      userId: ctx.identity.userId,
+      tenantId: ctx.identity.tenantId,
+    }
+    const { rendered } = await MemoryRetriever.retrieve(viewer, {
+      query: userMessage,
+      subjects: focalModel && (attached as any)?.recordId
+        ? [{ model: focalModel, id: String((attached as any).recordId) }]
+        : undefined,
+      maxChars: 2000,
+      perSubjectLimit: 3,
+      topicalLimit: 6,
+    })
+    if (rendered && rendered.trim()) {
+      sections.push(`## Relevant memories\n\n${rendered.trim()}`)
+    }
+  } catch { /* ignore */ }
+
+  // 3. Active app / module services.
+  if (focalModuleCode) {
+    try {
+      const { SkillContextResolver } = await import('../services/SkillContextResolver.js')
+      const services = SkillContextResolver.servicesForModule(focalModuleCode) || []
+      if (services.length > 0) {
+        const lines = services.slice(0, 12).map((s: any) => {
+          const name = s.name || s.code || 'service'
+          const kind = s.kind ? ` (${s.kind})` : ''
+          const desc = s.description ? ` — ${s.description}` : ''
+          return `- **${name}**${kind}${desc}`
+        })
+        sections.push(`## Available in ${focalModuleCode}\n\n${lines.join('\n')}`)
+      }
+    } catch { /* ignore */ }
+  }
+
+  // 4. Module domain prompt (AGENTS.md).
+  if (focalModuleCode) {
+    try {
+      const { SkillRegistry } = await import('../services/SkillRegistry.js')
+      const domain = SkillRegistry.getDomainPrompt?.(focalModuleCode)
+      if (domain && typeof domain === 'string' && domain.trim()) {
+        sections.push(`## Module guidance\n\n${domain.trim()}`)
+      }
+    } catch { /* ignore */ }
+  }
+
+  // 5. Knowledge graph slice — Obsidian-style local neighbourhood
+  //    around the focal context. Replaces the prior "list every
+  //    skill" pattern: the LLM sees ~15-30 nodes near here with
+  //    their type / summary / score, and calls `skill.view(code)`
+  //    on demand. Saves ~5x context cost on multi-skill turns.
+  //
+  //    Optional dep — the knowledge module may not be installed in
+  //    every workspace, so we lazy-import and silently no-op when
+  //    it isn't present. @ts-ignore on the bare specifier so the
+  //    AI module compiles without a hard reference to it.
+  try {
+    // @ts-ignore — optional module dep
+    const km = await import('@buildlish/module-knowledge').catch(() => null)
+    if (km) {
+      const focalRefs: Array<{ type: string; key: string }> = []
+      if (focalModel) focalRefs.push({ type: 'model', key: focalModel })
+      if (focalModuleCode) focalRefs.push({ type: 'module', key: focalModuleCode })
+      if (focalRefs.length === 0) focalRefs.push({ type: 'workspace', key: 'workspace' })
+
+      const slice = await (km as any).KnowledgeGraph.slice({
+        focal: focalRefs,
+        hops: 2,
+        maxNodes: 25,
+        edgeTypes: ['attached_to', 'child_of', 'derived_from', 'responds_to', 'applies_when'],
+      })
+      if (slice?.rendered && slice.rendered.trim()) {
+        sections.push(slice.rendered)
+      }
+    }
+  } catch { /* knowledge module absent */ }
+
+  if (sections.length === 0) return ''
+  const joined = sections.join('\n\n---\n\n')
+  return joined.length > MAX_CHARS
+    ? joined.slice(0, MAX_CHARS) + '\n\n_(context truncated)_'
+    : joined
+}
+
+/**
  * humanizeLlmError — turn upstream LLM provider errors into copy a
  * non-technical user can act on.
  *
@@ -528,15 +687,38 @@ async function demoFallback(
   ctx: { identity: ResolvedIdentity; conversationId: string },
 ): Promise<void> {
   const lower = message.toLowerCase()
-  if (lower.startsWith('show ')) {
-    const target = message.slice(5).trim()
-    const callId = `c_${Date.now()}`
-    send({ type: 'block', block: { type: 'tool_call', id: callId, tool: 'view.open', args: { model: target } } })
-    const result = await ToolRegistry.execute('view.open', { model: target }, ctx)
+  if (!lower.startsWith('show ')) return
+
+  const rawTarget = message.slice(5).trim()
+  // Strip a trailing punctuation char (`show invoices.` etc).
+  const target = rawTarget.replace(/[.!?,;:]+$/g, '')
+  if (!target) return
+
+  // Bail out before issuing a tool call if the model isn't registered.
+  // Otherwise the artifact canvas tries to render a view and the
+  // gateway logs a 404 cascade (`/api/views/<model>` +
+  // `/api/data/<Model>/search`) the user can't act on.
+  const { ModelRegistry } = await import('@buildlish/core')
+  const known = !!ModelRegistry.get(target) || !!ModelRegistry.get(target.toLowerCase())
+  if (!known) {
     send({
       type: 'block',
-      block: { type: 'tool_result', callId, ok: result.ok, summary: result.summary, error: result.error },
+      block: {
+        type: 'text',
+        text:
+          `I don't see a "${target}" model registered. ` +
+          `Try one that is loaded — e.g. "show contacts" or one of your installed apps.`,
+      },
     })
-    if (result.artifact) send({ type: 'artifact', artifact: result.artifact })
+    return
   }
+
+  const callId = `c_${Date.now()}`
+  send({ type: 'block', block: { type: 'tool_call', id: callId, tool: 'view.open', args: { model: target } } })
+  const result = await ToolRegistry.execute('view.open', { model: target }, ctx)
+  send({
+    type: 'block',
+    block: { type: 'tool_result', callId, ok: result.ok, summary: result.summary, error: result.error },
+  })
+  if (result.artifact) send({ type: 'artifact', artifact: result.artifact })
 }

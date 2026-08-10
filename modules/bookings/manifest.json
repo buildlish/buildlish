@@ -1,0 +1,31 @@
+{
+  "name": "Bookings",
+  "code": "bookings",
+  "version": "1.0.0",
+  "description": "Universal booking engine: appointments, resource reservations, room bookings, equipment rentals, recurring class sessions. Public-link booking pages, calendar sync, automated reminders. Replaces Calendly + Acuity + OpenTable + Rezdy.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "BookingsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "calendar-clock",
+    "color": "#8B5CF6",
+    "sequence": 43,
+    "category": "Operations",
+    "description": "Appointments, reservations, and resource scheduling"
+  },
+  "models": [
+    "bookings_resources",
+    "bookings_resource_groups",
+    "bookings_services",
+    "bookings_availability_rules",
+    "bookings_bookings",
+    "bookings_booking_participants",
+    "bookings_waitlist_entries"
+  ]
+}

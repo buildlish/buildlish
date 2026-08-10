@@ -134,13 +134,15 @@ export class EmployeeRetentionScore extends BaseModel {
         ? await SignalModel.findAll({ where: { isActive: true }, limit: 200 })
         : []
 
-      let totalWeight = 0
-      let weightedImpact = 0
-      const triggered: any[] = []
-      for (const s of signals) {
-        triggered.push({ code: s.code, weight: s.weight, severity: s.severity })
-        totalWeight += Number(s.weight || 0)
-      }
+      const { evaluateSignalsForEmployee } = await import('../services/RetentionSignalEvaluator.js')
+      const evalResult = await evaluateSignalsForEmployee({
+        employeeId: opts.employeeId,
+        employee,
+        signals,
+      })
+      const triggered = evalResult.triggered
+      const weightedImpact = evalResult.weightedImpact
+      const totalWeight = evalResult.totalWeight
 
       const previousList: any[] = await Model.findAll({
         where: { employeeId: opts.employeeId, isLatest: true },

@@ -1,7 +1,8 @@
 import { Router, Request, Response } from "express";
 import crypto from "crypto";
 import jwt from "jsonwebtoken";
-import { compare } from "bcryptjs";
+import bcrypt from "bcryptjs";
+const { compare } = bcrypt;
 import { config, logger } from "@buildlish/core";
 import { OAuthClient } from "../../models/OAuthClient.model";
 import { OAuthToken } from "../../models/OAuthToken.model";

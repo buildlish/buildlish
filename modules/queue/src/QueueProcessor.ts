@@ -16,16 +16,72 @@ interface JobRecord {
   attempts: number
   maxAttempts: number
   retryDelay: number
+  backoffStrategy?: 'fixed' | 'linear' | 'exponential'
+  backoffJitter?: boolean
   scheduledAt?: string
+  nextAttemptAt?: string
   startedAt?: string
   completedAt?: string
+  timeoutMs?: number | null
+  idempotencyKey?: string | null
+  idempotencyWindowSec?: number
+  dependsOn?: string[] | null
   duration?: number
   workerId?: string
   result?: any
   error?: string
+  attemptHistory?: Array<{ attempt: number; at: string; durationMs?: number; error?: string; workerId?: string }>
   module?: string
   referenceModel?: string
   referenceId?: string
+}
+
+interface AttemptRecord {
+  attempt: number
+  at: string
+  durationMs?: number
+  error?: string
+  workerId?: string
+}
+
+/**
+ * Compute the wall-clock for the next retry, given how many attempts
+ * have already been spent. Strategies match common job-queue libs:
+ *
+ *   fixed:       base
+ *   linear:      base × attempts
+ *   exponential: base × 2^(attempts - 1)   (the default)
+ *
+ * Jitter (±25%) is added by default — without it, every retry of a
+ * failing batch reschedules to the same instant and produces a
+ * thundering herd against whatever downstream just rejected them.
+ */
+function computeNextAttemptAt(opts: {
+  baseDelay: number
+  attemptsSoFar: number    // 1, 2, 3, ...
+  strategy: 'fixed' | 'linear' | 'exponential'
+  jitter: boolean
+}): string {
+  let delay = opts.baseDelay
+  switch (opts.strategy) {
+    case 'fixed':
+      delay = opts.baseDelay
+      break
+    case 'linear':
+      delay = opts.baseDelay * Math.max(1, opts.attemptsSoFar)
+      break
+    case 'exponential':
+      delay = opts.baseDelay * Math.pow(2, Math.max(0, opts.attemptsSoFar - 1))
+      break
+  }
+  if (opts.jitter) {
+    const factor = 0.75 + Math.random() * 0.5  // 0.75 .. 1.25
+    delay = Math.round(delay * factor)
+  }
+  // Cap at 1 day so a runaway backoff doesn't disappear into the
+  // future. An operator can always manually requeue past this.
+  delay = Math.min(delay, 24 * 60 * 60 * 1000)
+  return new Date(Date.now() + delay).toISOString()
 }
 
 // Custom job handler function type
@@ -104,7 +160,23 @@ export class QueueProcessor {
     logger.info(`Registered job handler: ${jobType}`)
   }
 
-  // Submit a job to the queue (convenience method)
+  /**
+   * Submit a job to the queue.
+   *
+   * Idempotency: if `idempotencyKey` is supplied and a row already
+   * exists with the same key whose `created_at` is within
+   * `idempotencyWindowSec`, that existing row is returned and NO
+   * new row is created. This is the safe-retry primitive — callers
+   * can re-fire `enqueue()` on a network error without risking
+   * duplicate side effects. Pick a key derived from the operation's
+   * stable inputs (e.g. `"send-invoice:${invoiceId}:v1"`).
+   *
+   * Dependencies: pass `dependsOn: [parentJobIds...]` to hold the
+   * job in 'blocked' until every parent reaches 'completed'. The
+   * picker promotes blocked → pending on each poll once deps clear.
+   * A parent that ends 'failed' or 'dead' causes the child to be
+   * marked 'cancelled' (it would never run anyway).
+   */
   static async enqueue(options: {
     name: string
     jobType: string
@@ -112,22 +184,61 @@ export class QueueProcessor {
     queue?: string
     priority?: number
     maxAttempts?: number
+    retryDelay?: number
+    backoffStrategy?: 'fixed' | 'linear' | 'exponential'
+    backoffJitter?: boolean
+    timeoutMs?: number
     scheduledAt?: string
+    idempotencyKey?: string
+    idempotencyWindowSec?: number
+    dependsOn?: string[]
     targetModel?: string
     targetAction?: string
     module?: string
     referenceModel?: string
     referenceId?: string
   }): Promise<any> {
+    // ── Idempotency check ─────────────────────────────────────────
+    // Skip when no key — every call creates a new row, matches old
+    // behaviour. With a key, look back over `windowSec` and return
+    // any matching row regardless of status (so a completed-but-then-
+    // retried call doesn't double-execute).
+    if (options.idempotencyKey) {
+      const windowSec = options.idempotencyWindowSec ?? 86400
+      const cutoff = new Date(Date.now() - windowSec * 1000).toISOString()
+      const existing: any[] = await db
+        .query(
+          `SELECT id, status, created_at FROM queue_jobs
+            WHERE idempotencykey = $1 AND created_at >= $2
+            ORDER BY created_at DESC LIMIT 1`,
+          [options.idempotencyKey, cutoff],
+        )
+        .then((r) => r.rows)
+        .catch(() => [])
+      if (existing.length > 0) {
+        logger.debug(`[queue] idempotency hit for "${options.idempotencyKey}" → reusing job ${existing[0].id} (${existing[0].status})`)
+        return existing[0]
+      }
+    }
+
+    const hasDeps = Array.isArray(options.dependsOn) && options.dependsOn.length > 0
     return QueueJob.create({
       name: options.name,
       queue: options.queue || 'default',
       jobType: options.jobType,
       payload: options.payload,
-      status: 'pending',
+      // Jobs with declared deps start blocked; picker promotes them.
+      status: hasDeps ? 'blocked' : 'pending',
       priority: options.priority ?? 10,
       maxAttempts: options.maxAttempts ?? 3,
+      retryDelay: options.retryDelay ?? 5000,
+      backoffStrategy: options.backoffStrategy ?? 'exponential',
+      backoffJitter: options.backoffJitter !== false,
+      timeoutMs: options.timeoutMs ?? null,
       scheduledAt: options.scheduledAt || null,
+      idempotencyKey: options.idempotencyKey ?? null,
+      idempotencyWindowSec: options.idempotencyWindowSec ?? 86400,
+      dependsOn: hasDeps ? options.dependsOn : null,
       targetModel: options.targetModel,
       targetAction: options.targetAction,
       module: options.module,
@@ -142,6 +253,13 @@ export class QueueProcessor {
     const slotsAvailable = this.concurrency - this.activeJobs
     if (slotsAvailable <= 0) return
 
+    // Promote any blocked jobs whose deps have cleared. Cheap (single
+    // UPDATE…WHERE id IN…) and runs before the pickup so newly-ready
+    // jobs are eligible immediately.
+    await this.promoteBlockedJobs().catch((err) =>
+      logger.warn(`Blocked-job promotion failed: ${err?.message || err}`),
+    )
+
     const jobs = await this.pickupJobs(slotsAvailable)
     if (jobs.length === 0) return
 
@@ -150,6 +268,57 @@ export class QueueProcessor {
       this.processJob(job).catch(err =>
         logger.error(`Unexpected error processing job ${job.id}:`, err)
       )
+    }
+  }
+
+  /**
+   * Move blocked jobs to pending once every entry in dependsOn has
+   * reached 'completed'. A failed/dead/cancelled dep cancels the
+   * child instead — chasing a parent that can never succeed wastes
+   * worker slots and confuses operators.
+   */
+  private static async promoteBlockedJobs(): Promise<void> {
+    // Pull blocked jobs in batches. Worst-case query cost is bounded
+    // by the count of currently-blocked rows (typically small).
+    const blocked = await db
+      .query(
+        `SELECT id, dependson FROM queue_jobs WHERE status = 'blocked' LIMIT 500`,
+      )
+      .then((r) => r.rows)
+      .catch(() => [])
+
+    for (const row of blocked) {
+      const deps: string[] = Array.isArray(row.dependson) ? row.dependson : []
+      if (deps.length === 0) {
+        // No deps but stuck blocked — recover.
+        await db.execute(`UPDATE queue_jobs SET status='pending' WHERE id=$1`, [row.id])
+        continue
+      }
+      const depRows = await db
+        .query(
+          `SELECT id, status FROM queue_jobs WHERE id = ANY($1::uuid[])`,
+          [deps],
+        )
+        .then((r) => r.rows)
+        .catch(() => [])
+      if (depRows.length === 0) continue
+
+      const anyTerminalFailed = depRows.some((d: any) => d.status === 'failed' || d.status === 'dead' || d.status === 'cancelled')
+      if (anyTerminalFailed) {
+        await db.execute(
+          `UPDATE queue_jobs
+            SET status='cancelled',
+                error='parent job failed; child cancelled by dependency policy',
+                completedat=NOW()
+            WHERE id=$1`,
+          [row.id],
+        )
+        continue
+      }
+      const allCompleted = depRows.length === deps.length && depRows.every((d: any) => d.status === 'completed')
+      if (allCompleted) {
+        await db.execute(`UPDATE queue_jobs SET status='pending' WHERE id=$1`, [row.id])
+      }
     }
   }
 
@@ -163,6 +332,11 @@ export class QueueProcessor {
     // SELECT ... FOR UPDATE SKIP LOCKED ensures no two workers pick the same job
     // PostgreSQL lowercases unquoted identifiers, so camelCase schema fields
     // become all-lowercase columns: scheduledAt → scheduledat, workerId → workerid
+    // Two time gates: scheduledAt (first-run schedule) AND
+    // nextAttemptAt (set by the retry path). Either being null means
+    // "no constraint"; both being set means the LATER of the two
+    // wins. ORDER BY priority then created_at keeps high-priority +
+    // older jobs first within the eligible set.
     const sql = `
       UPDATE queue_jobs
       SET status = 'processing',
@@ -174,6 +348,7 @@ export class QueueProcessor {
         WHERE status = 'pending'
           AND queue IN (${queuePlaceholders})
           AND (scheduledat IS NULL OR scheduledat <= ${nowParam})
+          AND (nextattemptat IS NULL OR nextattemptat <= ${nowParam})
         ORDER BY priority ASC, created_at ASC
         FOR UPDATE SKIP LOCKED
         LIMIT ${limitParam}
@@ -209,13 +384,21 @@ export class QueueProcessor {
       attempts: row.attempts,
       maxAttempts: row.maxattempts,
       retryDelay: row.retrydelay,
+      backoffStrategy: row.backoffstrategy,
+      backoffJitter: row.backoffjitter,
       scheduledAt: row.scheduledat,
+      nextAttemptAt: row.nextattemptat,
       startedAt: row.startedat,
       completedAt: row.completedat,
+      timeoutMs: row.timeoutms,
+      idempotencyKey: row.idempotencykey,
+      idempotencyWindowSec: row.idempotencywindowsec,
+      dependsOn: Array.isArray(row.dependson) ? row.dependson : null,
       duration: row.duration,
       workerId: row.workerid,
       result: row.result,
       error: row.error,
+      attemptHistory: Array.isArray(row.attempthistory) ? row.attempthistory : [],
       module: row.module,
       referenceModel: row.referencemodel,
       referenceId: row.referenceid,
@@ -238,15 +421,25 @@ export class QueueProcessor {
 
     try {
       logger.info(`Processing job "${job.name}" [${job.jobType}] (attempt ${job.attempts}/${job.maxAttempts})`)
-      const result = await this.executeJob(job)
+      // Enforce per-job timeout via Promise.race. The losing side
+      // (executeJob) keeps running in the background until it
+      // naturally settles — Node has no kill-task primitive for
+      // arbitrary async — but the worker slot is freed immediately
+      // so the queue stays unblocked. Handlers that hold finite
+      // resources should accept an AbortSignal in a follow-up.
+      const result = await this.runWithTimeout(job)
       const duration = Date.now() - startTime
 
       await QueueJob.update(job.id, {
         status: 'completed',
         completedAt: new Date().toISOString(),
         duration,
-        result: result || null,
+        result: result ?? null,
         error: null,
+        // Wipe attempt history on success — keep the table small.
+        // Failed/dead jobs retain history for triage.
+        attemptHistory: [],
+        nextAttemptAt: null,
       })
 
       // Update worker stats
@@ -262,23 +455,46 @@ export class QueueProcessor {
       logger.info(`Job "${job.name}" completed in ${duration}ms`)
     } catch (err: any) {
       const duration = Date.now() - startTime
-      const errorMsg = err.message || String(err)
+      const errorMsg = err?.message || String(err)
+      const isTimeout = err?.name === 'QueueTimeoutError'
 
       const shouldRetry = job.attempts < job.maxAttempts
       const newStatus = shouldRetry ? 'pending' : 'dead'
 
-      await QueueJob.update(job.id, {
+      // Append to attempt history so an operator can read the full
+      // retry trail rather than only the latest error.
+      const history: AttemptRecord[] = Array.isArray(job.attemptHistory) ? [...job.attemptHistory] : []
+      history.push({
+        attempt: job.attempts,
+        at: new Date().toISOString(),
+        durationMs: duration,
+        error: isTimeout ? `[timeout after ${job.timeoutMs}ms] ${errorMsg}` : errorMsg,
+        workerId: this.workerId ?? undefined,
+      })
+      // Cap to maxAttempts entries — the most recent N are what
+      // matters; older are noise once the job has cycled.
+      const cappedHistory = history.slice(-Math.max(job.maxAttempts, 1))
+
+      const updates: Record<string, any> = {
         status: newStatus,
-        completedAt: new Date().toISOString(),
+        completedAt: shouldRetry ? null : new Date().toISOString(),
         duration,
         error: errorMsg,
-        // If retrying, schedule for later
-        ...(shouldRetry ? {
-          scheduledAt: new Date(Date.now() + job.retryDelay * job.attempts).toISOString(),
-          startedAt: null,
-          workerId: null,
-        } : {}),
-      })
+        attemptHistory: cappedHistory,
+      }
+
+      if (shouldRetry) {
+        updates.nextAttemptAt = computeNextAttemptAt({
+          baseDelay: job.retryDelay,
+          attemptsSoFar: job.attempts,
+          strategy: job.backoffStrategy || 'exponential',
+          jitter: job.backoffJitter !== false,
+        })
+        updates.startedAt = null
+        updates.workerId = null
+      }
+
+      await QueueJob.update(job.id, updates)
 
       // Update worker stats
       if (this.workerRecordId) {
@@ -291,12 +507,36 @@ export class QueueProcessor {
       }
 
       if (shouldRetry) {
-        logger.warn(`Job "${job.name}" failed (attempt ${job.attempts}/${job.maxAttempts}), will retry: ${errorMsg}`)
+        logger.warn(`Job "${job.name}" failed (attempt ${job.attempts}/${job.maxAttempts}), retry at ${updates.nextAttemptAt}: ${errorMsg}`)
       } else {
-        logger.error(`Job "${job.name}" dead after ${job.maxAttempts} attempts: ${errorMsg}`)
+        logger.error(`Job "${job.name}" DEAD after ${job.maxAttempts} attempts: ${errorMsg}`)
       }
     } finally {
       this.activeJobs--
+    }
+  }
+
+  /**
+   * Race the handler against the job's `timeoutMs`. Returns the
+   * handler's resolved value or rejects with a QueueTimeoutError.
+   * Falls through to the handler directly when no timeout is set.
+   */
+  private static async runWithTimeout(job: JobRecord): Promise<any> {
+    const t = job.timeoutMs
+    if (!t || t <= 0) return this.executeJob(job)
+
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const e: any = new Error(`job exceeded timeoutMs=${t}`)
+        e.name = 'QueueTimeoutError'
+        reject(e)
+      }, t)
+    })
+    try {
+      return await Promise.race([this.executeJob(job), timeoutPromise])
+    } finally {
+      if (timer) clearTimeout(timer)
     }
   }
 

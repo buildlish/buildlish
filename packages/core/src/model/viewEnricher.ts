@@ -38,11 +38,18 @@ const ABBREVIATIONS: Record<string, string> = {
  *   'social_media'        → 'Social Media'
  *   'nonprofit'           → 'Nonprofit'
  */
-export function enumValueToLabel(value: string): string {
-  // Check full value first (e.g. 'llc' → 'LLC')
-  if (ABBREVIATIONS[value.toLowerCase()]) return ABBREVIATIONS[value.toLowerCase()]!
+export function enumValueToLabel(value: string | null | undefined): string {
+  // A model with a malformed enum schema (e.g. an array containing
+  // `null`) shouldn't crash the entire /api/views response — the rest
+  // of the view catalog is fine, so fall back to an empty label and
+  // let the malformed value bubble up as a no-op rather than a 500.
+  if (value == null) return ''
+  const str = String(value)
 
-  return value
+  // Check full value first (e.g. 'llc' → 'LLC')
+  if (ABBREVIATIONS[str.toLowerCase()]) return ABBREVIATIONS[str.toLowerCase()]!
+
+  return str
     .split('_')
     .map(word => {
       const lower = word.toLowerCase()
@@ -61,7 +68,13 @@ function generateSelectionFromSchema(schemaDef: any): [string, string][] | null 
   }
 
   if (schemaDef.enum && Array.isArray(schemaDef.enum)) {
-    return schemaDef.enum.map((value: string) => [value, enumValueToLabel(value)] as [string, string])
+    // Drop null/undefined entries before mapping — a malformed enum
+    // schema otherwise blows up the entire enrichment path. The
+    // upstream model is wrong; surface the bad data by skipping it
+    // rather than 500-ing the whole /api/views fetch.
+    return schemaDef.enum
+      .filter((v: unknown) => v != null)
+      .map((value: string) => [value, enumValueToLabel(value)] as [string, string])
   }
 
   return null
@@ -231,7 +244,9 @@ export function enrichViewDefinition(definition: any): any {
       if (schemaDef.type === 'enum' && (schemaDef.enum || schemaDef.selection)) {
         const options = schemaDef.selection
           ? schemaDef.selection.map((s: [string, string]) => ({ value: s[0], label: s[1] }))
-          : schemaDef.enum.map((v: string) => ({ value: v, label: enumValueToLabel(v) }))
+          : schemaDef.enum
+              .filter((v: unknown) => v != null)
+              .map((v: string) => ({ value: v, label: enumValueToLabel(v) }))
 
         autoFilters.push({
           id: `_auto_${fieldName}`,

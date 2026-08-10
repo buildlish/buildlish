@@ -38,9 +38,17 @@ export async function handleList(
     queryOptions.limit = limit + 1; // fetch one extra to detect hasMore
   } else if (options.enablePagination) {
     const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || defaultLimit;
-    queryOptions.limit = limit;
-    queryOptions.offset = (page - 1) * limit;
+    // `?limit=0` (or any non-positive number) means "no cap" — used by
+    // surfaces like the menu sidebar that need the full set in a single
+    // round trip. Anything positive paginates as usual.
+    const rawLimit = parseInt(req.query.limit as string)
+    if (req.query.limit !== undefined && rawLimit <= 0) {
+      // unbounded — don't set limit/offset
+    } else {
+      const limit = rawLimit || defaultLimit;
+      queryOptions.limit = limit;
+      queryOptions.offset = (page - 1) * limit;
+    }
   }
 
   // Sorting — accept ?sort=, ?orderBy=, or ?order= (aliases).

@@ -8,8 +8,8 @@ import {
 } from '@/components/ui/select'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Card, CardContent } from '@/components/ui/card'
 import { Download, Table2 } from 'lucide-react'
+import { EmptyState } from '../shared/EmptyState'
 import { useTranslation } from '@/lib/i18n'
 import { useModelSearch } from '@/hooks/useModelQuery'
 
@@ -219,16 +219,11 @@ export const PivotView: React.FC<PivotViewProps> = ({ definition, token }) => {
   // Empty / missing-field states
   if (!data.length || !rowField) {
     return (
-      <Card>
-        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-          <Table2 className="h-10 w-10 text-muted-foreground/50 mb-3" />
-          <p className="text-sm text-muted-foreground">
-            {!data.length
-              ? t('base.msg.no_data')
-              : t('base.pivot.no_groupable_fields')}
-          </p>
-        </CardContent>
-      </Card>
+      <EmptyState
+        type={!data.length ? 'no_data' : 'error'}
+        icon={<Table2 />}
+        title={!data.length ? undefined : t('base.pivot.no_groupable_fields')}
+      />
     )
   }
 

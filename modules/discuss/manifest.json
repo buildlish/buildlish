@@ -1,0 +1,32 @@
+{
+  "name": "Discuss",
+  "code": "discuss",
+  "version": "1.0.0",
+  "description": "Unified inbox + team chat. External channels (WhatsApp, Slack, Telegram, Instagram, Email, SMS, web widget) and internal teams share one Conversation/Message data model. Agents and workflows attach on top via the same triggers any model uses. Inspired by Intercom + Front + Linear.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": true,
+  "moduleClass": "DiscussModule",
+  "entryPoint": "./index.ts",
+  "submodules": true,
+  "dependencies": ["base", "ai", "knowledge", "contacts"],
+  "models": [
+    "discuss_channels",
+    "discuss_conversations",
+    "discuss_messages",
+    "discuss_teams",
+    "discuss_team_memberships",
+    "discuss_macros",
+    "discuss_slas",
+    "discuss_inbox_views",
+    "discuss_contact_identities"
+  ],
+  "app": {
+    "icon": "messages-square",
+    "color": "#0EA5E9",
+    "sequence": 40,
+    "category": "Communication",
+    "description": "Unified inbox across every channel — with agents and workflows on top"
+  }
+}

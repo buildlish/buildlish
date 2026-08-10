@@ -1,11 +1,10 @@
 import React from 'react'
 import { useCurrentUser, useToken } from '@/core/AppContext'
 import { useTranslation } from '@/lib/i18n'
-import { getPage } from '@/lib/pageRegistry'
 import { cn } from '@/lib/utils'
 import { useDevModeStore } from '@/stores/devmode'
 import { useNavigationStore } from '@/stores/navigation'
-import { ViewRenderer } from '../../views/ViewRenderer'
+import { ActionDispatcher } from '@/lib/actions/ActionDispatcher'
 
 /**
  * Inner content router. Decides what to render in the main area based
@@ -33,12 +32,6 @@ export const AppShellContent: React.FC = () => {
   const activeMenuItem = getActiveMenuItem()
 
   const body = (() => {
-    const componentName = activeMenuItem?.metadata?.component
-    if (componentName) {
-      const PageComponent = getPage(componentName)
-      if (PageComponent) return <PageComponent token={token} user={user} />
-    }
-
     if (!activeMenuCode || !activeMenuItem) {
       return (
         <div className="flex items-center justify-center h-full">
@@ -54,28 +47,17 @@ export const AppShellContent: React.FC = () => {
       )
     }
 
-    const actionType = activeMenuItem.action_type
-
-    if (actionType === 'url' && activeMenuItem.url) {
-      const target = activeMenuItem.target || '_blank'
-      if (target === '_blank') {
-        window.open(activeMenuItem.url, '_blank')
-      } else {
-        window.location.href = activeMenuItem.url
-      }
-      return null
-    }
-
-    if (activeMenuItem.model) {
-      return (
-        <ViewRenderer
-          model={activeMenuItem.model}
-          viewType={activeMenuItem.view_type || 'list'}
-          viewId={activeMenuItem.view_id}
-          token={token}
-        />
-      )
-    }
+    // All dispatch logic lives in ActionDispatcher — `view` / `url` /
+    // `page` / `function` / `report` / `wizard` are built-in handlers,
+    // and modules can register more via `ActionDispatcher.register()`.
+    // The dispatcher returns:
+    //   • a node → render it
+    //   • null   → handler did its side-effect (e.g. window.open), no
+    //              body to render
+    //   • undefined → no handler matched, fall through to the
+    //                 "select a sub-item" empty state
+    const dispatched = ActionDispatcher.dispatch(activeMenuItem, { token, user, t })
+    if (dispatched !== undefined) return dispatched
 
     return (
       <div className="flex items-center justify-center h-full">

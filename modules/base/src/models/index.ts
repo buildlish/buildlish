@@ -1,7 +1,7 @@
 export { User } from '../../models/User.model'
 export { Session } from '../../models/Session.model'
 export { Company } from '../../models/Company.model'
-export { Department } from '../../models/Department.model'
+// Department moved to hrms.employees as `hr_departments`.
 export { Branch } from '../../models/Branch.model'
 export { Language } from '../../models/Language.model'
 export { Currency } from '../../models/Currency.model'

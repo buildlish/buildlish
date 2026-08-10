@@ -80,9 +80,13 @@ export function registerHomeBuiltins(): void {
   // stays registered above so any tenant who customised their layout
   // to include it still works, but the default layout no longer
   // surfaces it.
+  // `home.quick_actions` is intentionally NOT in the default layout —
+  // it's opt-in via per-tenant config (`apps: ['code1', 'code2']`).
+  // Surfacing it by default required a hardcoded shortlist
+  // (Contacts/Products/Accounting), which read as broken stock chrome
+  // when those apps weren't installed.
   HomeRegistry.setDefaultLayout([
     { widget: 'home.hero' },
-    { widget: 'home.quick_actions' },
     { widget: 'home.recent_apps' },
     { widget: 'home.bento_categories' },
   ])

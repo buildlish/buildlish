@@ -1,13 +1,16 @@
 {
   "name": "Sales Commission",
-  "code": "sales-commission",
+  "code": "sales_commission",
   "version": "1.0.0",
   "description": "Sales commission engine: plans with tiered or flat structures, multi-rep splits, accrual on milestone (order/invoice/payment), clawback on cancellation/return, monthly payout runs. Auto-posts to payroll via accruals and the GL via analytic accounts.",
   "category": "Operations",
   "system": false,
   "moduleClass": "SalesCommissionModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts"],
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
   "models": [
     "ops_commission_plans",
     "ops_commission_tiers",

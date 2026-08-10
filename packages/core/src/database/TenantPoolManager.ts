@@ -65,12 +65,21 @@ export class TenantPoolManager {
       return;
     }
 
-    // Create pool lazily — just store config
+    // Create pool lazily — just store config. `connectionTimeoutMillis`
+    // is set generously to absorb the boot-burst: a fresh gateway
+    // process seeds 80+ modules' menus/views/data in parallel, which can
+    // briefly queue >20 concurrent queries against the tenant pool.
+    // `DATABASE_CONN_TIMEOUT_MS` overrides the default (30s) for prod
+    // deployments that prefer fast-fail behavior.
+    const connTimeoutEnv = parseInt(process.env.DATABASE_CONN_TIMEOUT_MS || '', 10)
+    const connTimeout = Number.isFinite(connTimeoutEnv) && connTimeoutEnv > 0
+      ? connTimeoutEnv
+      : 30_000
     const poolConfig: PoolConfig = {
       connectionString: dbUrl,
       max: this.poolSize,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: connTimeout,
     };
     if (config.isSupabase()) {
       poolConfig.ssl = { rejectUnauthorized: false };

@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '../shared/EmptyState'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -374,10 +375,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
   )
 
   const renderEmpty = () => (
-    <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
-      <Activity className="h-12 w-12 mb-3 opacity-50" />
-      <p className="text-sm">{t('base.timeline.no_activities')}</p>
-    </div>
+    <EmptyState
+      type="no_data"
+      icon={<Activity />}
+      title={t('base.timeline.no_activities')}
+    />
   )
 
   const renderEntry = (record: any, isLast: boolean) => {

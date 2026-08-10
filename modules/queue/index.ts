@@ -43,8 +43,15 @@ export class QueueModule {
         enableFiltering: true,
       })
 
+      // Operator surface mounted at /api/queue: DLQ inspection,
+      // requeue, purge, and the programmatic enqueue that honours
+      // idempotency + dependsOn. Generic CRUD on /api/v1/queue_jobs
+      // handles the rest.
+      const { createQueueAdminRouter } = await import('./routes/admin.js')
+      app.use('/api/queue', createQueueAdminRouter())
+
       this.apisGenerated = true
-      logger.info('Queue module APIs generated')
+      logger.info('Queue module APIs generated (admin at /api/queue)')
     } catch (error) {
       logger.error('Failed to generate Queue module APIs', error)
       throw error

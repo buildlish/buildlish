@@ -128,8 +128,8 @@ function PanelHeader({
   // Chrome modeled on ClickUp Brain Max: left = new-chat + history,
   // centre = model selector pill, right = more + collapse.
   return (
-    <header className="h-12 px-3 border-b border-foreground/10 flex items-center justify-between bg-background/80 backdrop-blur-xl">
-      <div className="flex items-center gap-0.5">
+    <header className="h-11 px-2 border-b border-foreground/10 flex items-center justify-between gap-2 bg-background/80 backdrop-blur-xl">
+      <div className="flex items-center gap-0.5 shrink-0">
         <IconBtn label="New chat" onClick={() => useAssistant.setState({ turns: [], currentArtifact: null })}>
           <PenSquare className="h-4 w-4" />
         </IconBtn>
@@ -138,12 +138,17 @@ function PanelHeader({
         </IconBtn>
       </div>
 
-      <div className="flex items-center gap-2">
-        <YahyaMark size={18} />
-        <ModelSelector />
+      {/* Center cluster — YahyaMark + ModelSelector. min-w-0 + flex-1
+          so the pill truncates inside the available space instead of
+          pushing the right cluster off the edge. */}
+      <div className="flex items-center gap-1.5 min-w-0 flex-1 justify-center">
+        <YahyaMark size={16} />
+        <div className="min-w-0">
+          <ModelSelector />
+        </div>
       </div>
 
-      <div className="flex items-center gap-0.5">
+      <div className="flex items-center gap-0.5 shrink-0">
         <IconBtn label="More">
           <MoreHorizontal className="h-4 w-4" />
         </IconBtn>

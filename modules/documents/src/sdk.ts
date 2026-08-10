@@ -99,6 +99,14 @@ export async function attach(params: AttachParams): Promise<any> {
     notes: params.notes,
   })
   eventBus.emit('documents:attached', { id: (row as any).id, ...params })
+
+  // Best-effort: if this document already has extracted field values and
+  // an active mapping targets the newly-linked model, fan out.
+  try {
+    const { applyTargetMappings } = await import('./targetMapping')
+    await applyTargetMappings(params.documentId, { trigger: 'on_attach', targetModelHint: params.relatedModel })
+  } catch {}
+
   return row
 }
 
@@ -504,6 +512,143 @@ export async function readFieldValues(documentId: string, opts?: { currentOnly?:
   return out
 }
 
+// ─── Promote a base.Attachment → managed Document ───────────────────
+/**
+ * Wrap an existing `attachments` row (the base file primitive used by
+ * any module — avatar, snapshot, raw upload) as a managed Document.
+ *
+ *   const { documentId } = await documents.promoteAttachment(attId, {
+ *     typeCode: 'invoice_pdf',
+ *     // optional explicit relation: defaults to the attachment's
+ *     // own resModel/resId so the doc auto-attaches to the same record.
+ *   })
+ *
+ * After this call the document is in `processingState='pending'` and
+ * the standard extraction worker will pick it up; the target-mapping
+ * runner then fans values into acc_invoices / hr_employees / etc.
+ *
+ * Storage is NOT copied — DocumentVersion points at the same `storePath`
+ * / `url` as the source attachment. For `storageType='db'` bytes the
+ * version row carries `storageProvider='data_uri'` and a `storagePath`
+ * that resolves to the original attachment for retrieval.
+ */
+export interface PromoteAttachmentParams {
+  typeCode?: string
+  typeId?: string
+  relatedModel?: string                                                          // override the attachment's resModel
+  relatedRecordId?: string                                                       // override the attachment's resId
+  relationKind?: string
+  isPrimary?: boolean
+  folderId?: string
+  ownerUserId?: string
+  enqueueExtraction?: boolean                                                    // default true
+}
+
+export interface PromoteAttachmentResult {
+  documentId: string
+  documentVersionId: string
+  attachmentLinkId?: string
+}
+
+export async function promoteAttachment(attachmentId: string, params: PromoteAttachmentParams = {}): Promise<PromoteAttachmentResult> {
+  const A = requireModel('attachments')                                          // base.Attachment
+  const att: any = (await A.findAll({ where: { id: attachmentId }, limit: 1 }))[0]
+  if (!att) throw new Error(`[documents.promoteAttachment] attachment ${attachmentId} not found`)
+
+  // Resolve the DocumentType (typeId wins; fall back to typeCode)
+  let typeId = params.typeId
+  let typeCode = params.typeCode
+  if (!typeId && typeCode) {
+    const t = await getTypeByCode(typeCode)
+    if (!t) throw new Error(`[documents.promoteAttachment] DocumentType '${typeCode}' not found`)
+    typeId = t.id
+    typeCode = t.code
+  }
+
+  const Doc = requireModel('doc_documents')
+  const V = requireModel('doc_document_versions')
+
+  // Figure out the storage provider from the source attachment
+  const storageProvider =
+    att.storageType === 's3' ? 's3' :
+    att.storageType === 'local' ? 'local_fs' :
+    'data_uri'                                                                   // db-stored bytes — DocumentVersion path = attachments://<id>
+  const storagePath =
+    att.storageType === 'db' ? `attachments://${att.id}` :
+    (att.storePath || att.url || `attachments://${att.id}`)
+
+  // Create the Document first (version FK resolves after we know the id)
+  const doc: any = await Doc.create({
+    name: att.name || att.fileName || `Document ${att.id.slice(0, 8)}`,
+    typeId,
+    typeCode,
+    documentShape: 'file',
+    folderId: params.folderId,
+    fileSize: att.fileSize,
+    mimeType: att.mimeType,
+    fileExtension: (att.fileName || '').split('.').pop()?.toLowerCase().slice(0, 20),
+    processingState: params.enqueueExtraction === false ? 'ready' : 'pending',
+    sourceChannel: 'imported',
+    sourceUrl: att.url,
+    ownerUserId: params.ownerUserId,
+  })
+
+  const ver: any = await V.create({
+    documentId: doc.id,
+    versionNumber: 1,
+    storageProvider,
+    storagePath,
+    storageBucket: undefined,
+    fileName: att.fileName,
+    fileSize: att.fileSize ?? 0,
+    mimeType: att.mimeType,
+    sha256: att.checksum,
+    uploadChannel: 'api',
+    isCurrent: true,
+    changeNote: `Promoted from attachments.${att.id}`,
+  })
+
+  await Doc.update(doc.id, { currentVersionId: ver.id })
+
+  // Auto-attach to the source record (or to the override) so the
+  // target-mapping engine has a target to write into.
+  let attachmentLinkId: string | undefined
+  const relatedModel = params.relatedModel ?? att.resModel
+  const relatedRecordId = params.relatedRecordId ?? att.resId
+  if (relatedModel && relatedRecordId) {
+    const link = await attach({
+      documentId: doc.id,
+      relatedModel,
+      relatedRecordId,
+      relationKind: params.relationKind || 'general',
+      isPrimary: !!params.isPrimary,
+      attachedViaModule: 'documents',
+    })
+    attachmentLinkId = (link as any)?.id
+  }
+
+  eventBus.emit('documents:promoted_from_attachment', { documentId: doc.id, attachmentId, typeCode, relatedModel, relatedRecordId })
+  return { documentId: doc.id, documentVersionId: ver.id, attachmentLinkId }
+}
+
+// ─── Target-mapping façade ──────────────────────────────────────────
+// Re-exposed via the SDK so consumers don't import the runner directly.
+
+export async function applyTargetMappings(documentId: string, opts?: { trigger?: 'on_extraction' | 'on_attach' | 'manual' | 'on_validation_passed'; targetModelHint?: string }) {
+  const { applyTargetMappings: run } = await import('./targetMapping')
+  return run(documentId, opts)
+}
+
+export async function applyTargetProposal(proposalId: string, reviewedByUserId?: string, notes?: string) {
+  const { applyProposal } = await import('./targetMapping')
+  return applyProposal(proposalId, reviewedByUserId, notes)
+}
+
+export async function rejectTargetProposal(proposalId: string, reviewedByUserId?: string, notes?: string) {
+  const { rejectProposal } = await import('./targetMapping')
+  return rejectProposal(proposalId, reviewedByUserId, notes)
+}
+
 // ─── Default export ────────────────────────────────────────────────
 export const documents = {
   attach,
@@ -518,6 +663,10 @@ export const documents = {
   revokeShare,
   writeFieldValues,
   readFieldValues,
+  promoteAttachment,
+  applyTargetMappings,
+  applyTargetProposal,
+  rejectTargetProposal,
 }
 
 export default documents

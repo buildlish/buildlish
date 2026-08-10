@@ -1,5 +1,14 @@
 import { useErrorStore, type CapturedError } from '@/stores/errors'
-import { isDeveloperModeEnabled } from '@/stores/developer'
+
+/**
+ * Non-reactive read of the canonical dev-mode flag the user profile
+ * dialog toggles (`lib/devMode.tsx` writes/reads localStorage key
+ * `buildlish:devMode`). This file runs before React mounts so we can't
+ * use the hook; we just peek at the same key.
+ */
+function isDevModeEnabled(): boolean {
+  try { return window.localStorage.getItem('buildlish:devMode') === '1' } catch { return false }
+}
 
 /**
  * Install global error listeners exactly once. Safe to call multiple
@@ -22,7 +31,7 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
   // debugger panel is silent for end users AND toggling dev-mode on
   // mid-session immediately starts recording from that point forward.
   const add = (e: Omit<CapturedError, 'id' | 'timestamp'>) => {
-    if (!isDeveloperModeEnabled()) return
+    if (!isDevModeEnabled()) return
     useErrorStore.getState().add(e)
   }
 
@@ -223,7 +232,7 @@ export function installErrorCapture(options: { devServerErrors?: boolean; getAut
   // 5) Backend error stream (dev only — gated by caller AND by the
   // developer-mode flag so the EventSource isn't even opened when
   // the user has the debugger turned off).
-  if (options.devServerErrors && isDeveloperModeEnabled()) {
+  if (options.devServerErrors && isDevModeEnabled()) {
     connectServerErrorStream(options.getAuthToken)
   }
 }

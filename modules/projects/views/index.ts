@@ -61,7 +61,7 @@ const projectFields: FieldMap = {
   partnerId:       { type: 'many2one', string: 'Customer', reference: 'contacts' },
   managerId:       { type: 'many2one', string: 'Manager',  reference: 'users' },
   sponsorId:       { type: 'many2one', string: 'Sponsor',  reference: 'users' },
-  departmentId:    { type: 'many2one', string: 'Department', reference: 'departments' },
+  departmentId:    { type: 'many2one', string: 'Department', reference: 'hr_departments' },
   branchId:        { type: 'many2one', string: 'Branch',   reference: 'branches' },
   parentProjectId: { type: 'many2one', string: 'Parent',   reference: 'projects' },
   stageId:         { type: 'many2one', string: 'Stage',    reference: 'project_stages' },

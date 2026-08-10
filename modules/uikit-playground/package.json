@@ -1,0 +1,9 @@
+{
+  "name": "@buildlish/module-uikit-playground",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./manifest.json",
+  "dependencies": {
+    "@buildlish/core": "workspace:*"
+  }
+}

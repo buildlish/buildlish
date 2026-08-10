@@ -1,7 +1,6 @@
-import type { Request, Response, Router as RouterType } from '@buildlish/core'
+import type { Request, Response, RouterType } from '@buildlish/core'
 import { YahyaRouter } from '../services/YahyaRouter'
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Router } = require('express') as { Router: () => RouterType }
+import { Router } from "@buildlish/core";
 
 /**
  * Inbound webhook router.

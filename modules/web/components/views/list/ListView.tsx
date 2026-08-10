@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-table'
 import { renderField as renderFieldShared } from '../fields'
 import { ActionButtons } from '../shared/ActionButtons'
+import { EmptyState } from '../shared/EmptyState'
 import {
   TableBody,
   TableCell,
@@ -584,13 +585,30 @@ export const ListView: React.FC<ListViewProps> = ({ definition, token, onNavigat
     }
 
     if (data.length === 0) {
+      // Empty state stays *inside* the table so the column headers
+      // remain visible (the user can still see what shape the table
+      // would have, and the layout doesn't jump on first data load).
+      // Detect "filtered out" vs "truly empty" so the message and
+      // action match: an active search/filter offers Clear Filters,
+      // otherwise we offer Create.
+      const hasActiveFilter =
+        !!searchParams?.search?.trim() ||
+        (Array.isArray(searchParams?.domain) && searchParams!.domain!.length > 0)
       return (
         <TableRow>
           <TableCell
             colSpan={visibleColumns.length + 1 + (hasActions ? 1 : 0)}
-            className="h-32 text-center text-muted-foreground text-sm"
+            className="p-0"
           >
-            {t('base.msg.no_data')}
+            <EmptyState
+              type={hasActiveFilter ? 'no_filter' : 'no_data'}
+              className="py-12"
+              action={!hasActiveFilter && definition.create ? {
+                label: t('base.action.create'),
+                onClick: () => onNavigate ? onNavigate('form', undefined, 'create') : handleOpenCreate(),
+                icon: <Plus className="h-4 w-4" />,
+              } : undefined}
+            />
           </TableCell>
         </TableRow>
       )

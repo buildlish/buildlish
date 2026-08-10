@@ -103,6 +103,15 @@ interface FormViewProps {
   recordId?: string
   mode?: 'create' | 'edit' | 'view'
   onBack?: () => void
+  /**
+   * Ordered sibling record ids from the list that opened this form.
+   * Enables ERPNext-style prev/next chevrons in the toolbar. The
+   * caller is responsible for the actual navigation (via
+   * `onOpenRecord`) — this component only computes the
+   * disabled-state and fires the callback on click.
+   */
+  siblingIds?: string[]
+  onOpenRecord?: (id: string) => void
 }
 
 const SYSTEM_FIELDS = ['id', 'created_at', 'updated_at', 'created_by', 'updated_by', 'deleted_at', 'tenant_id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'deletedAt', 'tenantId']
@@ -182,7 +191,7 @@ function getRecordDisplayName(rec: any, definition: any): string | undefined {
   return undefined
 }
 
-export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId, mode: initialMode, onBack }) => {
+export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId, mode: initialMode, onBack, siblingIds, onOpenRecord }) => {
   const [formData, setFormData] = useState<any>({})
   const [errors, setErrors] = useState<any>({})
   const [mode, setMode] = useState<'create' | 'edit' | 'view'>(initialMode || (recordId ? 'view' : 'create'))
@@ -751,7 +760,8 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
     )
   }
 
-  const renderGroups = (groups: GroupDefinition[]) => {
+  const renderGroups = (groups: GroupDefinition[] | undefined) => {
+    if (!groups) return null
     return groups.map((group, i) => renderGroup(group, i))
   }
 
@@ -868,6 +878,14 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
             {/* ActionToolbar: resolved from unified header.actions config */}
             {mode === 'view' && recordId && (() => {
               const headerActions = resolveHeaderActions(definition, serverActions)
+              // Compute prev/next handlers from the sibling list the
+              // caller threaded in. Undefined siblings → toolbar hides
+              // the arrows entirely (falsy hasNav in ActionToolbar).
+              const currentIndex = siblingIds && recordId ? siblingIds.indexOf(recordId) : -1
+              const hasPrev = currentIndex > 0
+              const hasNext = currentIndex >= 0 && currentIndex < (siblingIds?.length ?? 0) - 1
+              const goPrev = () => { if (hasPrev && onOpenRecord) onOpenRecord(siblingIds![currentIndex - 1]!) }
+              const goNext = () => { if (hasNext && onOpenRecord) onOpenRecord(siblingIds![currentIndex + 1]!) }
               return (
                 <ActionToolbar
                   boundActions={boundActions}
@@ -877,6 +895,10 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
                   onPrint={handlePrint}
                   showPrint={hasPrintTemplates}
                   actions={headerActions}
+                  onPrevRecord={siblingIds && onOpenRecord ? goPrev : undefined}
+                  onNextRecord={siblingIds && onOpenRecord ? goNext : undefined}
+                  hasPrevRecord={hasPrev}
+                  hasNextRecord={hasNext}
                   onAction={(action: ToolbarAction) => {
                     if (action.type === 'object' && action.method) {
                       if (action.id?.startsWith('server_')) {
@@ -1056,7 +1078,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
       {/* Chatter Widget — shown for existing records when view declares chatter */}
       {hasChatter && recordId && mode !== 'create' && (
         <div className="mt-6" data-studio-id="component:chatter" data-studio-type="component" data-component-key="chatter">
-          <ChatterWidget model={definition.model} recordId={recordId} token={token} />
+          <ChatterWidget model={definition.model} recordId={recordId} token={token} record={formData} />
         </div>
       )}
 
@@ -1097,6 +1119,7 @@ export const FormView: React.FC<FormViewProps> = ({ definition, token, recordId,
           record={formData}
           token={token}
           definition={definition}
+          title={getRecordDisplayName(formData, definition) || t(definition.name)}
         />
       )}
 

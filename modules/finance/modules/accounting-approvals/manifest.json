@@ -1,19 +1,26 @@
 {
   "name": "Approvals",
-  "code": "accounting-approvals",
+  "code": "@accounting-approvals",
   "version": "1.0.0",
   "description": "Universal, programmable approval engine: policies that route any document (invoice, payment, JE, budget, expense, PO) through one or many approvers with conditional levels, parallel/sequential branches, delegation, escalation, and full audit. Declarative rules — no code change to add a new policy.",
   "category": "Finance",
   "system": false,
   "moduleClass": "AccountingApprovalsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "accounting"],
+  "dependencies": [
+    "base",
+    "accounting",
+    "hrms.employees"
+  ],
   "models": [
     "acc_approval_policies",
     "acc_approval_runs",
     "acc_approval_steps",
     "acc_approval_actions",
     "acc_approval_delegations"
+  ],
+  "data": [
+    "data/approval_policies.ts"
   ],
   "menus_app": "finance"
 }

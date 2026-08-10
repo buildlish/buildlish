@@ -9,7 +9,7 @@
   "application": true,
   "loadOrder": "first",
   "moduleClass": "BaseModule",
-  "models": ["companies", "users", "languages", "currencies", "countries", "states", "cities", "departments", "branches", "groups", "roles", "permissions", "role_permissions", "group_roles", "user_groups", "record_rules", "sessions", "activities", "log_messages", "settings", "sequences", "menus", "actions", "views", "configs", "module_data", "module_migrations", "resource_versions", "timezones", "user_preferences", "paper_sizes", "report_folders", "import_mappings", "report_templates", "attachments", "webhooks", "webhook_deliveries", "report_schedules", "report_deliveries", "oauth_clients", "oauth_tokens", "oauth_codes", "integrations", "integration_logs", "modules", "company_themes", "app_categories"],
+  "models": ["companies", "users", "languages", "currencies", "countries", "states", "cities", "branches", "groups", "roles", "permissions", "role_permissions", "group_roles", "user_groups", "record_rules", "sessions", "activities", "log_messages", "settings", "sequences", "menus", "actions", "views", "configs", "module_data", "module_migrations", "resource_versions", "timezones", "user_preferences", "paper_sizes", "report_folders", "import_mappings", "report_templates", "attachments", "webhooks", "webhook_deliveries", "report_schedules", "report_deliveries", "oauth_clients", "oauth_tokens", "oauth_codes", "integrations", "integration_logs", "modules", "company_themes", "app_categories"],
   "entryPoint": "./index.ts",
   "dependencies": [],
   "app": {

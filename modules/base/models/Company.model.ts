@@ -114,7 +114,8 @@ export class Company extends BaseModel {
     users: { type: 'hasMany', model: 'User', foreignKey: 'companyId' },
     subsidiaries: { type: 'hasMany', model: 'Company', foreignKey: 'parentCompanyId' },
     parentCompany: { type: 'belongsTo', model: 'Company', foreignKey: 'parentCompanyId' },
-    departments: { type: 'hasMany', model: 'Department', foreignKey: 'companyId' },
+    // Departments owned by hrms.employees (`hr_departments` has its own
+    // companyId FK); declared from that side so base stays standalone.
     branches: { type: 'hasMany', model: 'Branch', foreignKey: 'companyId' },
     defaultCurrency: { type: 'belongsTo', model: 'Currency', foreignKey: 'defaultCurrencyId' },
     defaultLanguage: { type: 'belongsTo', model: 'Language', foreignKey: 'defaultLanguageId' },

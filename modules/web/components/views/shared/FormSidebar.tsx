@@ -37,6 +37,11 @@ import {
   File as FileIcon,
   StickyNote,
   Check,
+  Link2,
+  Share2,
+  Star,
+  Heart,
+  ArrowRight,
 } from 'lucide-react'
 import { cn, modelToEndpoint } from '@/lib/utils'
 import { useTranslation } from '@/lib/i18n'
@@ -51,6 +56,18 @@ interface FormSidebarProps {
   record: any
   token: string
   definition?: any
+  /**
+   * Related-doc links shown in the Links section at the top of the
+   * sidebar. Each entry becomes a clickable row that navigates to
+   * that record. Optional — omit to hide the section.
+   */
+  links?: Array<{ label: string; href: string; icon?: React.ReactNode }>
+  /**
+   * Human display title of the record (used in the sidebar header,
+   * e.g. "Client Portal" in the ERPNext screenshot). Falls back to
+   * the model name if omitted.
+   */
+  title?: string
 }
 
 interface Attachment {
@@ -130,6 +147,8 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
   record,
   token,
   definition: _definition,
+  links,
+  title,
 }) => {
   const { t } = useTranslation()
   const [tags, setTags] = useState<string[]>([])
@@ -138,16 +157,30 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const [activities, setActivities] = useState<ActivityItem[]>([])
   const [assignees, setAssignees] = useState<any[]>([])
+  const [shares, setShares] = useState<any[]>([])
+  const [shareEmail, setShareEmail] = useState('')
+  const [showShareInput, setShowShareInput] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [notes, setNotes] = useState('')
   const [noteDraft, setNoteDraft] = useState('')
   const [noteEditing, setNoteEditing] = useState(false)
   const [noteSaving, setNoteSaving] = useState(false)
+  // Reactions — favourite (star) and follow (heart). Server-backed via
+  // /api/data/record_favourites and /api/data/mail_followers. We store
+  // the current row id (or null) so the toggle can DELETE by id
+  // without a second lookup.
+  const [favouriteId, setFavouriteId] = useState<string | null>(null)
+  const [followerId, setFollowerId] = useState<string | null>(null)
+  const isFavourite = favouriteId !== null
+  const isFollowing = followerId !== null
   const [sectionsOpen, setSectionsOpen] = useState({
     details: true,
+    links: true,
     assignees: true,
     tags: true,
     notes: true,
     attachments: true,
+    shares: false,
     activity: true,
   })
 
@@ -167,6 +200,14 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
     if (record?.assignees) {
       setAssignees(Array.isArray(record.assignees) ? record.assignees : [])
     }
+    // Reactions + share list — all query on the polymorphic
+    // (model, record_id) tuple against the new record_favourites /
+    // mail_followers / record_shares tables. Kept parallel so a slow
+    // one doesn't block the others; each swallows its own error so a
+    // 404 on a not-yet-migrated side table doesn't take out the sidebar.
+    fetchFavourite()
+    fetchFollower()
+    fetchShares()
     // Notes — model may name the column "notes", "note", or "description"
     const raw = record?.notes ?? record?.note ?? ''
     const initial = typeof raw === 'string' ? raw : ''
@@ -230,12 +271,35 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
   }
 
   const fetchActivities = async () => {
-    // audit_logs table is created by AuditLogger via raw SQL (snake_case
-    // columns) without a corresponding BaseModel class, so the auto-API
-    // route doesn't exist and /api/data/audit_logs 404s every time.
-    // Skip the fetch entirely until a proper AuditLog model + endpoint
-    // ships — empty activities is the same UX as "no entries yet".
-    setActivities([])
+    // audit_trails is a proper BaseModel (modules/audit/models/
+    // AuditTrail.model.ts) with the auto-CRUD /api/data/audit_trails
+    // route exposed. Domain-filter by (model, recordId) and pull the
+    // most-recent 20; the timeline UI truncates to 10 rows and lets
+    // the user scroll if the audit module renders a full log elsewhere.
+    try {
+      const endpoint = modelToEndpoint(model)
+      const dom = encodeURIComponent(JSON.stringify([['model', '=', endpoint], ['recordId', '=', recordId]]))
+      const res = await fetch(`/api/data/audit_trails?domain=${dom}&orderBy=${encodeURIComponent(JSON.stringify({ createdAt: 'desc' }))}&limit=20`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) { setActivities([]); return }
+      const body = await res.json()
+      const rows: any[] = body?.data || []
+      // Normalise into ActivityItem shape the timeline expects. AuditTrail
+      // schema fields are camelCase (action / changes / actorName) —
+      // if the audit module isn't installed we just get an empty array
+      // back and the section renders "No activity yet".
+      setActivities(rows.map((r: any) => ({
+        id: r.id,
+        type: (r.action === 'create' || r.action === 'delete' || r.action === 'update') ? r.action : 'update',
+        description: r.summary || `${r.actorName || 'Someone'} ${r.action}d this record`,
+        user: r.actorName,
+        timestamp: r.createdAt || r.created_at,
+        changes: r.changes && typeof r.changes === 'object' ? r.changes : undefined,
+      })))
+    } catch {
+      setActivities([])
+    }
   }
 
   const handleAddTag = () => {
@@ -301,16 +365,224 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
   const createdAt = record?.createdAt || record?.created_at
   const updatedAt = record?.updatedAt || record?.updated_at
   const createdBy = record?.createdBy || record?.created_by
+  const updatedBy = record?.updatedBy || record?.updated_by
+
+  // Toggle a polymorphic reaction row (favourite / follower) against the
+  // /api/data/<table> auto-generated CRUD endpoints. Idempotent-ish:
+  // if the local state says "on", we DELETE the known id; if "off",
+  // we POST a new row and cache its id. Errors surface as toasts —
+  // reactions ARE data now, silent failures would mislead the user.
+  const toggleReaction = async (
+    table: 'record_favourites' | 'mail_followers',
+    currentId: string | null,
+    setId: (id: string | null) => void,
+    label: string,
+  ) => {
+    try {
+      if (currentId) {
+        const res = await fetch(`/api/data/${table}/${currentId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) throw new Error(`DELETE ${table} → ${res.status}`)
+        setId(null)
+      } else {
+        const endpoint = modelToEndpoint(model)
+        const res = await fetch(`/api/data/${table}`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          // user_id is inferred server-side from the JWT — the auto-CRUD
+          // handler fills it in from `req.user.id`, so we don't send it.
+          body: JSON.stringify({ model: endpoint, record_id: recordId }),
+        })
+        if (!res.ok) throw new Error(`POST ${table} → ${res.status}`)
+        const body = await res.json()
+        setId(body?.data?.id ?? body?.id ?? null)
+      }
+    } catch (e: any) {
+      toast.error(`${label}: ${e.message || 'failed'}`)
+    }
+  }
+
+  const fetchFavourite = async () => {
+    try {
+      const endpoint = modelToEndpoint(model)
+      const dom = encodeURIComponent(JSON.stringify([['model', '=', endpoint], ['record_id', '=', recordId]]))
+      const res = await fetch(`/api/data/record_favourites?domain=${dom}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return
+      const body = await res.json()
+      // The row is created with user_id defaulted to the current user
+      // by the auto-CRUD handler; the domain filter therefore returns
+      // AT MOST one match per user (tenant-scoped) — first row wins.
+      const row = (body?.data || [])[0]
+      setFavouriteId(row?.id ?? null)
+    } catch { /* silent — table may not exist yet */ }
+  }
+
+  const fetchFollower = async () => {
+    try {
+      const endpoint = modelToEndpoint(model)
+      const dom = encodeURIComponent(JSON.stringify([['model', '=', endpoint], ['record_id', '=', recordId]]))
+      const res = await fetch(`/api/data/mail_followers?domain=${dom}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return
+      const body = await res.json()
+      const row = (body?.data || [])[0]
+      setFollowerId(row?.id ?? null)
+    } catch { /* silent */ }
+  }
+
+  const fetchShares = async () => {
+    try {
+      const endpoint = modelToEndpoint(model)
+      const dom = encodeURIComponent(JSON.stringify([['model', '=', endpoint], ['record_id', '=', recordId]]))
+      const res = await fetch(`/api/data/record_shares?domain=${dom}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) return
+      const body = await res.json()
+      setShares(body?.data || [])
+    } catch { /* silent */ }
+  }
+
+  // Share the current record with a user identified by email. Two-step:
+  // resolve email → user id, then insert the record_shares row. Kept
+  // as email-in / id-out because a full user search-picker is heavier
+  // UI than this sidebar warrants — matches the ERPNext "type an email"
+  // pattern shown in the screenshot.
+  const handleAddShare = async () => {
+    const email = shareEmail.trim().toLowerCase()
+    if (!email) return
+    setSharing(true)
+    try {
+      const dom = encodeURIComponent(JSON.stringify([['email', '=', email]]))
+      const userRes = await fetch(`/api/data/users?domain=${dom}&limit=1`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!userRes.ok) throw new Error('User lookup failed')
+      const userBody = await userRes.json()
+      const target = (userBody?.data || [])[0]
+      if (!target?.id) {
+        toast.error(t('base.sidebar.user_not_found') || 'User not found')
+        return
+      }
+      const endpoint = modelToEndpoint(model)
+      const res = await fetch(`/api/data/record_shares`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: endpoint,
+          record_id: recordId,
+          shared_with_user_id: target.id,
+          permission: 'view',
+        }),
+      })
+      if (!res.ok) throw new Error(`POST record_shares → ${res.status}`)
+      setShareEmail('')
+      setShowShareInput(false)
+      fetchShares()
+      toast.success(t('base.sidebar.share_added') || 'Shared')
+    } catch (e: any) {
+      toast.error(e.message || 'Share failed')
+    } finally {
+      setSharing(false)
+    }
+  }
+
+  const handleRemoveShare = async (shareId: string) => {
+    try {
+      const res = await fetch(`/api/data/record_shares/${shareId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (!res.ok) throw new Error('Revoke failed')
+      setShares(prev => prev.filter(s => s.id !== shareId))
+    } catch (e: any) {
+      toast.error(e.message || 'Revoke failed')
+    }
+  }
+
+  const displayTitle = title || record?.name || record?.title || record?.label || t('base.sidebar.record_details') || 'Record Details'
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-[380px] sm:w-[420px] overflow-y-auto p-0">
-        <SheetHeader className="px-4 pt-4 pb-2">
-          <SheetTitle className="text-sm font-semibold">
-            {t('base.sidebar.record_details') || 'Record Details'}
-          </SheetTitle>
+        <SheetHeader className="px-4 pt-4 pb-3 border-b">
+          <div className="flex items-start justify-between gap-2">
+            <SheetTitle className="text-sm font-semibold truncate flex-1 min-w-0">
+              {displayTitle}
+            </SheetTitle>
+            <div className="flex items-center gap-1 shrink-0">
+              <TooltipProvider delayDuration={200}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => toggleReaction('record_favourites', favouriteId, setFavouriteId, 'Favourite')}
+                      className={cn(
+                        'h-7 w-7 rounded-md inline-flex items-center justify-center transition-colors',
+                        isFavourite ? 'text-red-500 hover:bg-red-500/10' : 'text-muted-foreground hover:bg-muted/60',
+                      )}
+                      aria-label="Favourite"
+                    >
+                      <Star className={cn('h-4 w-4', isFavourite && 'fill-current')} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{isFavourite ? 'Unfavourite' : 'Favourite'}</TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={() => toggleReaction('mail_followers', followerId, setFollowerId, 'Follow')}
+                      className={cn(
+                        'h-7 w-7 rounded-md inline-flex items-center justify-center transition-colors',
+                        isFollowing ? 'text-red-500 hover:bg-red-500/10' : 'text-muted-foreground hover:bg-muted/60',
+                      )}
+                      aria-label="Follow"
+                    >
+                      <Heart className={cn('h-4 w-4', isFollowing && 'fill-current')} />
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent>{isFollowing ? 'Unfollow' : 'Follow'}</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
+            </div>
+          </div>
         </SheetHeader>
 
         <div className="divide-y">
+          {/* ── Links ──────────────────────────────── */}
+          {links && links.length > 0 && (
+            <Collapsible open={sectionsOpen.links} onOpenChange={() => toggleSection('links')}>
+              <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-2.5 hover:bg-muted/50 transition-colors">
+                <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <Link2 className="h-3.5 w-3.5" />
+                  {t('base.sidebar.links') || 'Links'}
+                </span>
+                <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', sectionsOpen.links && 'rotate-180')} />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="px-4 pb-3 space-y-1">
+                  {links.map((lnk, i) => (
+                    <a
+                      key={i}
+                      href={lnk.href}
+                      className="flex items-center gap-2 py-1 text-xs text-primary hover:underline"
+                    >
+                      {lnk.icon}
+                      <span className="truncate">{lnk.label}</span>
+                      <ArrowRight className="h-3 w-3 ms-auto opacity-60" />
+                    </a>
+                  ))}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+
           {/* ── Record Info ──────────────────────────────── */}
           <Collapsible open={sectionsOpen.details} onOpenChange={() => toggleSection('details')}>
             <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-2.5 hover:bg-muted/50 transition-colors">
@@ -614,6 +886,84 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
             </CollapsibleContent>
           </Collapsible>
 
+          {/* ── Share ──────────────────────────────── */}
+          <Collapsible open={sectionsOpen.shares} onOpenChange={() => toggleSection('shares')}>
+            <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-2.5 hover:bg-muted/50 transition-colors">
+              <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <Share2 className="h-3.5 w-3.5" />
+                {t('base.sidebar.share') || 'Share'}
+                {shares.length > 0 && (
+                  <Badge variant="secondary" className="text-[10px] px-1.5 py-0">{shares.length}</Badge>
+                )}
+              </span>
+              <ChevronDown className={cn('h-3.5 w-3.5 text-muted-foreground transition-transform', sectionsOpen.shares && 'rotate-180')} />
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="px-4 pb-3">
+                {shares.length > 0 ? (
+                  <div className="space-y-1.5 mb-2">
+                    {shares.map((share) => {
+                      const u = share.sharedWith || share.shared_with || {}
+                      const label = u.displayName || u.name || u.email || share.shared_with_user_id
+                      return (
+                        <div key={share.id} className="flex items-center gap-2 py-1 group">
+                          <Avatar className="h-6 w-6">
+                            <AvatarFallback className="text-[10px]">
+                              {getInitials(label || '?')}
+                            </AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs flex-1 truncate">{label}</span>
+                          <span className="text-[10px] text-muted-foreground uppercase">{share.permission}</span>
+                          <button
+                            className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                            onClick={() => handleRemoveShare(share.id)}
+                            aria-label="Revoke share"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground py-1">
+                    {t('base.sidebar.no_shares') || 'Not shared with anyone'}
+                  </p>
+                )}
+                {showShareInput ? (
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      type="email"
+                      value={shareEmail}
+                      onChange={(e) => setShareEmail(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') { e.preventDefault(); handleAddShare() }
+                        if (e.key === 'Escape') { setShowShareInput(false); setShareEmail('') }
+                      }}
+                      placeholder={t('base.sidebar.user_email') || 'user@example.com'}
+                      className="h-7 text-xs"
+                      disabled={sharing}
+                      autoFocus
+                    />
+                    <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={handleAddShare} disabled={sharing}>
+                      <Check className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs text-muted-foreground"
+                    onClick={() => setShowShareInput(true)}
+                  >
+                    <Plus className="h-3 w-3 me-1" />
+                    {t('base.sidebar.share_with') || 'Share with…'}
+                  </Button>
+                )}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
+
           {/* ── Activity Log ──────────────────────────────── */}
           <Collapsible open={sectionsOpen.activity} onOpenChange={() => toggleSection('activity')}>
             <CollapsibleTrigger className="flex items-center justify-between w-full px-4 py-2.5 hover:bg-muted/50 transition-colors">
@@ -670,6 +1020,52 @@ export const FormSidebar: React.FC<FormSidebarProps> = ({
             </CollapsibleContent>
           </Collapsible>
         </div>
+
+        {/* ── Metadata footer ────────────────────────────────
+            The compact "Last Edited By" / "Created By" block
+            ERPNext pins at the bottom of the sidebar. Rendered
+            only when at least one datum exists so blank records
+            don't ship an empty box. */}
+        {(createdAt || updatedAt) && (
+          <div className="px-4 py-3 border-t bg-muted/20 space-y-1.5">
+            {updatedAt && (
+              <div className="text-[11px] leading-tight">
+                <div className="text-muted-foreground">
+                  {t('base.sidebar.last_edited_by') || 'Last Edited By'}{' '}
+                  <span className="text-foreground font-medium">
+                    {typeof updatedBy === 'object' ? (updatedBy?.displayName || updatedBy?.name || updatedBy?.email || 'You') : (updatedBy || 'You')}
+                  </span>
+                </div>
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-muted-foreground">{timeAgo(updatedAt)}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>{new Date(updatedAt).toLocaleString()}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            )}
+            {createdAt && (
+              <div className="text-[11px] leading-tight">
+                <div className="text-muted-foreground">
+                  {t('base.sidebar.created_by') || 'Created By'}{' '}
+                  <span className="text-foreground font-medium">
+                    {typeof createdBy === 'object' ? (createdBy?.displayName || createdBy?.name || createdBy?.email || 'You') : (createdBy || 'You')}
+                  </span>
+                </div>
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-muted-foreground">{timeAgo(createdAt)}</span>
+                    </TooltipTrigger>
+                    <TooltipContent>{new Date(createdAt).toLocaleString()}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            )}
+          </div>
+        )}
       </SheetContent>
     </Sheet>
   )

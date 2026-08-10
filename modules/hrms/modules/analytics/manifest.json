@@ -1,0 +1,30 @@
+{
+  "name": "HR Analytics",
+  "code": "analytics",
+  "version": "1.0.0",
+  "description": "HR analytics + workforce planning — headcount plans, KPI snapshots, dashboards, saved reports. Includes agentic KPI narration, anomaly detection, and intervention recommendations (attrition drivers, DEI risk, cost patterns).",
+  "category": "Human Resources",
+  "system": false,
+  "application": true,
+  "moduleClass": "HrAnalyticsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "ai"
+  ],
+  "models": [
+    "hr_headcount_plans",
+    "hr_kpi_snapshots",
+    "hr_dashboards",
+    "hr_dashboard_widgets",
+    "hr_saved_reports"
+  ],
+  "app": {
+    "icon": "bar-chart",
+    "color": "#ec4899",
+    "sequence": 600,
+    "category": "Human Resources",
+    "description": "Dashboards, KPI snapshots, headcount plans + AI narrative & anomaly detection"
+  }
+}

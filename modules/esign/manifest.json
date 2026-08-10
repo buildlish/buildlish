@@ -1,0 +1,32 @@
+{
+  "name": "E-Sign",
+  "code": "esign",
+  "version": "1.0.0",
+  "description": "Native e-signature suite: templates, envelopes, sequential/parallel signing flows, in-person + remote signing, audit-grade evidence trail, certificate-of-completion PDF generation. Drop-in replacement for DocuSign + HelloSign + Adobe Sign.",
+  "category": "Productivity",
+  "system": false,
+  "application": true,
+  "moduleClass": "EsignModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "documents"
+  ],
+  "app": {
+    "icon": "file-signature",
+    "color": "#0EA5E9",
+    "sequence": 44,
+    "category": "Productivity",
+    "description": "Electronic signatures, templates, and signing workflows"
+  },
+  "models": [
+    "esign_templates",
+    "esign_envelopes",
+    "esign_signers",
+    "esign_fields",
+    "esign_signature_events",
+    "esign_reminders",
+    "esign_certificates"
+  ]
+}

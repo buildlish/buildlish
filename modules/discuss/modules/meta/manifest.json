@@ -1,0 +1,15 @@
+{
+  "name": "Meta (base)",
+  "code": "discuss.meta",
+  "version": "1.0.0",
+  "description": "Shared Meta Graph base for Discuss: the meta_connections credential table, the BaseMetaAdapter class, a Graph API client, and the two-phase webhook factory (hub.challenge + X-Hub-Signature-256). Not a channel itself — Messenger, Instagram, and Facebook inherit from it.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "MetaModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["meta_connections"]
+}

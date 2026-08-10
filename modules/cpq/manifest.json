@@ -1,0 +1,32 @@
+{
+  "name": "CPQ",
+  "code": "cpq",
+  "version": "1.0.0",
+  "description": "Configure-Price-Quote engine for complex sellable goods: configurators (options, dependencies, exclusions), volume/tier pricing matrices, bundle rules, margin/discount approval thresholds, guided selling. Hangs off the standard catalog (ops_product_templates / ops_product_variants) and the standard quote line (ops_sales_order_lines). Replaces Salesforce CPQ + DealHub + Tacton.",
+  "category": "Sales",
+  "system": false,
+  "application": true,
+  "moduleClass": "CpqModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "products",
+    "operations"
+  ],
+  "app": {
+    "icon": "sliders-horizontal",
+    "color": "#6366F1",
+    "sequence": 53,
+    "category": "Sales",
+    "description": "Configurators, bundles, tiered pricing, discount approvals"
+  },
+  "models": [
+    "cpq_configurators",
+    "cpq_options",
+    "cpq_option_rules",
+    "cpq_pricing_tiers",
+    "cpq_bundle_rules",
+    "cpq_approval_rules",
+    "cpq_quote_line_facets"
+  ]
+}

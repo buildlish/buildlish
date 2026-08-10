@@ -25,7 +25,7 @@ const claimFields: FM = {
   totalAmount: { type: 'decimal', readonly: true }, reimbursableAmount: { type: 'decimal', readonly: true },
   approvedAmount: { type: 'decimal', readonly: true }, paidAmount: { type: 'decimal', readonly: true },
   state: { type: 'enum' }, projectId: { type: 'many2one', reference: 'projects' },
-  departmentId: { type: 'many2one', reference: 'departments' },
+  departmentId: { type: 'many2one', reference: 'hr_departments' },
   approverUserId: { type: 'many2one', reference: 'users' }, notes: { type: 'text' },
 }
 const lineFields: FM = {

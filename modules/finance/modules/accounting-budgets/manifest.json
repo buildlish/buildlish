@@ -10,12 +10,16 @@
   "dependencies": [
     "base",
     "contacts",
-    "accounting"
+    "accounting",
+    "hrms.employees"
   ],
   "models": [
     "acc_budgets",
     "acc_budget_lines",
     "acc_budget_revisions"
+  ],
+  "data": [
+    "data/sample_budget.ts"
   ],
   "menus_app": "accounting"
 }

@@ -1,0 +1,27 @@
+{
+  "name": "Mobile Soft",
+  "code": "mobile_soft",
+  "version": "1.0.0",
+  "description": "IMEI-tracked mobile-phone retail suite — the Buildlish rebuild of MobiSoft. Every handset is a serialized ImeiUnit that flows purchase → stock → sale → return → transfer with its IMEI followed the whole way. A unified Invoice document covers sales, purchases, returns, branch transfers and customer orders; Vouchers cover petty cash / bank / journal / trips. Master data is INHERITED from the platform, never duplicated: chart of accounts → accounting (acc_accounts), customers/suppliers/salesmen → contacts, products → the universal catalog, branches → base. Built for phone shops, wholesalers and distributors.",
+  "author": "Buildlish",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "MobileSoftModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "products", "accounting"],
+  "models": [
+    "mobile_soft_invoices",
+    "mobile_soft_imei_units",
+    "mobile_soft_invoice_lines",
+    "mobile_soft_vouchers",
+    "mobile_soft_trips"
+  ],
+  "app": {
+    "icon": "smartphone",
+    "color": "#E4572E",
+    "sequence": 30,
+    "category": "Operations",
+    "description": "IMEI-tracked mobile shop — sales, purchases, transfers, ledgers & reports"
+  }
+}

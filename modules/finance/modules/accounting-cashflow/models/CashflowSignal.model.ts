@@ -9,7 +9,7 @@ import { BaseModel, Model } from '@buildlish/core'
  *   - One signal per future cash event, regardless of source.
  *   - `confidencePct` lets the engine compute weighted projections
  *     (a contracted SO is 100; a sales pipeline opportunity is 30).
- *   - `probability­Source` makes it auditable why a forecast moved.
+ *   - `probabilitySource` makes it auditable why a forecast moved.
  */
 @Model({
   tableName: 'acc_cashflow_signals',

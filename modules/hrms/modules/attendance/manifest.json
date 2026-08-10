@@ -2,17 +2,36 @@
   "name": "Attendance",
   "code": "attendance",
   "version": "1.0.0",
-  "description": "Shifts, check-in / check-out, rosters. Tracks worked hours, lateness, overtime — feeds payroll and the employee leave balance.",
+  "description": "Shifts, check-in / check-out, rosters, and the AI shift auto-scheduler. Tracks worked hours, lateness, overtime — feeds payroll. Includes the agentic scheduling pipeline: forecast demand, propose rosters, detect understaffing, recommend swap partners, predict no-show risk.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "AttendanceModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "ai"
+  ],
   "models": [
     "hr_shifts",
     "hr_attendances",
     "hr_shift_rosters",
     "hr_employee_checkins",
-    "hr_attendance_requests"
-  ]
+    "hr_attendance_requests",
+    "hr_attendance_devices",
+    "hr_employee_device_enrolments",
+    "hr_employee_shift_preferences",
+    "hr_schedule_forecasts",
+    "hr_scheduling_policies",
+    "hr_auto_scheduling_runs",
+    "hr_shift_swap_requests"
+  ],
+  "app": {
+    "icon": "clock",
+    "color": "#0ea5e9",
+    "sequence": 200,
+    "category": "Human Resources",
+    "description": "Shifts, check-ins, rosters, AI shift auto-scheduler"
+  }
 }

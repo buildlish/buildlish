@@ -1,0 +1,17 @@
+{
+  "name": "Customer Groups",
+  "code": "commerce.customer_groups",
+  "version": "1.0.0",
+  "description": "Customer segmentation + group-level pricing. A group (Wholesale, VIP, Staff) carries default discount + payment-terms + pricelist override. Cart pricing engine + promotion engine both honour the group on the cart's customerGroupId.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "CustomerGroupsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "commerce.cart"],
+  "models": [
+    "commerce_customer_groups",
+    "commerce_customer_group_memberships"
+  ]
+}

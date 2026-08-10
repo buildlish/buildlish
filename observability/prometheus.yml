@@ -1,0 +1,23 @@
+# Buildlish — Prometheus scrape configuration.
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  external_labels:
+    monitor: buildlish
+
+scrape_configs:
+  # The Buildlish app's prom-client /metrics endpoint.
+  # Override the target with APP_METRICS_TARGET if the gateway runs elsewhere.
+  - job_name: buildlish-app
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - host.docker.internal:3000
+        labels:
+          service: gateway
+
+  # Prometheus scraping itself (sanity / self-monitoring).
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090

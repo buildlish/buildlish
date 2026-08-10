@@ -1,0 +1,24 @@
+{
+  "name": "Fleet Fuel",
+  "code": "fleet_fuel",
+  "version": "0.1.0",
+  "description": "Fuel cards, refueling logs, consumption analytics.",
+  "category": "Ueeda",
+  "domain": "fleet",
+  "system": false,
+  "moduleClass": "UeedaFleetFuelModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "fuel",
+    "color": "#0ea5e9",
+    "sequence": 200,
+    "category": "Ueeda",
+    "description": "Fuel cards, refueling logs, consumption analytics."
+  },
+  "data": []
+}

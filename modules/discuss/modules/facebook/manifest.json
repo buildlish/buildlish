@@ -1,0 +1,22 @@
+{
+  "name": "Facebook",
+  "code": "discuss.facebook",
+  "version": "1.0.0",
+  "description": "First-class Facebook Page channel for Discuss — feed comments & mentions. Inherits the Meta Graph base and overrides the feed-shaped webhook and comment-reply send path.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "FacebookModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss", "discuss.meta"],
+  "models": [],
+  "app": {
+    "icon": "facebook",
+    "color": "#1877F2",
+    "sequence": 45,
+    "category": "Communication",
+    "description": "Facebook Page — comments & mentions via Graph API"
+  }
+}

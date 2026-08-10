@@ -1,14 +1,25 @@
 import { BaseModel, Model } from '@buildlish/core'
 
+/**
+ * Delivery audit log for the event-driven webhook module
+ * (WebhookSubscription + WebhookBridge).
+ *
+ * Renamed from `WebhookDelivery`/`webhook_deliveries` to avoid a
+ * collision with the base module's legacy `WebhookDelivery` model,
+ * which owns the `webhook_deliveries` table with an incompatible
+ * schema (webhookId/requestUrl/… vs this module's subscriptionId/
+ * url/…). Sharing the name silently shadowed base's model in the
+ * registry and broke this module's delivery recording.
+ */
 @Model({
-  tableName: 'webhook_deliveries',
+  tableName: 'webhook_event_deliveries',
   timestamps: true,
   softDelete: false,
   audit: false,
   multiTenant: true,
   acl: true,
 })
-export class WebhookDelivery extends BaseModel {
+export class WebhookEventDelivery extends BaseModel {
   static schema = {
     id: { type: 'uuid', primary: true, default: 'gen_random_uuid()' },
 

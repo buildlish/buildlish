@@ -1,0 +1,30 @@
+{
+  "name": "Assets & IT",
+  "code": "assets",
+  "version": "1.0.0",
+  "description": "Employee asset lifecycle — laptops, phones, badges, sim cards, monitors, desks, plus IT accounts (email, VPN, SSO app grants). Includes AI auto-provisioning on hire, orphan detection, refresh-cycle forecasting.",
+  "category": "Human Resources",
+  "system": false,
+  "application": true,
+  "moduleClass": "AssetsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "ai"
+  ],
+  "models": [
+    "hr_asset_categories",
+    "hr_asset_provisioning_rules",
+    "hr_assets",
+    "hr_asset_assignments",
+    "hr_asset_requests"
+  ],
+  "app": {
+    "icon": "package",
+    "color": "#7c3aed",
+    "sequence": 510,
+    "category": "Human Resources",
+    "description": "Asset register + AI auto-provisioning / orphan detection / refresh forecast"
+  }
+}

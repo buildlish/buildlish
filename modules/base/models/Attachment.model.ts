@@ -91,4 +91,38 @@ export class Attachment extends BaseModel {
       orderBy: ['-created_at'],
     })
   }
+
+  // ─── Server actions ─────────────────────────────────────────────
+
+  /**
+   * Promote selected base.Attachment rows into managed Documents and
+   * enqueue extraction. Lets users wire a legacy file upload into the
+   * documents pipeline without leaving the host record's form.
+   *
+   * Requires `@buildlish/module-documents` to be installed — silently
+   * succeeds with a warning when it isn't, so this never breaks tenants
+   * that don't run the documents module.
+   */
+  static async actionPromoteToDocument(ids: string[]) {
+    const docs: any = await import('@buildlish/module-documents' as never).catch(() => null)
+    if (!docs?.promoteAttachment) {
+      return {
+        effect: 'notification' as const,
+        type: 'warning',
+        title: 'Documents module unavailable',
+        message: 'Install @buildlish/module-documents to enable Document promotion.',
+      }
+    }
+    let ok = 0, failed = 0
+    for (const id of ids) {
+      try { await docs.promoteAttachment(id); ok++ }
+      catch { failed++ }
+    }
+    return {
+      effect: 'notification' as const,
+      type: failed === 0 ? 'success' : 'warning',
+      title: 'Promoted to Document',
+      message: `Promoted ${ok} / ${ids.length} attachment${ids.length === 1 ? '' : 's'}${failed ? ` — ${failed} failed` : ''}.`,
+    }
+  }
 }

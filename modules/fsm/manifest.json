@@ -1,0 +1,33 @@
+{
+  "name": "Field Service",
+  "code": "fsm",
+  "version": "1.0.0",
+  "description": "Field service management: work orders, technician dispatch, mobile-first service visits, parts consumption, customer signatures, invoice on completion. Replaces ServiceMax / FieldNation / Odoo FSM.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "FsmModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "operations.inventory"
+  ],
+  "app": {
+    "icon": "wrench",
+    "color": "#F97316",
+    "sequence": 42,
+    "category": "Operations",
+    "description": "Schedule, dispatch and bill field service jobs"
+  },
+  "models": [
+    "fsm_work_orders",
+    "fsm_work_order_lines",
+    "fsm_technicians",
+    "fsm_service_visits",
+    "fsm_dispatch_runs",
+    "fsm_parts_consumption",
+    "fsm_skills",
+    "fsm_service_contracts"
+  ]
+}

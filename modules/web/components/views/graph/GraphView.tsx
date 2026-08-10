@@ -17,7 +17,7 @@ import {
 import { useAggregateQuery } from '../dashboard/hooks/useAggregateQuery'
 import { getChartColor } from '../dashboard/utils/chartColors'
 import { BarChart3 } from 'lucide-react'
-import { useTranslation } from '@/lib/i18n'
+import { EmptyState } from '../shared/EmptyState'
 
 interface GraphViewProps {
   definition: any
@@ -46,7 +46,6 @@ const SYSTEM_FIELDS = new Set([
 ])
 
 export const GraphView: React.FC<GraphViewProps> = ({ definition, token }) => {
-  const { t } = useTranslation()
   const fields: Record<string, any> = definition.fields || {}
 
   // Discover fields by type
@@ -194,9 +193,7 @@ export const GraphView: React.FC<GraphViewProps> = ({ definition, token }) => {
           {loading ? (
             <Skeleton className="h-full w-full rounded-md" />
           ) : chartData.length === 0 ? (
-            <div className="h-full flex items-center justify-center text-muted-foreground text-sm">
-              {t('base.view.no_records')}
-            </div>
+            <EmptyState type="no_data" className="py-8" />
           ) : (
             <ChartContainer config={chartConfig} className="h-full w-full aspect-auto">
               {renderChart(chartType, chartData)}

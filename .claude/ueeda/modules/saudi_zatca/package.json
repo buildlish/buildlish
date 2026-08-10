@@ -1,0 +1,10 @@
+{
+  "name": "@buildlish/module-ueeda-saudi-zatca",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "dependencies": {
+    "@buildlish/core": "workspace:*"
+  }
+}

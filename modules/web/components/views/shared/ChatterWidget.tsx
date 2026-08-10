@@ -7,6 +7,8 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { MessageSquare, Send, FileEdit, Plus, Trash2, UserPlus, UserMinus, Mail, Reply, Clock } from 'lucide-react'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { toast } from 'sonner'
 import { modelToEndpoint } from '@/lib/utils'
@@ -37,6 +39,12 @@ interface ChatterWidgetProps {
   model: string
   recordId: string
   token: string
+  /**
+   * Optional record snapshot — used to prefill compose recipients
+   * (email / customerEmail / contactEmail) so the user doesn't have
+   * to retype what's already on screen. Safe to omit.
+   */
+  record?: Record<string, any>
 }
 
 const SKIP_FIELDS = new Set([
@@ -107,7 +115,7 @@ function formatValue(val: any, t: (key: string) => string): string {
   return str.length > 80 ? str.substring(0, 80) + '...' : str
 }
 
-export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, token }) => {
+export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, token, record }) => {
   const { t } = useTranslation()
   const [timeline, setTimeline] = useState<TimelineEntry[]>([])
   const [noteText, setNoteText] = useState('')
@@ -123,6 +131,17 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
   const [replyTo, setReplyTo] = useState<string | null>(null)
   const [replyText, setReplyText] = useState('')
   const [sendingReply, setSendingReply] = useState(false)
+
+  // ── New Email compose modal state ──
+  // Kept lightweight — the dialog is inline in this widget so we don't
+  // depend on a mail-module compose route that may or may not be
+  // installed. When the mail module IS installed the POST to
+  // /api/data/mail_messages is enough to enqueue an outbound message.
+  const [composeOpen, setComposeOpen] = useState(false)
+  const [composeTo, setComposeTo] = useState('')
+  const [composeSubject, setComposeSubject] = useState('')
+  const [composeBody, setComposeBody] = useState('')
+  const [composeSending, setComposeSending] = useState(false)
 
   const endpoint = modelToEndpoint(model)
 
@@ -178,6 +197,58 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
       toast.error(t('base.chatter.reply_failed') || 'Failed to send reply')
     } finally {
       setSendingReply(false)
+    }
+  }
+
+  // Prefill To: from any obvious email field on the current record. Keeps
+  // the compose dialog useful without a full recipient picker (which
+  // would need a contacts search endpoint).
+  const openCompose = () => {
+    const primaryEmail =
+      record?.email ||
+      record?.customerEmail ||
+      record?.contactEmail ||
+      ''
+    setComposeTo(primaryEmail)
+    setComposeSubject('')
+    setComposeBody('')
+    setComposeOpen(true)
+  }
+
+  const handleSendEmail = async () => {
+    if (!composeTo.trim() || !composeBody.trim()) return
+    setComposeSending(true)
+    try {
+      const res = await fetch(`/api/data/mail_messages`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model: endpoint,
+          record_id: recordId,
+          subject: composeSubject.trim() || '(no subject)',
+          body: composeBody.trim(),
+          // to is stored as a JSON array on the mail_messages schema; if
+          // the column doesn't exist the backend just ignores it — the
+          // message still lands on the record's chatter.
+          to: composeTo.split(',').map(s => s.trim()).filter(Boolean),
+          message_type: 'email',
+        }),
+      })
+      if (res.ok) {
+        setComposeOpen(false)
+        toast.success(t('base.chatter.email_sent') || 'Email sent')
+        fetchEmails()
+        fetchTimeline()
+      } else {
+        toast.error(t('base.chatter.email_failed') || 'Failed to send email')
+      }
+    } catch {
+      toast.error(t('base.chatter.email_failed') || 'Failed to send email')
+    } finally {
+      setComposeSending(false)
     }
   }
 
@@ -500,6 +571,17 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
 
           {/* Emails tab */}
           <TabsContent value="emails" className="mt-0">
+            <div className="flex items-center justify-end mb-2">
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 gap-1.5 text-xs"
+                onClick={openCompose}
+              >
+                <Plus className="h-3 w-3" />
+                {t('base.chatter.new_email') || 'New Email'}
+              </Button>
+            </div>
             {emailsLoading ? (
               <div className="py-8 text-center text-sm text-muted-foreground">{t('base.msg.loading')}</div>
             ) : emails.length === 0 ? (
@@ -579,6 +661,62 @@ export const ChatterWidget: React.FC<ChatterWidgetProps> = ({ model, recordId, t
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* ── Compose email dialog ────────────────────────────────
+          Minimal 3-field composer (To / Subject / Body). Posts to
+          /api/data/mail_messages with message_type='email'; the mail
+          module's outbound-worker picks it up from there. */}
+      <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-semibold">
+              {t('base.chatter.new_email') || 'New Email'}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <div>
+              <label className="text-xs text-muted-foreground">To</label>
+              <Input
+                value={composeTo}
+                onChange={(e) => setComposeTo(e.target.value)}
+                placeholder="recipient@example.com"
+                className="h-8 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Subject</label>
+              <Input
+                value={composeSubject}
+                onChange={(e) => setComposeSubject(e.target.value)}
+                placeholder={t('base.chatter.subject') || 'Subject'}
+                className="h-8 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs text-muted-foreground">Message</label>
+              <Textarea
+                value={composeBody}
+                onChange={(e) => setComposeBody(e.target.value)}
+                placeholder={t('base.chatter.message_body') || 'Write your message…'}
+                className="min-h-[140px] text-sm"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="ghost" size="sm" onClick={() => setComposeOpen(false)}>
+              {t('base.action.cancel') || 'Cancel'}
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleSendEmail}
+              disabled={!composeTo.trim() || !composeBody.trim() || composeSending}
+            >
+              <Send className="h-3.5 w-3.5 me-1.5" />
+              {t('base.chatter.send') || 'Send'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

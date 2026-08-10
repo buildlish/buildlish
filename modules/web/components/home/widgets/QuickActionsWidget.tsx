@@ -1,10 +1,12 @@
 /**
  * QuickActionsWidget — chips for common deep links.
  *
- * By default it auto-picks the first 3 installed apps from a preferred
- * shortlist (Invoicing, Contacts, Products, …). A layout can override
- * by passing `apps: ['invoicing', 'sales', 'leads']` — supporting both
- * fully dynamic (auto-pick) and fully explicit (operator-chosen).
+ * Opt-in: a layout passes `apps: ['invoicing', 'sales', 'leads']` to
+ * surface chips for those apps. With no config, the widget renders
+ * nothing — we deliberately do NOT auto-pick from a hardcoded shortlist
+ * because "Contacts / Products / Accounting" suggested apps the tenant
+ * may not even have installed, which read as broken hardcoded chrome
+ * rather than the operator-curated shortcuts they were meant to be.
  */
 import React, { useMemo } from 'react'
 import { motion } from 'framer-motion'
@@ -12,10 +14,9 @@ import { Plus } from 'lucide-react'
 import { useNavigationStore, type AppItem } from '@/stores/navigation'
 import type { HomeWidgetProps } from '@/core/HomeRegistry'
 
-const PREFERRED_AUTO_PICK = ['invoicing', 'contacts', 'products', 'accounting', 'operations']
-
 export interface QuickActionsConfig {
-  /** Override auto-pick — explicit list of app codes. */
+  /** Explicit list of app codes to surface as chips. Required — without
+   *  this the widget renders nothing. */
   apps?: string[]
   /** Max chips to show. Default 3. */
   max?: number
@@ -30,10 +31,10 @@ export const QuickActionsWidget: React.FC<HomeWidgetProps> = ({ config }) => {
   const max = c.max ?? 3
 
   const picks = useMemo<AppItem[]>(() => {
+    if (!c.apps?.length) return []
     const live = apps.filter((a) => a.status === 'active')
-    const order = c.apps?.length ? c.apps : PREFERRED_AUTO_PICK
     const out: AppItem[] = []
-    for (const code of order) {
+    for (const code of c.apps) {
       const found = live.find((a) => a.code === code)
       if (found && !out.includes(found)) out.push(found)
       if (out.length >= max) break

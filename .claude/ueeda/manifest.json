@@ -1,0 +1,25 @@
+{
+  "name": "Ueeda",
+  "code": "ueeda",
+  "version": "0.1.0",
+  "description": "Ueeda — Saudi automotive ERP umbrella. Covers vehicle sales, B2C/B2B rental, workshop service, fleet operations, Saudi-government compliance (ZATCA, Wathq, Yakeen, etc.) and regional payment gateways. Layers on top of buildlish/base, contacts, accounting, invoicing, products, hrms, crm — never duplicates them.",
+  "category": "Ueeda",
+  "system": false,
+  "moduleClass": "UeedaModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting",
+    "invoicing",
+    "products"
+  ],
+  "submodules": true,
+  "app": {
+    "icon": "car",
+    "color": "#0f766e",
+    "sequence": 50,
+    "category": "Ueeda",
+    "description": "Ueeda — Saudi automotive ERP umbrella. Covers vehicle sales, B2C/B2B rental, workshop service, fleet operations, Saudi-government compliance (ZATCA, Wathq, Yakeen, etc.) and regional payment gateways. Layers on top of buildlish/base, contacts, accounting, invoicing, products, hrms, crm — never duplicates them."
+  }
+}

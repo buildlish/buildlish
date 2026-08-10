@@ -2,15 +2,23 @@
   "name": "Employees",
   "code": "employees",
   "version": "1.0.0",
-  "description": "Employee directory — departments (tree), job positions, employees, employment contracts, skills. Foundation that the rest of HRMS builds on.",
+  "description": "Employee directory — departments (tree), job positions, employees, employment contracts, skills, plus branches (country-scoped legal entities) and their statutory registrations. Foundation that the rest of HRMS builds on.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "EmployeesModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "documents"
+  ],
   "models": [
     "hr_departments",
     "hr_job_positions",
+    "hr_branches",
+    "hr_branch_registration_kinds",
+    "hr_branch_registrations",
     "hr_employees",
     "hr_employment_contracts",
     "hr_employee_skills",
@@ -22,6 +30,15 @@
   ],
   "data": [
     "data/demo_departments.ts",
-    "data/demo_jobs.ts"
-  ]
+    "data/demo_jobs.ts",
+    "data/document_target_mappings.ts",
+    "data/branch_registration_kinds.ts"
+  ],
+  "app": {
+    "icon": "users",
+    "color": "#6366f1",
+    "sequence": 100,
+    "category": "Human Resources",
+    "description": "Employee directory, branches, departments, positions, contracts, IDs"
+  }
 }

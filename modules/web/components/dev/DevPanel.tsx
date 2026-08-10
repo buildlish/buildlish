@@ -457,9 +457,20 @@ export const DevPanel: React.FC<DevPanelProps> = ({ model, token }) => {
       .then((r) => r.json())
       .then((result) => {
         if (result.success) setInfo(result.data)
-        else setError(result.error || 'Failed to load')
+        else {
+          // The dev-model endpoint may return either `error: "string"` or
+          // a structured `error: {code, message}`. Both must collapse to a
+          // string before reaching the JSX-child boundary.
+          const err = result.error
+          const msg = !err
+            ? 'Failed to load'
+            : typeof err === 'string'
+              ? err
+              : (err.message || JSON.stringify(err))
+          setError(msg)
+        }
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => setError(e?.message || String(e)))
       .finally(() => setLoading(false))
   }, [model, token, panelOpen])
 

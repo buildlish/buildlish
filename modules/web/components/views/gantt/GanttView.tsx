@@ -5,6 +5,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Calendar as CalendarIcon, GripVertical } from 'lucide-react'
+import { EmptyState } from '../shared/EmptyState'
 import {
   differenceInCalendarDays, addDays, format, startOfDay, eachDayOfInterval,
   eachWeekOfInterval, eachMonthOfInterval, isToday,
@@ -252,12 +253,9 @@ export const GanttView: React.FC<GanttViewProps> = ({ definition, token, onNavig
 
   // ── Empty ──────────────────────────────────────────────────────────────────
   if (!displayRecords.length) return (
-    <div>
+    <div className="flex flex-col h-full">
       <GanttToolbar zoom={zoom} setZoom={setZoom} scrollToToday={scrollToToday} t={t} />
-      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground border rounded-md">
-        <CalendarIcon className="h-10 w-10 mb-3 opacity-40" />
-        <p className="text-sm">{t('base.gantt.no_records')}</p>
-      </div>
+      <EmptyState type="no_data" />
     </div>
   )
 

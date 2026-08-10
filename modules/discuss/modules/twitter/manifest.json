@@ -1,0 +1,22 @@
+{
+  "name": "X (Twitter)",
+  "code": "discuss.twitter",
+  "version": "1.0.0",
+  "description": "X / Twitter DMs and mentions channel for Discuss via the Account Activity API (CRC webhook + OAuth1 DM send). Requires a paid X API tier.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "TwitterModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["twitter_connections"],
+  "app": {
+    "icon": "twitter",
+    "color": "#000000",
+    "sequence": 53,
+    "category": "Communication",
+    "description": "X (Twitter) — DMs & mentions"
+  }
+}

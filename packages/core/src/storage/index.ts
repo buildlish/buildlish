@@ -1,4 +1,5 @@
 import { config } from "../config";
+import { Readable } from "stream";
 
 export interface StorageFile {
   name: string;
@@ -138,7 +139,6 @@ class S3StorageProvider implements StorageProvider {
   stream(path: string): NodeJS.ReadableStream {
     // For streaming, we download and create a passthrough
     // A proper implementation would use GetObjectCommand directly
-    const { Readable } = require("stream");
     const readable = new Readable({ read() {} });
 
     this.download(path)
@@ -369,7 +369,6 @@ class SupabaseStorageProvider implements StorageProvider {
   }
 
   stream(path: string): NodeJS.ReadableStream {
-    const { Readable } = require("stream");
     const readable = new Readable({ read() {} });
 
     this.download(path)

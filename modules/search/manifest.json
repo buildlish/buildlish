@@ -1,0 +1,15 @@
+{
+  "name": "Search",
+  "code": "search",
+  "version": "1.0.0",
+  "description": "Universal search backbone — PostgreSQL tsvector for keyword + pgvector for semantic + hybrid scoring. Any model opts in by calling SearchIndexer.reindex() in its afterCreate/afterUpdate hooks; reindexing runs through the durable queue so writes stay fast.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": true,
+  "application": false,
+  "loadOrder": "first",
+  "moduleClass": "SearchModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "queue"],
+  "models": ["search_index"]
+}

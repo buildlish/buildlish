@@ -5,9 +5,13 @@
   "description": "Leave management — types, allocations, requests, public holidays, policies + per-employee assignments, company blackout periods, compensatory leave from overtime, leave encashment, and an append-only leave ledger that is the single source of truth for balance computation.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "LeavesModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "hrms.employees"
+  ],
   "models": [
     "hr_leave_types",
     "hr_leave_allocations",
@@ -23,5 +27,12 @@
   "data": [
     "data/leave_types.ts",
     "data/public_holidays.ts"
-  ]
+  ],
+  "app": {
+    "icon": "umbrella",
+    "color": "#06b6d4",
+    "sequence": 210,
+    "category": "Human Resources",
+    "description": "Leave types, allocations, requests, ledger, holidays, policies"
+  }
 }

@@ -65,7 +65,28 @@ export class AiModule {
     registerBuiltinProviders()
     PolicyRunner.start()
     InsightExtractor.start()
+    // Rolling agent scoreboard — seeds from recent AiRun rows and
+    // subscribes to lifecycle events so live runs keep it warm.
+    // `agent_route` and admin UIs can read AgentScoreboard.scoreFor().
+    try {
+      const { AgentScoreboard } = await import('./services/AgentScoreboard.js')
+      await AgentScoreboard.start()
+      logger.info('   ↳ AgentScoreboard warmed')
+    } catch (e: any) {
+      logger.warn('   ↳ AgentScoreboard failed to start: ' + (e?.message || e))
+    }
     registerAiMcpTools()
+    // Register the namespace-organized tool surface (read.*, write.*,
+    // sql.*, action.*, workflow.*, context.*) into ToolRegistry. Each
+    // category lives in its own file under ./services/tools/ so the
+    // catalog stays browsable and the permission model is per-namespace.
+    try {
+      const { registerNamespacedTools } = await import('./services/tools/index.js')
+      registerNamespacedTools()
+      logger.info('   ↳ namespaced tools registered (read/write/sql/action/workflow/context)')
+    } catch (err: any) {
+      logger.error('   ↳ namespaced tools failed to register', err)
+    }
     try {
       const { bridgeMcpTools } = await import('./services/ToolRegistry.js')
       await bridgeMcpTools()
@@ -78,8 +99,12 @@ export class AiModule {
     await mountRoute('graph',           './routes/graph.js',           'createGraphRouter',           app)
     await mountRoute('cost',            './routes/cost.js',             'createCostRouter',            app)
     await mountRoute('starter-prompts', './routes/starter-prompts.js', 'createStarterPromptsRouter', app)
+    await mountRoute('agents',          './routes/agents.js',           'createAgentsRouter',          app)
+    await mountRoute('feedback',        './routes/feedback.js',         'createFeedbackRouter',        app)
+    await mountRoute('field',           './routes/field.js',            'createFieldRouter',           app)
+    await mountRoute('memories',        './routes/memories.js',         'createMemoriesRouter',        app)
     await mountRoute('assistant',       './routes/assistant.js',       'createAssistantRouter',       app)
-    logger.info('✅ AI module APIs generated (graph, cost, starter-prompts, assistant)')
+    logger.info('✅ AI module APIs generated (graph, cost, starter-prompts, agents, feedback, field, assistant)')
   }
 
   static async discoverSkills(modulesPath: string): Promise<void> {

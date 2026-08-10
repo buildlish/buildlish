@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { modelToEndpoint } from "@/lib/utils";
+import { ActionDispatcher } from "@/lib/actions/ActionDispatcher";
 
 export interface AppItem {
   id: string;
@@ -147,15 +148,55 @@ export const useNavigationStore = create<NavigationState>((set, get) => ({
   setSearchQuery: (query) => set({ searchQuery: query }),
 
   navigateToApp: (code) => {
+    // Land on the app's first leaf menu so the content area updates to
+    // match the rail click. Without this, switching from (say) Discuss
+    // to Settings would update the sidebar to Settings menus but leave
+    // the previous Discuss view visible in the content area — feels
+    // broken even though the navigation state is technically correct.
+    //
+    // We walk the menu tree depth-first to find the first item that is
+    // an actual leaf (no children OR a child node with no further
+    // grouping). Items whose `type` is 'group' or 'category' are
+    // headers, not destinations — skip them.
+    const { apps, menuItems } = get();
+    const app = apps.find((a) => a.code === code);
+    const appMenus = app ? menuItems.filter((m) => m.appId === app.id) : [];
+
+    // Pick the first menu the ActionDispatcher knows how to handle.
+    // That's stricter (and more correct) than "first non-group leaf" —
+    // it skips group/category headers AND leaves whose action_type +
+    // model are both unset (those would render the "no handler" empty
+    // state instead of giving the user something to click).
+    //
+    // `canDispatch` is a pure predicate (no React side-effects), so
+    // statically importing the dispatcher is safe even though this
+    // module runs outside the React tree. Vite tree-shakes the actual
+    // handler implementations only when something dispatches.
+    const findFirstDispatchable = (items: MenuItem[]): MenuItem | null => {
+      for (const item of items) {
+        if (item.children && item.children.length > 0) {
+          const leaf = findFirstDispatchable(item.children);
+          if (leaf) return leaf;
+        } else if (ActionDispatcher.canDispatch(item)) {
+          return item;
+        }
+      }
+      return null;
+    };
+
+    const firstLeaf = findFirstDispatchable(appMenus);
+    const nextMenuCode = firstLeaf?.code ?? null;
+    const nextViewType = firstLeaf?.view_type || "list";
+
     set({
       activeAppCode: code,
-      activeMenuCode: null,
-      viewType: "list",
+      activeMenuCode: nextMenuCode,
+      viewType: nextViewType,
       recordId: undefined,
       recordName: undefined,
       smartDomain: null,
     });
-    updateHash(code, null, "list");
+    updateHash(code, nextMenuCode, nextViewType);
   },
 
   navigateToHome: () => {

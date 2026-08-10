@@ -8,7 +8,11 @@
   "application": true,
   "moduleClass": "ProjectsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees"
+  ],
   "models": [
     "projects",
     "project_stages",

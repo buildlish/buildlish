@@ -1,0 +1,25 @@
+{
+  "name": "Saudi Wathq",
+  "code": "saudi_wathq",
+  "version": "0.1.0",
+  "description": "Commercial registry (CR) verification and enrichment.",
+  "category": "Ueeda",
+  "domain": "saudi",
+  "system": false,
+  "moduleClass": "UeedaSaudiWathqModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "search",
+    "color": "#16a34a",
+    "sequence": 510,
+    "category": "Ueeda",
+    "description": "Commercial registry (CR) verification and enrichment."
+  },
+  "data": []
+}

@@ -1,0 +1,32 @@
+{
+  "name": "Loyalty",
+  "code": "loyalty",
+  "version": "1.0.0",
+  "description": "Customer loyalty engine: points programs, status tiers, rewards catalog, referral campaigns, cashback, milestone perks. Plug-and-play with commerce orders and POS. Replaces LoyaltyLion + Smile.io + Yotpo Loyalty.",
+  "category": "Commerce",
+  "system": false,
+  "application": true,
+  "moduleClass": "LoyaltyModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "gift",
+    "color": "#F472B6",
+    "sequence": 48,
+    "category": "Commerce",
+    "description": "Points, tiers, rewards, and referrals"
+  },
+  "models": [
+    "loy_programs",
+    "loy_tiers",
+    "loy_members",
+    "loy_earn_rules",
+    "loy_transactions",
+    "loy_rewards",
+    "loy_redemptions",
+    "loy_referrals"
+  ]
+}

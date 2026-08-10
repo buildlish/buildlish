@@ -1,0 +1,31 @@
+{
+  "name": "Contractors",
+  "code": "contractors",
+  "version": "1.0.0",
+  "description": "Non-employee workforce — freelancers, agencies, EOR / PEO placements. Separate from Employee for legal reasons. Includes AI misclassification-risk scoring (IR35, 1099 vs W-2), SOW burn forecasting, and overrun detection.",
+  "category": "Human Resources",
+  "system": false,
+  "application": true,
+  "moduleClass": "ContractorsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees",
+    "ai"
+  ],
+  "models": [
+    "hr_contractor_agencies",
+    "hr_contractors",
+    "hr_contractor_assignments",
+    "hr_contractor_timesheets",
+    "hr_contractor_invoices"
+  ],
+  "app": {
+    "icon": "user-check",
+    "color": "#9333ea",
+    "sequence": 520,
+    "category": "Human Resources",
+    "description": "Contractors + AI misclassification risk + burn forecast + invoice anomaly"
+  }
+}

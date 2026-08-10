@@ -1,31 +1,32 @@
-<p align="center">
-  <img src="https://buildlish.com/logo.svg" alt="Buildlish" width="80" />
-</p>
-
 <h1 align="center">Buildlish</h1>
 
 <p align="center">
-  <strong>Buildlish — the proprietary platform for building modular business applications.</strong>
+  <strong>Open-source modular business platform. Define models — get database, REST API, React UI, and MCP server for free.</strong>
 </p>
 
 <p align="center">
-  Define models, views, and menus declaratively — get database, REST API, React UI, and MCP server automatically.
-</p>
-
-<p align="center">
-  <strong>Confidential and proprietary. © Buildlish Technologies. All rights reserved.</strong><br/>
-  Access is restricted to authorized employees, contractors, and customers under separate written agreement.
-  See <a href="LICENSE">LICENSE</a> for terms.
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg"></a>
+  <img alt="Node" src="https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178C6.svg">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16+-336791.svg">
 </p>
 
 <p align="center">
   <a href="#quick-start">Quick Start</a> &bull;
   <a href="#features">Features</a> &bull;
+  <a href="#screenshots">Screenshots</a> &bull;
   <a href="#creating-a-module">Module Guide</a> &bull;
   <a href="#field-types">Field Types</a> &bull;
   <a href="#view-system">View System</a> &bull;
-  <a href="#api-reference">API Reference</a>
+  <a href="#api-reference">API Reference</a> &bull;
+  <a href="#contributing">Contributing</a>
 </p>
+
+---
+
+## Screenshots
+
+> _Coming soon — see the [`docs/screenshots/`](docs/screenshots/) directory._
 
 ---
 

@@ -67,6 +67,12 @@ export class Persona extends BaseModel {
     },
     isActive: { type: 'boolean', default: true, index: true },
 
+    // ── Visual identity ──
+    // Used by the shell switcher / persona dropdown. Optional — falls
+    // back to the shell's own icon/color when null.
+    icon: { type: 'string', length: 60, help: 'Lucide icon name (e.g. "panel-left").' },
+    color: { type: 'string', length: 20, help: 'Hex / CSS color used as accent in shell switcher.' },
+
     // ── Soft fields ──
     metadata: { type: 'jsonb', help: 'Branding, theme overrides, per-persona feature flags.' },
 

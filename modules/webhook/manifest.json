@@ -10,7 +10,7 @@
   "entryPoint": "./index.ts",
   "dependencies": ["queue"],
   "menus_app": "base",
-  "models": ["webhook_subscriptions", "webhook_deliveries"],
+  "models": ["webhook_subscriptions", "webhook_event_deliveries"],
   "app": {
     "icon": "webhook",
     "color": "#f97316",

@@ -1,0 +1,24 @@
+{
+  "name": "Saudi Tameeni",
+  "code": "saudi_tameeni",
+  "version": "0.1.0",
+  "description": "Insurance aggregator API — quote comparison.",
+  "category": "Ueeda",
+  "domain": "saudi",
+  "system": false,
+  "moduleClass": "UeedaSaudiTameeniModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "shield",
+    "color": "#16a34a",
+    "sequence": 540,
+    "category": "Ueeda",
+    "description": "Insurance aggregator API — quote comparison."
+  },
+  "data": []
+}

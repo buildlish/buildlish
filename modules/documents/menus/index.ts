@@ -56,6 +56,9 @@ export const menus: MenuDefinition[] = [
       { name: 'doc.menu.types',          code: 'doc_types',          model: 'DocumentType', view_type: 'list',   icon: 'shapes',      sequence: 10 },
       { name: 'doc.menu.types_board',    code: 'doc_types_board',    model: 'DocumentType', view_id: 'documenttype.kanban', view_type: 'kanban', icon: 'kanban-square', sequence: 12 },
       { name: 'doc.menu.expiring_types', code: 'doc_types_expiring', model: 'DocumentType', view_type: 'list',   icon: 'alarm-clock', sequence: 20 },
+      { name: 'doc.menu.target_mappings', code: 'doc_target_mappings', model: 'DocumentTargetMapping', view_type: 'list', icon: 'route',           sequence: 40 },
+      { name: 'doc.menu.target_proposals', code: 'doc_target_proposals', model: 'DocumentTargetProposal', view_type: 'list', icon: 'gavel',        sequence: 42 },
+      { name: 'doc.menu.target_proposals_board', code: 'doc_target_proposals_board', model: 'DocumentTargetProposal', view_id: 'documenttargetproposal.kanban', view_type: 'kanban', icon: 'kanban-square', sequence: 44 },
     ],
   },
 ]

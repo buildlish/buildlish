@@ -20,5 +20,8 @@
     "acc_usage_events",
     "acc_billing_runs"
   ],
+  "data": [
+    "data/recurring_plans.ts"
+  ],
   "menus_app": "accounting"
 }

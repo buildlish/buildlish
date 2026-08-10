@@ -1,0 +1,29 @@
+{
+  "name": "Commerce",
+  "code": "commerce",
+  "version": "1.0.0",
+  "description": "Buildlish Commerce — Shopify-replacement umbrella that brings together cart, promotions, regions, sales channels, and the public storefront API. Sells the same products that already live in the universal catalog; orders flow into operations.sales; payments through accounting-payments-gateway. Yahya skills cover product copy, SEO, abandoned-cart recovery, conversational sales.",
+  "author": "Buildlish",
+  "category": "Commerce",
+  "system": false,
+  "application": true,
+  "submodules": true,
+  "moduleClass": "CommerceModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base", "products", "contacts",
+    "commerce.region", "commerce.sales_channels",
+    "commerce.cart", "commerce.promotions", "commerce.storefront",
+    "commerce.providers", "commerce.gift_cards", "commerce.returns",
+    "commerce.customer_portal", "commerce.customer_groups",
+    "commerce.import_export", "commerce.translations",
+    "commerce.subscriptions"
+  ],
+  "app": {
+    "icon": "shopping-bag",
+    "color": "#7C3AED",
+    "sequence": 12,
+    "category": "Commerce",
+    "description": "Sell online — carts, promotions, regions, public storefront API"
+  }
+}

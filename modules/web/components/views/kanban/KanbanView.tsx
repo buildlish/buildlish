@@ -17,7 +17,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { Plus, Columns3, LayoutGrid, List, Inbox } from 'lucide-react'
+import { Plus, Columns3, LayoutGrid, List } from 'lucide-react'
+import { EmptyState } from '../shared/EmptyState'
 import { toast } from 'sonner'
 import { useTranslation } from '@/lib/i18n'
 import { useRecordActions } from '@/hooks/useRecordActions'
@@ -403,33 +404,20 @@ export const KanbanView: React.FC<KanbanViewProps> = ({ definition, token, onNav
         )}
       </div>
 
-      {/* Empty state — centered icon + message + optional create CTA.
-       *  Replaces the lonely 288px "All Items" column that the fallback
-       *  branch in organizeDataIntoColumns would otherwise render on an
-       *  empty dataset. Fills the available height so it doesn't sit at
-       *  the top with a huge void below. */}
+      {/* Empty state — uses the shared <EmptyState> so kanban, list,
+       *  gallery, gantt, timeline, map, search all show the same visual
+       *  language for "no records". Replaces the lonely 288px
+       *  "All Items" column that the fallback branch in
+       *  organizeDataIntoColumns would otherwise render. */}
       {isEmpty && (
-        <div className="flex flex-1 min-h-0 items-center justify-center">
-          <div className="flex flex-col items-center text-center gap-3 max-w-sm px-6">
-            <div className="rounded-full bg-muted/40 p-4">
-              <Inbox className="h-8 w-8 text-muted-foreground" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-base font-medium">{t('base.kanban.no_items')}</p>
-              <p className="text-sm text-muted-foreground">
-                {definition.create
-                  ? t('base.kanban.empty_hint_create')
-                  : t('base.kanban.empty_hint')}
-              </p>
-            </div>
-            {definition.create && (
-              <Button onClick={() => openCreateDialog()} className="mt-2">
-                <Plus className="h-4 w-4" />
-                {t('base.action.create')}
-              </Button>
-            )}
-          </div>
-        </div>
+        <EmptyState
+          type="no_data"
+          action={definition.create ? {
+            label: t('base.action.create'),
+            onClick: () => openCreateDialog(),
+            icon: <Plus className="h-4 w-4" />,
+          } : undefined}
+        />
       )}
 
       {/* Loading skeleton */}

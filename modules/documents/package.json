@@ -5,6 +5,7 @@
   "main": "./index.ts",
   "types": "./index.ts",
   "dependencies": {
-    "@buildlish/core": "workspace:*"
+    "@buildlish/core": "workspace:*",
+    "@buildlish/module-base": "workspace:*"
   }
 }

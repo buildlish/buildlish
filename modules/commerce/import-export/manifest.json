@@ -1,0 +1,14 @@
+{
+  "name": "Import / Export",
+  "code": "commerce.import_export",
+  "version": "1.0.0",
+  "description": "Bulk product + customer + order CSV / JSON import + export. Streaming parser handles files > 100MB without RAM blowup; column-mapping wizard lets merchants normalise their existing spreadsheet headers before insert.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "ImportExportModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products"],
+  "models": ["commerce_import_jobs"]
+}

@@ -47,19 +47,13 @@ import { CustomizationPanel } from "@/components/customization";
 import { ErrorBoundary as RootErrorBoundary } from "@/components/dev/ErrorBoundary";
 import { ErrorDebugger } from "@/components/dev/ErrorDebugger";
 import { installErrorCapture } from "@/lib/errorCapture";
-import { installDeveloperShortcut } from "@/stores/developer";
-
-// Cmd/Ctrl+Shift+D toggles developer mode at runtime. Gating the
-// debugger UI + error capture behind a runtime flag means end users
-// see a clean app, engineers can flip it on to investigate without
-// rebuilding, and the same shortcut works in dev and prod builds.
-installDeveloperShortcut();
 
 // Install global error capture BEFORE the React tree mounts so every
 // uncaught error, unhandled rejection, console.error, and failed
-// fetch lands in the Error Debugger store — but the capture funnel
-// is gated on `isDeveloperModeEnabled()` per-event, so end users
-// never see anything until they hit the shortcut.
+// fetch lands in the Error Debugger store. The capture funnel is
+// gated per-event on the canonical dev-mode flag in `lib/devMode.tsx`
+// (toggled from the user profile dialog), so end users never see
+// anything until a developer-group user flips dev mode on.
 installErrorCapture({
   devServerErrors: (import.meta as any).env?.DEV ?? true,
   getAuthToken: () => {

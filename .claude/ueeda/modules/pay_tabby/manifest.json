@@ -1,0 +1,25 @@
+{
+  "name": "Pay Tabby",
+  "code": "pay_tabby",
+  "version": "0.1.0",
+  "description": "Tabby BNPL adapter — split-payment checkout.",
+  "category": "Ueeda",
+  "domain": "pay",
+  "system": false,
+  "moduleClass": "UeedaPayTabbyModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "invoicing",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "credit-card",
+    "color": "#a855f7",
+    "sequence": 600,
+    "category": "Ueeda",
+    "description": "Tabby BNPL adapter — split-payment checkout."
+  },
+  "data": []
+}

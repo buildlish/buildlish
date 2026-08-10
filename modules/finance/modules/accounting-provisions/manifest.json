@@ -1,18 +1,25 @@
 {
   "name": "Provisions & Accruals",
-  "code": "accounting-provisions",
+  "code": "@accounting-provisions",
   "version": "1.0.0",
   "description": "Period-end accruals and provisions: vacation, bonus, warranty, restructuring, decommissioning, onerous contracts, legal/regulatory. Templated, scheduler-driven, auto-reversing or amortizing. Replaces SAP Provisions / manual JE templates.",
   "category": "Finance",
   "system": false,
   "moduleClass": "AccountingProvisionsModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "accounting"],
+  "dependencies": [
+    "base",
+    "accounting",
+    "hrms.employees"
+  ],
   "models": [
     "acc_provision_templates",
     "acc_provisions",
     "acc_provision_movements",
     "acc_provision_runs"
+  ],
+  "data": [
+    "data/provision_templates.ts"
   ],
   "menus_app": "finance"
 }

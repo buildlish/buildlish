@@ -1,0 +1,22 @@
+{
+  "name": "Messenger",
+  "code": "discuss.messenger",
+  "version": "1.0.0",
+  "description": "First-class Facebook Messenger channel for Discuss. Inherits the Meta Graph base (BaseMetaAdapter, meta_connections, shared webhook) and adds the Messenger Send API adapter with delivery receipts.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "MessengerModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss", "discuss.meta"],
+  "models": [],
+  "app": {
+    "icon": "message-square",
+    "color": "#0084FF",
+    "sequence": 43,
+    "category": "Communication",
+    "description": "Facebook Messenger — direct Graph API with delivery receipts"
+  }
+}

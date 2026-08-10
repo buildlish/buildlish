@@ -1,0 +1,6 @@
+/**
+ * ar_SA translations for ueeda.pay_tabby.
+ * Ueeda is Arabic-first — keep this file in sync with en_US.ts.
+ */
+export default {
+} as const

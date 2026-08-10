@@ -1,0 +1,24 @@
+{
+  "name": "Rental Booking",
+  "code": "rental_booking",
+  "version": "0.1.0",
+  "description": "Reservations, availability calendar, channel manager.",
+  "category": "Ueeda",
+  "domain": "rental",
+  "system": false,
+  "moduleClass": "UeedaRentalBookingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "calendar",
+    "color": "#f59e0b",
+    "sequence": 320,
+    "category": "Ueeda",
+    "description": "Reservations, availability calendar, channel manager."
+  },
+  "data": []
+}

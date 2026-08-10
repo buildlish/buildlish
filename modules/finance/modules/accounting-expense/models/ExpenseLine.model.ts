@@ -82,7 +82,7 @@ export class ExpenseLine extends BaseModel {
 
     // ─── Multi-dim ──────────────────────────────────────────────────
     projectId: { type: 'uuid', reference: { table: 'projects', field: 'id', onDelete: 'SET NULL' } },
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     customerId: { type: 'uuid', reference: { table: 'contacts', field: 'id', onDelete: 'SET NULL' } },
     isBillableToCustomer: { type: 'boolean', default: false },
     markupPct: { type: 'decimal', precision: 9, scale: 4 },

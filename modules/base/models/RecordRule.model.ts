@@ -10,6 +10,7 @@ import { BaseModel, Model } from '@buildlish/core'
 })
 export class RecordRule extends BaseModel {
   static schema = {
+    id: { type: 'uuid' as const, primary: true, default: 'gen_random_uuid()' },
     name: { type: 'string' as const, required: true, length: 255 },
     model: { type: 'string' as const, required: true, length: 255, index: true },
     group_id: {

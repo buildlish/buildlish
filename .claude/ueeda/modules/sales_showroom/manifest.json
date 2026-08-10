@@ -1,0 +1,24 @@
+{
+  "name": "Sales Showroom",
+  "code": "sales_showroom",
+  "version": "0.1.0",
+  "description": "Showroom inventory and walk-in deal pipeline.",
+  "category": "Ueeda",
+  "domain": "sales",
+  "system": false,
+  "moduleClass": "UeedaSalesShowroomModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "store",
+    "color": "#22c55e",
+    "sequence": 400,
+    "category": "Ueeda",
+    "description": "Showroom inventory and walk-in deal pipeline."
+  },
+  "data": []
+}

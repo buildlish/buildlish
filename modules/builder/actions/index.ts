@@ -56,4 +56,17 @@ export const actions = [
     isActive: true,
     bindingViewTypes: ['form'],
   },
+  {
+    name: 'Migrate to Vault',
+    code: 'migrate_to_vault',
+    type: 'server',
+    model: 'builder_providers',
+    method: 'actionMigrateAllToVault',
+    confirm: 'Move this provider\'s API key into the central Secrets vault? Legacy ciphertext on the row will be cleared.',
+    multi: true,
+    icon: 'key-round',
+    sequence: 20,
+    isActive: true,
+    bindingViewTypes: ['form', 'list'],
+  },
 ]

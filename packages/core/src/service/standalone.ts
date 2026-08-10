@@ -173,7 +173,7 @@ export async function createStandaloneService(options: StandaloneServiceOptions)
 
     // 3. Close database pool
     try {
-      const { DatabaseConnection } = require('../database')
+      const { DatabaseConnection } = await import('../database/index.js')
       await DatabaseConnection.getInstance()?.close()
     } catch {}
 

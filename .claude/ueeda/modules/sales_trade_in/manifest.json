@@ -1,0 +1,24 @@
+{
+  "name": "Sales Trade In",
+  "code": "sales_trade_in",
+  "version": "0.1.0",
+  "description": "Trade-in valuation, refurbishment pipeline, resale.",
+  "category": "Ueeda",
+  "domain": "sales",
+  "system": false,
+  "moduleClass": "UeedaSalesTradeInModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "repeat",
+    "color": "#22c55e",
+    "sequence": 430,
+    "category": "Ueeda",
+    "description": "Trade-in valuation, refurbishment pipeline, resale."
+  },
+  "data": []
+}

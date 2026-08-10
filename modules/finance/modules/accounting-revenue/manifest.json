@@ -10,7 +10,8 @@
   "dependencies": [
     "base",
     "contacts",
-    "accounting"
+    "accounting",
+    "hrms.employees"
   ],
   "models": [
     "acc_revenue_contracts",

@@ -96,7 +96,7 @@ const leaseFields: ViewFieldMap = {
   state:                        { type: 'enum',     string: 'lease.field.state' },
   endedAt:                      { type: 'date',     string: 'lease.field.ended_at' },
   endReason:                    { type: 'string',   string: 'lease.field.end_reason' },
-  departmentId:                 { type: 'many2one', string: 'lease.field.department',        reference: 'departments' },
+  departmentId:                 { type: 'many2one', string: 'lease.field.department',        reference: 'hr_departments' },
   branchId:                     { type: 'many2one', string: 'lease.field.branch',            reference: 'branches' },
   projectId:                    { type: 'many2one', string: 'lease.field.project',           reference: 'projects' },
   analyticAccountId:            { type: 'many2one', string: 'lease.field.analytic_account',  reference: 'acc_analytic_accounts' },

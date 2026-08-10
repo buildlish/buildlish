@@ -1,0 +1,31 @@
+{
+  "name": "Events",
+  "code": "events",
+  "version": "1.0.0",
+  "description": "End-to-end event management: conferences, webinars, workshops, internal meetups. Ticket types, registrations, agenda tracks, speakers, sponsors, check-in, attendee badges, post-event surveys. Replaces Eventbrite + Cvent + Hopin.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "EventsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "ticket",
+    "color": "#EC4899",
+    "sequence": 46,
+    "category": "Operations",
+    "description": "Conferences, webinars, ticketing, agendas"
+  },
+  "models": [
+    "events_events",
+    "events_ticket_types",
+    "events_registrations",
+    "events_sessions",
+    "events_speakers",
+    "events_sponsors",
+    "events_check_ins"
+  ]
+}

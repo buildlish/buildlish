@@ -1,0 +1,31 @@
+{
+  "name": "Collections",
+  "code": "collections",
+  "version": "1.0.0",
+  "description": "Accounts-receivable collections: dunning policies, AR cases per overdue invoice or customer, contact-action log (email/call/letter/legal), promise-to-pay tracking, structured payment plans, write-off workflow, customer credit-hold automation. Sits on top of acc_invoices and contacts — no duplicate AR ledger.",
+  "category": "Finance",
+  "system": false,
+  "application": true,
+  "moduleClass": "CollectionsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "wallet",
+    "color": "#DC2626",
+    "sequence": 52,
+    "category": "Finance",
+    "description": "AR dunning, payment plans, promises-to-pay, write-offs"
+  },
+  "models": [
+    "col_dunning_policies",
+    "col_cases",
+    "col_actions",
+    "col_promises_to_pay",
+    "col_payment_plans",
+    "col_payment_plan_installments",
+    "col_write_offs"
+  ]
+}

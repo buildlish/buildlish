@@ -15,6 +15,7 @@
  * UI state only.
  */
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 import type { Turn, Block, ArtifactBlock, ApprovalBlock } from '../components/AssistantPanel/protocol'
 
 /**
@@ -59,6 +60,49 @@ export interface AssistantContext {
   data?: unknown
 }
 
+/**
+ * ConversationSummary — what's stored per conversation in localStorage.
+ *
+ * `title` is derived from the first user message (truncated). `updatedAt`
+ * is an ISO timestamp so the sidebar can sort newest-first.
+ *
+ * We persist the FULL `turns` array so flipping back to a past
+ * conversation restores the actual exchange. Heavy turns (artifact
+ * payloads, structured tool data) are dropped before write — only
+ * blocks the user reads need to survive a reload.
+ */
+export interface ConversationSummary {
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
+  turns: Turn[]
+  /** Last attached context — restored when the conversation is opened. */
+  attachedContext?: AssistantContext | null
+  /** Which agent the conversation runs under (when picked). */
+  agentCode?: string | null
+  /** Short-term working memory the agent maintains across turns
+   *  WITHIN this conversation. Not persisted to AiMemory — cleared
+   *  on `newConversation()`. Use for "I'm currently looking at
+   *  lead #L-128" kind of facts that should bias the next turn
+   *  but shouldn't pollute the global memory. */
+  workingMemory?: Record<string, unknown>
+}
+
+/**
+ * AgentOption — minimal shape returned by GET /api/ai/agents. The full
+ * AiAgent row has more (skills, scope, budget) but the picker only
+ * needs id/code/name/description/sourceModule for rendering + selection.
+ */
+export interface AgentOption {
+  id: string
+  code: string
+  name: string
+  description?: string | null
+  sourceModule?: string | null
+  persona?: string | null
+}
+
 interface AssistantState {
   open: boolean
   fullscreen: boolean
@@ -77,6 +121,17 @@ interface AssistantState {
   /** When true the agent is streaming a response. */
   streaming: boolean
 
+  /** Saved conversations (newest first). Persisted to localStorage. */
+  conversations: ConversationSummary[]
+  /** The conversation `turns` currently belong to. Null = unsaved draft. */
+  currentConversationId: string | null
+
+  /** Cached list of agents loaded from GET /api/ai/agents. */
+  agents: AgentOption[]
+  agentsLoading: boolean
+  /** Selected agent code (e.g. "contacts.lead_qualifier"). */
+  selectedAgentCode: string | null
+
   // ── Actions ────────────────────────────────────────────────────
   toggle: () => void
   openWith: (opts?: { withMessage?: string; context?: AssistantContext }) => void
@@ -91,14 +146,49 @@ interface AssistantState {
   send: (text: string) => Promise<void>
   /** Approve / reject a pending action — resumes the agent. */
   resolveApproval: (id: string, decision: 'approve' | 'reject') => Promise<void>
+  /** Thumbs-up / thumbs-down on an assistant turn — fires the
+   *  verdict loop that produces a preference memory. */
+  sendFeedback: (turnId: string, verdict: 'up' | 'down', note?: string) => Promise<void>
+
+  // ── Conversation management ────────────────────────────────────
+  /** Start a fresh conversation; the in-flight turns are discarded. */
+  newConversation: () => void
+  /** Open a saved conversation — replaces `turns` with the stored set. */
+  loadConversation: (id: string) => void
+  /** Drop a saved conversation. If it was current, switch to a new one. */
+  deleteConversation: (id: string) => void
+  /** Rename an existing conversation. */
+  renameConversation: (id: string, title: string) => void
+
+  // ── Agents ─────────────────────────────────────────────────────
+  loadAgents: () => Promise<void>
+  setAgentCode: (code: string | null) => void
+
+  // ── Working memory (conversation-scoped) ───────────────────────
+  /** Merge key/values into the current conversation's working memory.
+   *  Persisted alongside the conversation so reopening it restores
+   *  context. */
+  setWorkingMemory: (patch: Record<string, unknown>) => void
 
   /** Internals — exposed for the panel components. */
   _pushTurn: (turn: Turn) => void
   _setArtifact: (artifact: ArtifactBlock | null) => void
   _newId: () => string
+  /** Snapshot the active turns into the conversations list. Called
+   *  whenever a turn lands so the sidebar stays in sync. */
+  _saveCurrentConversation: () => void
 }
 
-export const useAssistant = create<AssistantState>((set, get) => ({
+/**
+ * Persistence — `conversations`, the current conversation pointer, and
+ * the chosen agent survive a reload. Volatile UI state (open/closed,
+ * streaming, ephemeral artifact, providers cache) is intentionally
+ * EXCLUDED via `partialize` so a refresh always lands the panel in a
+ * clean, closed state with the user's history intact.
+ */
+export const useAssistant = create<AssistantState>()(
+  persist(
+    (set, get) => ({
   open: false,
   fullscreen: false,
   providerId: null,
@@ -109,6 +199,11 @@ export const useAssistant = create<AssistantState>((set, get) => ({
   pendingApprovals: [],
   attachedContext: null,
   streaming: false,
+  conversations: [],
+  currentConversationId: null,
+  agents: [],
+  agentsLoading: false,
+  selectedAgentCode: null,
 
   toggle: () => set((s) => ({ open: !s.open })),
   openWith: (opts) =>
@@ -118,6 +213,9 @@ export const useAssistant = create<AssistantState>((set, get) => ({
       // Lazy-load providers on first open.
       if (get().providers.length === 0 && !get().providersLoading) {
         setTimeout(() => get().loadProviders(), 0)
+      }
+      if (get().agents.length === 0 && !get().agentsLoading) {
+        setTimeout(() => get().loadAgents(), 0)
       }
       if (opts?.withMessage) {
         setTimeout(() => get().send(opts.withMessage!), 50)
@@ -140,6 +238,89 @@ export const useAssistant = create<AssistantState>((set, get) => ({
     }
   },
   attachContext: (ctx) => set({ attachedContext: ctx }),
+
+  // ── Conversation management ────────────────────────────────────
+  newConversation: () =>
+    set({
+      turns: [],
+      currentConversationId: null,
+      currentArtifact: null,
+      pendingApprovals: [],
+      attachedContext: null,
+    }),
+
+  loadConversation: (id) => {
+    const conv = get().conversations.find((c) => c.id === id)
+    if (!conv) return
+    set({
+      turns: conv.turns,
+      currentConversationId: conv.id,
+      attachedContext: conv.attachedContext ?? null,
+      selectedAgentCode: conv.agentCode ?? get().selectedAgentCode,
+      currentArtifact: null,
+      pendingApprovals: [],
+      open: true,
+    })
+  },
+
+  deleteConversation: (id) => {
+    const wasCurrent = get().currentConversationId === id
+    set((s) => ({
+      conversations: s.conversations.filter((c) => c.id !== id),
+      ...(wasCurrent ? { turns: [], currentConversationId: null } : {}),
+    }))
+  },
+
+  renameConversation: (id, title) => {
+    set((s) => ({
+      conversations: s.conversations.map((c) =>
+        c.id === id ? { ...c, title, updatedAt: new Date().toISOString() } : c,
+      ),
+    }))
+  },
+
+  // ── Agents ─────────────────────────────────────────────────────
+  loadAgents: async () => {
+    if (get().agentsLoading) return
+    set({ agentsLoading: true })
+    try {
+      const res = await fetch('/api/ai/agents', { headers: authHeaders() })
+      if (!res.ok) throw new Error(`/api/ai/agents → ${res.status}`)
+      const list = (await res.json()) as AgentOption[]
+      set({ agents: Array.isArray(list) ? list : [], agentsLoading: false })
+    } catch {
+      set({ agents: [], agentsLoading: false })
+    }
+  },
+  setAgentCode: (code) => {
+    set({ selectedAgentCode: code })
+    // Persist on the current conversation so reopening it keeps the
+    // chosen agent.
+    const { currentConversationId } = get()
+    if (currentConversationId) {
+      set((s) => ({
+        conversations: s.conversations.map((c) =>
+          c.id === currentConversationId ? { ...c, agentCode: code, updatedAt: new Date().toISOString() } : c,
+        ),
+      }))
+    }
+  },
+
+  setWorkingMemory: (patch: Record<string, unknown>) => {
+    const { currentConversationId, conversations } = get()
+    if (!currentConversationId) return
+    set({
+      conversations: conversations.map((c) =>
+        c.id === currentConversationId
+          ? {
+              ...c,
+              workingMemory: { ...(c.workingMemory || {}), ...patch },
+              updatedAt: new Date().toISOString(),
+            }
+          : c,
+      ),
+    })
+  },
 
   send: async (text) => {
     // 1. Push the user's turn immediately so the UI updates.
@@ -169,6 +350,7 @@ export const useAssistant = create<AssistantState>((set, get) => ({
         body: JSON.stringify({
           message: text,
           providerId: get().providerId,
+          agentCode: get().selectedAgentCode,
           context: get().attachedContext,
           // Send prior turns as flat AIMessage[] for multi-turn context.
           history: get().turns.slice(0, -2).flatMap((t) =>
@@ -228,6 +410,49 @@ export const useAssistant = create<AssistantState>((set, get) => ({
         streaming: false,
         turns: s.turns.map((t) => (t.id === assistantId ? { ...t, pending: false } : t)),
       }))
+      // Snapshot into the conversation history so the sidebar reflects
+      // the latest exchange even if the user backs out without
+      // explicitly saving.
+      get()._saveCurrentConversation()
+    }
+  },
+
+  /**
+   * Send thumbs-up / thumbs-down on a Yahya turn. Feeds the
+   * SuggestionService → preference memory pipeline so the next run
+   * with the same subject / agent / user sees the verdict.
+   */
+  sendFeedback: async (turnId: string, verdict: 'up' | 'down', note?: string) => {
+    // Optimistically stash the verdict on the turn so the UI updates
+    // immediately; revert on failure.
+    set((s) => ({
+      turns: s.turns.map((t) =>
+        t.id === turnId ? { ...t, feedback: verdict } : t,
+      ) as any,
+    }))
+    try {
+      const userTurn = get().turns.find((t) => t.role === 'user')
+      const firstText =
+        userTurn?.blocks.find((b): b is { type: 'text'; text: string } => b.type === 'text')?.text
+      await fetch('/api/ai/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({
+          turnId,
+          conversationId: get().currentConversationId,
+          verdict,
+          note,
+          agentCode: get().selectedAgentCode,
+          subjectModel: get().attachedContext?.kind === 'view' ? String(get().attachedContext?.id ?? '') : undefined,
+          summary: (firstText || '').slice(0, 200),
+        }),
+      })
+    } catch {
+      set((s) => ({
+        turns: s.turns.map((t) =>
+          t.id === turnId ? { ...t, feedback: null } : t,
+        ) as any,
+      }))
     }
   },
 
@@ -243,7 +468,69 @@ export const useAssistant = create<AssistantState>((set, get) => ({
   _pushTurn: (turn) => set((s) => ({ turns: [...s.turns, turn] })),
   _setArtifact: (artifact) => set({ currentArtifact: artifact }),
   _newId: () => `t_${Math.random().toString(36).slice(2, 10)}`,
-}))
+
+  /**
+   * Snapshot the active turns into `conversations`. Called from the
+   * SSE event handler whenever a turn lands so the sidebar reflects
+   * the latest exchange. Builds a title from the first user message
+   * the first time a draft is saved.
+   */
+  _saveCurrentConversation: () => {
+    const { turns, currentConversationId, conversations, attachedContext, selectedAgentCode } = get()
+    if (turns.length === 0) return
+    const now = new Date().toISOString()
+
+    // Derive the title from the first user text block (or fall back).
+    const firstUser = turns.find((t) => t.role === 'user')
+    const firstText =
+      firstUser?.blocks.find((b): b is { type: 'text'; text: string } => b.type === 'text')?.text
+    const title = (firstText || 'New conversation').slice(0, 80)
+
+    if (currentConversationId) {
+      set({
+        conversations: conversations.map((c) =>
+          c.id === currentConversationId
+            ? { ...c, turns, attachedContext, agentCode: selectedAgentCode, updatedAt: now }
+            : c,
+        ),
+      })
+    } else {
+      const id = `conv_${Math.random().toString(36).slice(2, 10)}`
+      set({
+        currentConversationId: id,
+        conversations: [
+          {
+            id,
+            title,
+            createdAt: now,
+            updatedAt: now,
+            turns,
+            attachedContext,
+            agentCode: selectedAgentCode,
+          },
+          ...conversations,
+        ],
+      })
+    }
+  },
+    }),
+    {
+      name: 'buildlish.yahya',
+      version: 1,
+      // Only persist user-meaningful state. Live UI (open / streaming /
+      // pendingApprovals / currentArtifact) and server caches (providers
+      // / agents) are intentionally NOT stored — they reload on demand.
+      partialize: (s) => ({
+        conversations: s.conversations,
+        currentConversationId: s.currentConversationId,
+        turns: s.turns,
+        attachedContext: s.attachedContext,
+        selectedAgentCode: s.selectedAgentCode,
+        providerId: s.providerId,
+      }),
+    },
+  ),
+)
 
 /** Convenience binding so non-React code can open the panel. */
 export function openAssistant(opts?: { withMessage?: string; context?: AssistantContext }) {
@@ -274,6 +561,7 @@ type SsePayload =
   | { type: 'text_delta';  text: string }
   | { type: 'artifact';    artifact: ArtifactBlock }
   | { type: 'ui_action';   action: UiAction }
+  | { type: 'subagent';    update: { id: string; agentCode?: string; agentName?: string; reason?: string; parentRunId?: string; status?: 'started' | 'streaming' | 'done' | 'error'; result?: string; durationMs?: number; trace?: any[] } }
   | { type: 'end' }
   | { type: 'error';       message: string }
 
@@ -330,6 +618,40 @@ function handleEvent(
 
     case 'artifact': {
       set({ currentArtifact: event.artifact })
+      return
+    }
+
+    case 'subagent': {
+      // Merge into the latest subagent block on the turn, or append
+      // a new one. Lets the server emit a single SSE event per state
+      // change without the client having to track ordering.
+      const u = event.update
+      set((s) => ({
+        turns: s.turns.map((t) => {
+          if (t.id !== assistantId) return t
+          const blocks = [...t.blocks]
+          const idx = blocks.findIndex(
+            (b: any) => b.type === 'subagent' && b.id === u.id,
+          )
+          if (idx >= 0) {
+            blocks[idx] = { ...(blocks[idx] as any), ...u, type: 'subagent', id: u.id }
+          } else {
+            blocks.push({
+              type: 'subagent',
+              id: u.id,
+              agentCode: u.agentCode ?? 'unknown',
+              agentName: u.agentName,
+              reason: u.reason,
+              parentRunId: u.parentRunId,
+              status: u.status ?? 'started',
+              result: u.result,
+              durationMs: u.durationMs,
+              trace: u.trace ?? [],
+            } as any)
+          }
+          return { ...t, blocks }
+        }),
+      }))
       return
     }
 

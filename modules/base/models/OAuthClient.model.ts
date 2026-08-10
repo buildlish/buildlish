@@ -1,4 +1,8 @@
-import { hash } from "bcryptjs";
+// bcryptjs is CJS-only; under ESM, named imports throw
+// "does not provide an export named 'hash'". Default-import then
+// destructure off the CJS namespace object.
+import bcrypt from "bcryptjs";
+const { hash } = bcrypt;
 import { BaseModel, Model } from "@buildlish/core";
 
 @Model({

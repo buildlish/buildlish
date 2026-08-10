@@ -17,10 +17,13 @@
     "doc_document_field_values",
     "doc_document_access_grants",
     "doc_requests",
-    "doc_request_items"
+    "doc_request_items",
+    "doc_target_mappings",
+    "doc_target_proposals"
   ],
   "data": [
-    "data/document_types.ts"
+    "data/document_types.ts",
+    "data/cron_jobs.ts"
   ],
   "menus_app": "finance"
 }

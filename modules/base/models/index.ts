@@ -9,7 +9,8 @@ export { Currency } from './Currency.model'
 export { Country } from './Country.model'
 export { State } from './State.model'
 export { City } from './City.model'
-export { Department } from './Department.model'
+// Department lives in hrms.employees as `hr_departments`. Cross-cutting
+// modules (sales, purchase, expenses, …) reference that table directly.
 export { Branch } from './Branch.model'
 export { Group } from './Group.model'
 export { Role } from './Role.model'
@@ -60,7 +61,6 @@ import { Currency } from './Currency.model'
 import { Country } from './Country.model'
 import { State } from './State.model'
 import { City } from './City.model'
-import { Department } from './Department.model'
 import { Branch } from './Branch.model'
 import { Group } from './Group.model'
 import { Role } from './Role.model'
@@ -112,7 +112,6 @@ export const registerBaseModels = async (): Promise<void> => {
     Country,
     State,
     City,
-    Department,
     Branch,
     Group,
     Role,

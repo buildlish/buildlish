@@ -42,6 +42,7 @@ export class Employee extends BaseModel {
     jobPositionId: { type: 'uuid', reference: { table: 'hr_job_positions', field: 'id', onDelete: 'SET NULL' } },
     jobTitle: { type: 'string', length: 200 },                            // free-text override of position title
     companyId: { type: 'uuid', reference: { table: 'companies', field: 'id', onDelete: 'SET NULL' } },
+    branchId: { type: 'uuid', reference: { table: 'hr_branches', field: 'id', onDelete: 'SET NULL' } },
 
     // Contact
     workEmail: { type: 'string', length: 200 },
@@ -125,6 +126,8 @@ export class Employee extends BaseModel {
     { columns: ['departmentId'] },
     { columns: ['managerId'] },
     { columns: ['jobPositionId'] },
+    { columns: ['branchId'] },
+    { columns: ['branchId', 'state'] },
     { columns: ['state'] },
     { columns: ['workEmail'] },
   ]

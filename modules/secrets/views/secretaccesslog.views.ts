@@ -18,7 +18,7 @@ export const secretaccesslogViews = [
       filters: [
         { id: 'failures', name: 'Failures', domain: [['success','=',false]] },
         { id: 'reads', name: 'Reads', domain: [['action','=','read']] },
-        { id: 'writes', name: 'Writes', domain: ['|',['action','=','create'],['action','=','update']] },
+        { id: 'writes', name: 'Writes', domain: { OR: [['action','=','create'],['action','=','update']] } },
         { id: 'modules', name: 'Module Reads', domain: [['actorType','=','module']] },
         { id: 'all', name: 'All', domain: [], default: true },
       ],

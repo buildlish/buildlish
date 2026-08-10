@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { useErrorStore, type CapturedError, type ErrorKind } from '@/stores/errors'
-import { useDeveloperStore } from '@/stores/developer'
+import { useDevMode } from '@/lib/devMode'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -252,7 +252,11 @@ export const ErrorDebugger: React.FC = () => {
   // unconditionally from main.tsx. End users never see it; toggling
   // dev mode with Cmd/Ctrl+Shift+D causes this to mount/unmount
   // reactively.
-  const devMode = useDeveloperStore((s) => s.enabled)
+  // Single source of truth for developer mode is `lib/devMode.tsx`,
+  // which the user profile dialog toggles. When that flips off the
+  // gate at line 259 short-circuits and this whole component unmounts.
+  const { isDevMode } = useDevMode()
+  const devMode = isDevMode
   const { errors, panelOpen, filter, paused, unreadCount, setPanelOpen, setFilter, setPaused, clear } = useErrorStore()
   const [expandedId, setExpandedId] = useState<string | null>(null)
 

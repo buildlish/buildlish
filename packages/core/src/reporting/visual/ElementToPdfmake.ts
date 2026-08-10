@@ -19,6 +19,12 @@ import type {
   DataTableColumn,
 } from '../visual-types'
 import type { DocumentContext } from '../document-types'
+// bwip-js / chartjs-node-canvas are CJS-only and loaded lazily inside
+// barcode/chart code paths. createRequire keeps the existing
+// `require('bwip-js')` / `require('chartjs-node-canvas')` call sites
+// working now that @buildlish/core is ESM.
+import { createRequire as __createRequire } from 'module'
+const require = __createRequire(import.meta.url)
 
 /** mm to pdfmake points */
 export function mmToPt(mm: number): number {

@@ -19,8 +19,19 @@ export const menus: MenuDefinition[] = [
     icon: 'sitemap',
     sequence: 20,
     children: [
-      { name: 'Departments',   code: 'hremp_depts',     model: 'Department',  view_type: 'list', icon: 'building',  sequence: 10 },
-      { name: 'Job positions', code: 'hremp_positions', model: 'JobPosition', view_type: 'list', icon: 'briefcase', sequence: 20 },
+      { name: 'Branches',      code: 'hremp_branches',  model: 'Branch',      view_type: 'kanban', icon: 'globe',     sequence: 5 },
+      { name: 'Departments',   code: 'hremp_depts',     model: 'Department',  view_type: 'list',   icon: 'building',  sequence: 10 },
+      { name: 'Job positions', code: 'hremp_positions', model: 'JobPosition', view_type: 'list',   icon: 'briefcase', sequence: 20 },
+    ],
+  },
+  {
+    name: 'Compliance',
+    code: 'hremp_compliance',
+    icon: 'shield-check',
+    sequence: 25,
+    children: [
+      { name: 'Branch registrations', code: 'hremp_branch_regs', model: 'BranchRegistration', view_type: 'kanban', icon: 'clipboard-check', sequence: 10 },
+      { name: 'Expiring soon',        code: 'hremp_branch_regs_exp', model: 'BranchRegistration', view_type: 'list', icon: 'alarm-clock', sequence: 20 },
     ],
   },
   {
@@ -49,7 +60,8 @@ export const menus: MenuDefinition[] = [
     icon: 'settings',
     sequence: 90,
     children: [
-      { name: 'HR settings', code: 'hremp_settings', model: 'HrSettings', view_type: 'list', icon: 'settings', sequence: 10 },
+      { name: 'HR settings',            code: 'hremp_settings',     model: 'HrSettings',              view_type: 'list', icon: 'settings',       sequence: 10 },
+      { name: 'Registration kinds',     code: 'hremp_reg_kinds',    model: 'BranchRegistrationKind',  view_type: 'list', icon: 'library',        sequence: 20 },
     ],
   },
 ]

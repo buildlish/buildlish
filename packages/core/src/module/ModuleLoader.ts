@@ -10,16 +10,43 @@ import { ModuleMigrationRunner } from './ModuleMigrationRunner'
 import { VersionService } from '../version/VersionService'
 import fs from 'fs'
 import path from 'path'
+// Cache-bust helper uses CJS require.cache; provision a `require`
+// scoped to this ESM file via createRequire so the rest of the
+// existing logic keeps working unchanged.
+import { createRequire as __createRequire } from 'module'
+const require = __createRequire(import.meta.url)
 
 export type { ModuleManifest, LoadedModule, ModuleLoaderOptions, DataFile, DataRecord, MenuDefinition } from './types'
 
 const logger = new Logger()
+
+/**
+ * Canonicalise a module code before every lookup. The manifest field
+ * `code: "@name"` is a discovery-time signal that means "opt this
+ * sub-module out of parent-code namespacing" — `readManifest()` strips
+ * the leading `@` and stores the bare name (`accounting`) in memory,
+ * in the DB `modules` row, and in the loaded-modules map. Any lifecycle
+ * method (install/upgrade/uninstall) that receives the raw form
+ * (`@accounting`) — from the UI, the CLI, or a developer script —
+ * must strip it too or the literal lookup misses and the caller sees
+ * "not found on filesystem" / "not loaded".
+ *
+ * Idempotent: passing an already-stripped code returns it unchanged.
+ */
+function normalizeModuleCode(code: string): string {
+  return typeof code === 'string' && code.startsWith('@') ? code.slice(1) : code
+}
 
 export class ModuleLoader {
   private static instance: ModuleLoader
   private modules = new Map<string, LoadedModule>()
   private options: ModuleLoaderOptions
   private app: Express | null = null
+  /** During loadAll, per-module validation is deferred until every module has registered its models. */
+  private deferValidation = false
+  private deferredValidationQueue: Array<{ manifest: ModuleManifest; modulePath: string }> = []
+  /** Tables declared by EVERY discovered module (loaded or not) — set during loadAll. */
+  private knownTables = new Set<string>()
 
   private constructor(options: ModuleLoaderOptions) {
     this.options = options
@@ -96,10 +123,22 @@ export class ModuleLoader {
     if (!expressApp) {
       return { success: false, message: 'Express app not available. Server must be started first.' }
     }
+    // Accept the raw manifest form (`@accounting`) as well as the
+    // normalised form (`accounting`) that lives in the DB and the
+    // in-memory registry. `readManifest` strips the leading `@` at
+    // discovery to opt the child out of parent-code namespacing, so
+    // every other lookup uses the stripped form. Without this
+    // defensive normalisation, upgrading via the raw code emits
+    // "Module '@accounting' not found on filesystem".
+    code = normalizeModuleCode(code)
 
-    if (this.modules.has(code) && this.modules.get(code)!.status === 'seeded') {
-      return { success: false, message: `Module "${code}" is already loaded` }
-    }
+    // Install is idempotent — re-running on an already-installed module
+    // re-runs seedFromManifest (menus/views/actions are all upserts).
+    // This is intentional: it's the recovery path for modules whose seed
+    // partially failed on a prior install, and it lets `pnpm install`
+    // pull in new menu definitions from a manifest update without
+    // forcing the user through the Upgrade flow.
+    const ModuleModel = ModelRegistry.getAllModels().get('modules')
 
     // Discover from filesystem
     const manifests = await this.discover()
@@ -121,8 +160,20 @@ export class ModuleLoader {
 
     // Cascade-install missing dependencies first. Walks the graph in
     // depth-first order so a → b → c installs c, then b, then a.
+    // "Already installed" is a DB property — installModule rejects deps
+    // that are already at status='installed', so the cascade must check
+    // the same source of truth, not the in-memory loader status.
+    const depAlreadyInstalled = async (dep: string): Promise<boolean> => {
+      if (!ModuleModel) return false
+      try {
+        const rows: any[] = await ModuleModel.findAll({ where: { code: dep }, limit: 1 })
+        return rows.length > 0 && rows[0].status === 'installed'
+      } catch {
+        return false
+      }
+    }
     for (const dep of manifest.dependencies || []) {
-      if (this.modules.has(dep) && this.modules.get(dep)!.status === 'seeded') continue
+      if (await depAlreadyInstalled(dep)) continue
       if (!cascade) {
         return { success: false, message: `Dependency "${dep}" is not installed. Run with cascade or install it first.` }
       }
@@ -140,8 +191,23 @@ export class ModuleLoader {
     }
 
     try {
-      await this.loadAndInit(manifest, expressApp)
+      // Sync the module row to the DB FIRST — seedFromManifest looks
+      // up the module's id to stamp `app_id` on every menu/view/action
+      // row. If sync runs after seeding, that lookup returns null and
+      // every seeded row lands with `app_id=NULL`, which the sidebar
+      // then filters out — the menus vanish. Order matters.
       await this.syncModulesToDatabase([manifest])
+
+      const existingLoaded = this.modules.get(code)
+      if (existingLoaded && existingLoaded.status !== 'failed') {
+        // Module is already in memory from the boot pass — initialize() and
+        // generateApis() already ran. Only menus/views/actions seeding was
+        // skipped (bootOnly). Run just the seed step now.
+        await this.seedFromManifest(manifest, existingLoaded.path)
+        existingLoaded.status = 'seeded'
+      } else {
+        await this.loadAndInit(manifest, expressApp)
+      }
 
       // Run pending migrations before declaring the install successful.
       // A migration failure aborts the install — the row stays in
@@ -162,7 +228,14 @@ export class ModuleLoader {
       }
 
       const loaded = this.modules.get(code)
-      if (loaded && loaded.status === 'seeded') {
+      // Modules that never expose seed data still need their DB row
+      // flipped to `installed` — otherwise they stay at the
+      // `'available'` default and the launcher filter excludes them.
+      // Earlier gate (`status === 'seeded'`) was wrong: it implicitly
+      // required a data/ folder, which most modules don't ship. We
+      // now flip the status on ANY successfully-loaded module —
+      // `loaded` non-null is enough proof initialize() completed.
+      if (loaded) {
         // Mark as installed + active in DB. `installedTables` is captured
         // at this moment so a future uninstall can tear down even if the
         // manifest changes or the code is removed from disk later.
@@ -231,6 +304,8 @@ export class ModuleLoader {
     if (!expressApp) {
       return { success: false, message: 'Express app not available' }
     }
+    // See normalizeModuleCode() — same reason as installModule.
+    code = normalizeModuleCode(code)
 
     const loaded = this.modules.get(code)
     if (!loaded) {
@@ -283,12 +358,18 @@ export class ModuleLoader {
       if (migrationResult.applied.length > 0) {
         logger.info(`  ${code}: applied ${migrationResult.applied.length} migration(s) during upgrade`)
       }
+      // Update DB record FIRST so seedFromManifest's appId lookup
+      // resolves — otherwise fresh menu/view/action rows land with
+      // app_id=NULL and the sidebar filters them out. Same reason as
+      // installModule (see normalizeModuleCode comment). On upgrade
+      // the row already exists so sync is a metadata refresh, but the
+      // order still matters when the manifest.code was renamed in
+      // this version — the old row's id then differs from what the
+      // seed loop needs.
+      await this.syncModulesToDatabase([freshManifest])
 
       // Re-seed app, menus, views, data
       await this.seedFromManifest(freshManifest, modulePath)
-
-      // Update DB record
-      await this.syncModulesToDatabase([freshManifest])
       const ModuleModel = ModelRegistry.getAllModels().get('modules')
       if (ModuleModel) {
         const existing: any[] = await ModuleModel.findAll({ where: { code }, limit: 1 })
@@ -407,6 +488,8 @@ export class ModuleLoader {
     code: string,
     opts: { backup?: boolean } = {},
   ): Promise<{ success: boolean; message: string; backup?: BackupResult }> {
+    // See normalizeModuleCode() — same reason as installModule.
+    code = normalizeModuleCode(code)
     const loaded = this.modules.get(code)
 
     // Check system module — load from DB if not in-memory (handles
@@ -664,9 +747,19 @@ export class ModuleLoader {
     this.app = app
     logger.info('Starting module auto-discovery...')
 
+    // Defer per-module validation so cross-module model references can
+    // resolve. We drain the queue once every module has registered.
+    this.deferValidation = true
+
     // 1. Discover all modules from filesystem
     const manifests = await this.discover()
     logger.info(`Discovered ${manifests.length} modules: ${manifests.map(m => m.code).join(', ')}`)
+
+    // Record every declared table up front (across ALL discovered
+    // modules, even those not loaded in this environment) so the view
+    // validator won't mis-flag cross-module relations as typos.
+    this.knownTables = new Set<string>()
+    for (const m of manifests) for (const t of m.models || []) this.knownTables.add(t)
 
     // 2. Resolve dependency order
     const ordered = this.resolveDependencyOrder(manifests)
@@ -676,14 +769,41 @@ export class ModuleLoader {
     const normalModules = ordered.filter(m => !m.loadOrder || m.loadOrder === 'normal')
     const lastModules = ordered.filter(m => m.loadOrder === 'last')
 
+    // The whole boot path is `bootOnly`: registers models, mounts
+    // routes, but skips menu/view/action re-seeding for application
+    // modules so a server restart doesn't clobber DB rows the user
+    // (or a previous install) wrote. System modules still seed —
+    // their menus are infrastructure (the Apps tile lives in one).
+    // Re-seeding for application modules happens through the
+    // explicit install/upgrade/reload paths in this loader, not on
+    // the boot loop.
+
     // 4. Load "first" modules (base, apps) — they create DB tables
     for (const manifest of firstModules) {
-      await this.loadAndInit(manifest, app)
+      await this.loadAndInit(manifest, app, { bootOnly: true })
     }
 
     // 5. Sync discovered modules to DB (now that Module table exists)
     if (this.options.syncToDatabase !== false) {
-      await this.syncModulesToDatabase(manifests)
+      await this.syncModulesToDatabase(manifests, { reconcile: true })
+    }
+
+    // 5b. Bootstrap ordering fixup: the firstModules that are `system:true`
+    // seeded their menus during step 4, but at that moment their row in
+    // the `modules` table didn't exist yet (step 5 creates it), so every
+    // menu they wrote landed with app_id=NULL. Re-seed those system
+    // first-modules now — seedFromManifest is idempotent (all upserts by
+    // code), so this just backfills the correct app_id onto rows that
+    // already exist.
+    for (const manifest of firstModules) {
+      if (manifest.system !== true) continue
+      const loaded = this.modules.get(manifest.code)
+      if (!loaded?.path) continue
+      try {
+        await this.seedFromManifest(manifest, loaded.path)
+      } catch (e: any) {
+        logger.warn(`Post-sync re-seed failed for system module "${manifest.code}": ${e.message}`)
+      }
     }
 
     // 6. Filter normal modules by DB status
@@ -691,16 +811,20 @@ export class ModuleLoader {
 
     // 7. Load normal modules
     for (const manifest of activeNormal) {
-      await this.loadAndInit(manifest, app)
+      await this.loadAndInit(manifest, app, { bootOnly: true })
     }
 
     // 8. Load "last" modules (web)
     logger.info(`Loading ${lastModules.length} "last" modules: ${lastModules.map(m => m.code).join(', ')}`)
     for (const manifest of lastModules) {
-      await this.loadAndInit(manifest, app)
+      await this.loadAndInit(manifest, app, { bootOnly: true })
     }
 
-    // 9. Summary
+    // 9. Single post-load validation pass — every model is now registered.
+    this.deferValidation = false
+    await this.flushDeferredValidation()
+
+    // 10. Summary
     const loaded = this.getLoadedModules().filter(m => m.status === 'seeded')
     const failed = this.getLoadedModules().filter(m => m.status === 'failed')
     logger.info(`Module loading complete. ${loaded.length} modules loaded${failed.length ? `, ${failed.length} failed` : ''}`)
@@ -730,13 +854,29 @@ export class ModuleLoader {
           if (manifest) {
             manifests.push(manifest)
             // Nested sub-modules: if this module opts in via `submodules: true`,
-            // recurse into its own `./modules/` directory. Children get their
-            // code prefixed with the parent's so they namespace cleanly
-            // (e.g. `operations.products`).
+            // recurse into its own `./modules/` directory (preferred layout used
+            // by hrms/operations/finance). Children get their code prefixed
+            // with the parent's so they namespace cleanly (e.g. `operations.products`).
+            // Fallback: if no `./modules/` subdir exists, scan immediate child
+            // directories that carry their own `manifest.json` — the flat layout
+            // used by commerce, where each subdomain sits as a sibling folder.
             if (manifest.submodules) {
-              const childDir = path.join(modulePath, 'modules')
-              if (fs.existsSync(childDir)) {
-                scanDir(childDir, manifest.code)
+              const nestedDir = path.join(modulePath, 'modules')
+              if (fs.existsSync(nestedDir)) {
+                scanDir(nestedDir, manifest.code)
+              } else {
+                for (const sub of fs.readdirSync(modulePath)) {
+                  if (sub === 'node_modules' || sub.startsWith('.')) continue
+                  const subPath = path.join(modulePath, sub)
+                  if (!fs.statSync(subPath).isDirectory()) continue
+                  if (!fs.existsSync(path.join(subPath, 'manifest.json'))) continue
+                  try {
+                    const childManifest = this.readManifest(subPath, sub, manifest.code)
+                    if (childManifest) manifests.push(childManifest)
+                  } catch (e: any) {
+                    logger.warn(`Skipping ${manifest.code}/${sub}: ${e.message}`)
+                  }
+                }
               }
             }
           }
@@ -970,7 +1110,7 @@ export class ModuleLoader {
     }
   }
 
-  private async syncModulesToDatabase(manifests: ModuleManifest[]): Promise<void> {
+  private async syncModulesToDatabase(manifests: ModuleManifest[], opts: { reconcile?: boolean } = {}): Promise<void> {
     try {
       const ModuleModel = ModelRegistry.getAllModels().get('modules')
       if (!ModuleModel) return
@@ -990,9 +1130,18 @@ export class ModuleLoader {
           })
 
           // System modules auto-install — they're infrastructure, not
-          // user-facing optional apps. Everything else waits for explicit
-          // install via the Apps UI (Odoo-style).
-          const autoInstall = m.system === true
+          // user-facing optional apps. Application modules ALWAYS
+          // wait for explicit install via the Apps UI (Odoo-style),
+          // regardless of NODE_ENV — the previous dev-mode auto-install
+          // bypassed the user's choice and hid the install button
+          // behind already-installed rows.
+          //
+          // Opt-in escape hatch for CI/scripted environments:
+          // BUILDLISH_AUTO_INSTALL_APPS=true forces every app to
+          // status='installed' on boot. Default (unset or anything
+          // else) is the strict gate.
+          const autoInstallApps = process.env.BUILDLISH_AUTO_INSTALL_APPS === 'true'
+          const autoInstall = m.system === true || (autoInstallApps && m.application === true)
           const newRowStatus = autoInstall ? 'installed' : 'available'
 
           const data: Record<string, any> = {
@@ -1007,7 +1156,7 @@ export class ModuleLoader {
             isSystem: m.system || false,
             path: path.join(this.options.modulesPath, m.code),
             dependencies: JSON.stringify(m.dependencies || []),
-            installedTables: JSON.stringify(autoInstall ? (m.models || []) : []),
+            installedTables: JSON.stringify(m.models || []),
             extends: JSON.stringify(m.extends || []),
             author: m.author || 'Buildlish',
             category: m.app?.category || m.category || (m.system ? 'System' : 'Business'),
@@ -1045,12 +1194,21 @@ export class ModuleLoader {
               updateData.installedTables = data.installedTables
             }
             // System modules are always installed + active. Application
-            // modules keep whatever state the admin set.
+            // modules keep whatever state the admin set — UNLESS the dev
+            // auto-install flag is on and the row is still stuck at the
+            // default 'available'. In that case treat it as freshly
+            // installed (covers existing tenants that pre-date this
+            // auto-install logic).
             if (m.system) {
               updateData.isSystem = true
               updateData.type = 'system'
               updateData.status = 'installed'
               updateData.isActive = true
+            } else if (autoInstall && existing[0].status === 'available') {
+              updateData.status = 'installed'
+              updateData.isActive = true
+              updateData.installDate = now
+              updateData.installedTables = data.installedTables
             }
             await ModuleModel.update(existing[0].id, updateData)
           } else {
@@ -1062,17 +1220,39 @@ export class ModuleLoader {
       }
 
       // Reconcile: any DB row whose code isn't in the discovered set has
-      // been removed from disk. Mark it `status='missing'`, `isActive=false`
-      // so the launcher hides it and the admin can tear it down via the UI.
-      // System modules are exempt — losing them mid-deploy is a packaging
-      // bug, not an admin-uninstall event.
+      // been removed from disk. System modules are exempt — losing them
+      // mid-deploy is a packaging bug, not an admin-uninstall event.
+      //
+      // Rows split into two buckets:
+      //   • Never installed (status='available', no installDate) →
+      //     DELETE. These are typically stale registrations from a
+      //     manifest whose `code` was renamed; keeping them as ghost
+      //     rows pollutes the launcher with duplicates.
+      //   • Had an install footprint → mark `status='missing'` so the
+      //     admin can tear it down via the UI without losing the
+      //     installedTables snapshot the uninstaller needs.
+      // Only the boot-time full sync reconciles. Install / upgrade pass a
+      // single manifest — using *that* as the universe of discovered codes
+      // would falsely treat every other row as stale and delete the lot.
+      if (!opts.reconcile) {
+        await this.seedAppCategoriesFromManifests(manifests)
+        return
+      }
       try {
         const allRecords: any[] = await ModuleModel.findAll({ limit: 1000 })
         const discoveredCodes = new Set(manifests.map(m => m.code))
         for (const row of allRecords) {
           if (row.isSystem) continue
           if (discoveredCodes.has(row.code)) continue
-          if (row.status === 'missing' || row.status === 'available') continue
+          // `installedTables` is now seeded from the manifest on every sync,
+          // so it's no longer a "was installed" signal. `installDate` is —
+          // it's only written when the row transitions to status='installed'.
+          const everInstalled = !!row.installDate
+          if (!everInstalled) {
+            try { await ModuleModel.delete(row.id) } catch {}
+            continue
+          }
+          if (row.status === 'missing') continue
           logger.warn(`Module "${row.code}" missing from disk — marking status='missing'. Uninstall via UI to clean up (tables: ${(row.installedTables || []).join(', ') || 'none recorded'}).`)
           await ModuleModel.update(row.id, {
             status: 'missing',
@@ -1106,43 +1286,54 @@ export class ModuleLoader {
     const CategoryModel = ModelRegistry.getAllModels().get('app_categories')
     if (!CategoryModel) return
 
-    // Default visual palette for known historical categories. Acts as
-    // a soft starting point; admins can override per row at runtime.
-    const PALETTE: Record<string, { icon: string; color: string; hue: string; kind: 'workspace' | 'system' }> = {
-      Administration: { icon: 'shield',        color: '#475569', hue: 'from-slate-500/10 to-slate-500/0',  kind: 'system' },
-      Technical:      { icon: 'code-2',        color: '#475569', hue: 'from-slate-500/10 to-slate-500/0',  kind: 'system' },
-      Tools:          { icon: 'wrench',        color: '#64748b', hue: 'from-slate-500/10 to-slate-500/0',  kind: 'system' },
-      Interface:      { icon: 'layout',        color: '#64748b', hue: 'from-slate-500/10 to-slate-500/0',  kind: 'system' },
-      Operations:     { icon: 'boxes',         color: '#0ea5e9', hue: 'from-sky-500/10 to-sky-500/0',      kind: 'workspace' },
-      Sales:          { icon: 'shopping-cart', color: '#10b981', hue: 'from-emerald-500/10 to-emerald-500/0', kind: 'workspace' },
-      Finance:        { icon: 'banknote',      color: '#f59e0b', hue: 'from-amber-500/10 to-amber-500/0',  kind: 'workspace' },
-      Marketing:      { icon: 'megaphone',     color: '#ec4899', hue: 'from-pink-500/10 to-pink-500/0',    kind: 'workspace' },
-      Analytics:      { icon: 'bar-chart-3',   color: '#6366f1', hue: 'from-indigo-500/10 to-indigo-500/0', kind: 'workspace' },
-      Communication:  { icon: 'message-square', color: '#3b82f6', hue: 'from-blue-500/10 to-blue-500/0',   kind: 'workspace' },
-      Content:        { icon: 'file-text',     color: '#8b5cf6', hue: 'from-violet-500/10 to-violet-500/0', kind: 'workspace' },
-      Website:        { icon: 'globe',         color: '#06b6d4', hue: 'from-cyan-500/10 to-cyan-500/0',    kind: 'workspace' },
-      Business:       { icon: 'briefcase',     color: '#6366f1', hue: 'from-indigo-500/10 to-indigo-500/0', kind: 'workspace' },
-      Foundation:     { icon: 'layers',        color: '#64748b', hue: 'from-slate-500/10 to-slate-500/0',  kind: 'system' },
-      Management:     { icon: 'users',         color: '#0ea5e9', hue: 'from-sky-500/10 to-sky-500/0',      kind: 'workspace' },
+    // Each category's visuals come from the manifests themselves — no
+    // hardcoded palette. For a category code shared by multiple modules,
+    // we pick the first manifest that ships explicit `app.icon` /
+    // `app.color`. Anything missing falls back to a neutral placeholder
+    // that admins can override per row via the Apps UI.
+    interface CategoryDraft {
+      icon: string
+      color: string
+      kind: 'workspace' | 'system'
     }
-
-    const seen = new Set<string>()
+    const drafts = new Map<string, CategoryDraft>()
     for (const m of manifests) {
       const code = m.app?.category || m.category
-      if (!code || seen.has(code)) continue
-      seen.add(code)
+      if (!code) continue
+      const existing = drafts.get(code)
+      // First manifest in the category wins for `icon`/`color`. A later
+      // manifest only fills in fields the first one left empty.
+      const icon = existing?.icon || m.app?.icon || ''
+      const color = existing?.color || m.app?.color || ''
+      // A category is "system" only if EVERY contributing module is a
+      // system module — otherwise it's a user-facing workspace bucket.
+      const kind: 'workspace' | 'system' =
+        existing?.kind === 'workspace' ? 'workspace'
+          : (m.system ? (existing?.kind ?? 'system') : 'workspace')
+      drafts.set(code, { icon, color, kind })
+    }
+
+    for (const [code, draft] of drafts) {
       try {
         const existing: any[] = await CategoryModel.findAll({ where: { code }, limit: 1 })
-        if (existing.length > 0) continue // Don't overwrite admin edits.
-        const palette = PALETTE[code] || { icon: 'layout-grid', color: m.app?.color || '#6366f1', hue: 'from-primary/10 to-primary/0', kind: 'workspace' as const }
+        const icon = draft.icon || 'layout-grid'
+        const color = draft.color || '#6366f1'
+        if (existing.length > 0) {
+          // Only backfill rows still using the neutral placeholder. Any
+          // admin edit (different icon/color) is preserved.
+          const row = existing[0]
+          if (row.icon === 'layout-grid' && draft.icon) {
+            await CategoryModel.update(row.id, { icon, color, kind: draft.kind })
+          }
+          continue
+        }
         await CategoryModel.create({
           code,
           name: code,
-          icon: palette.icon,
-          color: palette.color,
-          hue: palette.hue,
+          icon,
+          color,
           sequence: 100,
-          kind: palette.kind,
+          kind: draft.kind,
         })
       } catch {
         // Tenant context not set / table not ready — skip silently.
@@ -1151,6 +1342,45 @@ export class ModuleLoader {
   }
 
   // ── Validation ──
+
+  /**
+   * Run the module-definition validator for a single manifest. Used both
+   * for the post-load pass during `loadAll` and for one-off install paths
+   * where deferred validation is not desirable.
+   */
+  private async runValidation(manifest: ModuleManifest, modulePath: string, knownTables?: Set<string>): Promise<void> {
+    try {
+      const report = await ModuleValidationEngine.validate(
+        manifest, modulePath, { ...(this.options.validationOptions || {}), knownTables },
+      )
+      ModuleValidationEngine.logReport(report)
+      if (!report.valid && this.options.validationOptions?.strict) {
+        throw new Error(
+          `Module "${manifest.code}" failed validation with ${report.errors.length} error(s). ` +
+          `First error: ${report.errors[0]?.message || 'unknown'}`,
+        )
+      }
+    } catch (e: any) {
+      if (this.options.validationOptions?.strict) throw e
+      if (e.message && !e.message.includes('failed validation')) {
+        logger.warn(`Validation error for "${manifest.code}": ${e.message}`)
+      }
+    }
+  }
+
+  /** Drain the deferred-validation queue. Called once at the end of `loadAll`. */
+  private async flushDeferredValidation(): Promise<void> {
+    if (!this.deferredValidationQueue.length) return
+    logger.info(`Validating ${this.deferredValidationQueue.length} module(s)...`)
+    const queue = this.deferredValidationQueue
+    this.deferredValidationQueue = []
+    // `this.knownTables` (built in loadAll from ALL discovered modules)
+    // lets the view validator accept cross-module relations whose
+    // target module isn't loaded here, instead of flagging them.
+    for (const { manifest, modulePath } of queue) {
+      await this.runValidation(manifest, modulePath, this.knownTables)
+    }
+  }
 
   private validateModule(manifest: ModuleManifest, modulePath: string): string[] {
     const errors: string[] = []
@@ -1206,8 +1436,37 @@ export class ModuleLoader {
     throw new Error(`Module "${manifest.code}" has neither moduleClass nor initFunction defined`)
   }
 
-  private async initializeModule(loaded: LoadedModule, app: Express): Promise<void> {
+  /**
+   * Run the module's lifecycle.
+   *
+   * `bootOnly` controls whether the boot path mutates persistent
+   * state (menus, views, actions, app categories, default data).
+   * Odoo semantics: a normal server start should NOT re-seed an
+   * already-installed application module — that would overwrite
+   * customisations and silently churn DB rows on every restart.
+   * Only explicit install/upgrade/reload commands are allowed to
+   * write seed data.
+   *
+   * System modules (`manifest.system === true`) ignore this gate
+   * because their menus/views are infrastructure the rest of the
+   * shell relies on (the launcher's Apps tile, the base menus, the
+   * documents system surfaces). For those, idempotent re-seeding
+   * on boot is the lesser evil.
+   *
+   * `initialize()` and `generateApis()` still run unconditionally —
+   * models must be in the registry and routes must be mounted for
+   * the data to be reachable at all. The "no DDL changes" half of
+   * the requirement is best handled inside individual modules
+   * (e.g. by gating `BaseModel.createAllTables()` on a global
+   * flag); this method just owns the seed-skip half.
+   */
+  private async initializeModule(
+    loaded: LoadedModule,
+    app: Express,
+    opts: { bootOnly?: boolean } = {},
+  ): Promise<void> {
     const { manifest, instance } = loaded
+    const skipSeed = !!opts.bootOnly && manifest.system !== true
 
     if (manifest.moduleClass) {
       // Class-based module: initialize → generateApis → seed
@@ -1221,21 +1480,34 @@ export class ModuleLoader {
       }
       loaded.status = 'apis_generated'
 
-      if (typeof instance.seed === 'function') {
+      if (!skipSeed && typeof instance.seed === 'function') {
         await instance.seed()
       }
-      loaded.status = 'seeded'
+      // Don't claim 'seeded' when seeding was skipped — installModule
+      // reads this status to decide whether menus/views still need to run.
+      loaded.status = skipSeed ? 'apis_generated' : 'seeded'
     } else if (manifest.initFunction) {
       // Function-based module (e.g., web): call the function with app
       await instance(app)
       loaded.status = 'seeded'
     }
 
+    if (skipSeed) {
+      // Code-only boot for an already-installed application module:
+      // models registered, routes mounted, but menus/views/actions
+      // left untouched. Reinstall/upgrade is the way to refresh.
+      return
+    }
+
     // Generic seeding from manifest (apps, menus, views)
     await this.seedFromManifest(manifest, loaded.path)
   }
 
-  private async loadAndInit(manifest: ModuleManifest, app: Express): Promise<void> {
+  private async loadAndInit(
+    manifest: ModuleManifest,
+    app: Express,
+    opts: { bootOnly?: boolean } = {},
+  ): Promise<void> {
     if (this.modules.has(manifest.code)) return // Already loaded
 
     // Prefer the path captured during discovery (handles namespaced sub-module
@@ -1294,7 +1566,7 @@ export class ModuleLoader {
       }
       this.modules.set(manifest.code, loaded)
 
-      await this.initializeModule(loaded, app)
+      await this.initializeModule(loaded, app, { bootOnly: opts.bootOnly })
 
       // Discover which models this module added
       const modelsAfter = ModelRegistry.list()
@@ -1326,24 +1598,16 @@ export class ModuleLoader {
   // ── Generic seeding from manifest ──
 
   private async seedFromManifest(manifest: ModuleManifest, modulePath: string): Promise<void> {
-    // Validate module definitions before seeding
+    // Validate module definitions before seeding. During a full `loadAll`
+    // boot, defer this to a single post-load pass — per-module validation
+    // mid-boot floods logs with "Model X not found in ModelRegistry"
+    // warnings for cross-module references that resolve once every module
+    // has finished registering.
     if (this.options.enableValidation !== false) {
-      try {
-        const report = await ModuleValidationEngine.validate(
-          manifest, modulePath, this.options.validationOptions || {},
-        )
-        ModuleValidationEngine.logReport(report)
-        if (!report.valid && this.options.validationOptions?.strict) {
-          throw new Error(
-            `Module "${manifest.code}" failed validation with ${report.errors.length} error(s). ` +
-            `First error: ${report.errors[0]?.message || 'unknown'}`,
-          )
-        }
-      } catch (e: any) {
-        if (this.options.validationOptions?.strict) throw e
-        if (e.message && !e.message.includes('failed validation')) {
-          logger.warn(`Validation error for "${manifest.code}": ${e.message}`)
-        }
+      if (this.deferValidation) {
+        this.deferredValidationQueue.push({ manifest, modulePath })
+      } else {
+        await this.runValidation(manifest, modulePath)
       }
     }
 
@@ -1439,7 +1703,8 @@ export class ModuleLoader {
           const record = existing[0] as any
           await MenuModel.update(record.id, data)
           return { ...record, ...data, id: record.id }
-        } catch {
+        } catch (e: any) {
+          logger.warn(`Menu upsert failed for "${data.code}" (module ${manifest.code}): ${e.message}`)
           return null
         }
       }
@@ -1495,8 +1760,8 @@ export class ModuleLoader {
         await seedMenuTree(menuDef, { level: 0, topLevel: true })
       }
 
-    } catch {
-      // Silently skip if Menu model not ready
+    } catch (e: any) {
+      logger.warn(`Menu seeding aborted for module "${manifest.code}": ${e.message}`)
     }
   }
 
@@ -1575,8 +1840,21 @@ export class ModuleLoader {
         viewModule[`all${manifest.name.replace(/\s/g, '')}Views`] || vm[`all${manifest.name.replace(/\s/g, '')}Views`] ||
         viewModule[`all${manifest.code.charAt(0).toUpperCase() + manifest.code.slice(1)}Views`] || vm[`all${manifest.code.charAt(0).toUpperCase() + manifest.code.slice(1)}Views`] ||
         (Array.isArray(viewModule.default) ? viewModule.default : [])
-      return Array.isArray(found) ? found : []
-    } catch {
+      if (!Array.isArray(found)) {
+        // Imported successfully but no recognised export shape — log
+        // so a typo in the export name doesn't silently 0-out views.
+        logger.warn(
+          `[${manifest.code}] views/index.ts loaded but no \`allViews\` export found. Available keys: ${Object.keys(viewModule).join(', ')}`,
+        )
+        return []
+      }
+      return found
+    } catch (e: any) {
+      // Don't fail boot, but stop swallowing the cause — silent failures
+      // here cost hours debugging "missing view" warnings on the client.
+      logger.warn(
+        `[${manifest.code}] failed to import views/index.ts: ${e?.message || e}`,
+      )
       return []
     }
   }

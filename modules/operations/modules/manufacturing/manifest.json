@@ -7,7 +7,12 @@
   "system": false,
   "moduleClass": "ManufacturingModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "operations.products", "operations.inventory"],
+  "dependencies": [
+    "base",
+    "operations.products",
+    "operations.inventory",
+    "hrms.employees"
+  ],
   "models": [
     "ops_recipes",
     "ops_recipe_lines",

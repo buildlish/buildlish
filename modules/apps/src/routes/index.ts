@@ -1,21 +1,103 @@
 import type { Express, Request, Response } from 'express'
 import { ModuleModel } from '@buildlish/module-base'
 import type { ModuleInterface } from '@buildlish/module-base'
-import { ModuleLoader } from '@buildlish/core'
+import { ModuleLoader, db } from '@buildlish/core'
 import * as fs from 'fs'
 import * as path from 'path'
 
 export function registerRoutes(app: Express): void {
+  // Runtime loader state — exposes the in-memory modules map. Lets us
+  // debug load failures (DB row shows installed but routes weren't
+  // mounted because initialize() / initFunction threw) without parsing
+  // server stdout.
+  app.get('/api/modules/runtime-status', async (_req: Request, res: Response) => {
+    try {
+      const loader = ModuleLoader.getInstance()
+      if (!loader) {
+        return res.status(500).json({ success: false, error: 'ModuleLoader not initialized' })
+      }
+      const loaded = loader.getLoadedModules()
+      res.json({
+        success: true,
+        data: loaded.map(m => ({
+          code: m.manifest.code,
+          status: m.status,
+          error: m.error,
+          path: m.path,
+        })),
+      })
+    } catch (e: any) {
+      res.status(500).json({ success: false, error: e.message })
+    }
+  })
+
   // Get all modules
   app.get('/api/modules', async (req: Request, res: Response) => {
     try {
       const modules = await ModuleModel.findAll({
         orderBy: { name: 'asc' }
       })
-      res.json({ success: true, data: modules })
+      // Enrich with view counts. The `views` table groups by `module`
+      // (manifest.code). A single COUNT(*) GROUP BY beats N round-trips.
+      let viewCounts: Map<string, number> = new Map()
+      try {
+        const rows: any[] = await db.getMany(
+          'SELECT module, COUNT(*)::int AS count FROM views GROUP BY module',
+        )
+        for (const r of rows) viewCounts.set(r.module, Number(r.count))
+      } catch {
+        // views table not ready yet — fall back to empty counts
+      }
+      const enriched = modules.map((m: any) => ({
+        ...m,
+        viewCount: viewCounts.get(m.code) ?? 0,
+      }))
+      res.json({ success: true, data: enriched })
     } catch (error) {
       console.error('Error fetching modules:', error)
       res.status(500).json({ success: false, error: 'Failed to fetch modules' })
+    }
+  })
+
+  // Launcher feed — installed apps that actually own menus.
+  //
+  // A module qualifies for the App Launcher only if:
+  //   1. It's installed + active (the usual filter)
+  //   2. `application === true` (Odoo-style explicit "show me" flag)
+  //   3. It owns at least one menu — i.e. there's a row in `menus`
+  //      whose `app_id` points at this module's id.
+  //
+  // The third clause filters out two classes of ghost apps:
+  //   • Sub-modules that contribute menus to a PARENT app via
+  //     `menus_app` override. Their own app_id ends up with 0 menus,
+  //     so the launcher tile would lead to an empty sidebar.
+  //   • Pure-API / infrastructure modules accidentally flagged
+  //     `application: true` in their manifest with no menu tree.
+  //
+  // We use a single SQL pass over modules + a count from menus so the
+  // launcher request stays one round trip.
+  app.get('/api/modules/launcher', async (_req: Request, res: Response) => {
+    try {
+      const rows: any[] = await db.getMany(
+        `SELECT m.id, m.name, m.code, m.description, m.icon, m.color,
+                m.category, m.sequence,
+                COALESCE(mc.cnt, 0)::int AS menu_count
+           FROM modules m
+           LEFT JOIN (
+             SELECT app_id, COUNT(*) AS cnt FROM menus
+              WHERE is_active = true GROUP BY app_id
+           ) mc ON mc.app_id = m.id
+          WHERE m.status = 'installed'
+            AND m.isactive = true
+            AND m.application = true
+            AND m.hidden = false
+            AND COALESCE(mc.cnt, 0) > 0
+          ORDER BY m.sequence, m.name`,
+      )
+      res.json({ success: true, data: rows })
+    } catch (error: any) {
+      console.error('Error fetching launcher apps:', error)
+      res.status(500).json({ success: false, error: error.message })
     }
   })
 

@@ -5,9 +5,14 @@
   "description": "Job openings, applicant pipeline (kanban by stage), interviews, scoring. Hooks into hrms.employees on hire to auto-create the Employee + Contract.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "RecruitmentModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees"
+  ],
   "models": [
     "hr_job_openings",
     "hr_recruitment_stages",
@@ -21,5 +26,12 @@
   ],
   "data": [
     "data/recruitment_stages.ts"
-  ]
+  ],
+  "app": {
+    "icon": "megaphone",
+    "color": "#ec4899",
+    "sequence": 140,
+    "category": "Human Resources",
+    "description": "Requisitions, openings, applicant pipeline, interviews, offers"
+  }
 }

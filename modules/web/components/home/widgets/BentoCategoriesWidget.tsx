@@ -94,7 +94,11 @@ export const BentoCategoriesWidget: React.FC<HomeWidgetProps> = ({ config }) => 
     ])
     const meta = categoryMetaByCode(categories)
 
-    const topLevel = apps.filter((a) => a.status === 'active' && !a.code.includes('.'))
+    // Include dotted-code submodules (hrms.employees, finance.@accounting,
+    // operations.inventory, …) — they're first-class launchable apps
+    // whose code carries a namespace prefix, not internal helpers. Without
+    // this the "Human Resources" tile counted 0 apps and never rendered.
+    const topLevel = apps.filter((a) => a.status === 'active')
     const byCategory = new Map<string, AppItem[]>()
     for (const a of topLevel) {
       const cat = a.category || 'Other'

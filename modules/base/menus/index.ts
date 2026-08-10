@@ -10,7 +10,7 @@ export const menus: MenuDefinition[] = [
     children: [
       { name: 'Companies', code: 'companies', model: 'Company', view_id: 'company.list', view_type: 'list', icon: 'building', sequence: 1 },
       { name: 'Users', code: 'users', model: 'User', view_id: 'user.list', view_type: 'list', icon: 'users', sequence: 2 },
-      { name: 'Departments', code: 'departments', model: 'Department', view_id: 'department.list', view_type: 'list', icon: 'git-branch', sequence: 3 },
+      // Departments menu now lives in hrms.employees → 'hremp_depts'.
       { name: 'Branches', code: 'branches', model: 'Branch', view_id: 'branch.list', view_type: 'list', icon: 'map-pin', sequence: 4 },
       { name: 'Currencies', code: 'currencies', model: 'Currency', view_id: 'currency.list', view_type: 'list', icon: 'circle-dollar-sign', sequence: 5 },
       { name: 'Languages', code: 'languages', model: 'Language', view_id: 'language.list', view_type: 'list', icon: 'globe', sequence: 6 },

@@ -36,6 +36,7 @@ export type Block =
   | ArtifactBlock
   | ApprovalBlock
   | ErrorBlock
+  | SubagentBlock
 
 export interface TextBlock {
   type: 'text'
@@ -161,4 +162,27 @@ export interface ErrorBlock {
   message: string
   /** Tool call id that failed, if any. */
   callId?: string
+}
+
+/**
+ * SubagentBlock — chat-side visibility for `AgentOrchestrator.fanOut`
+ * and `agent_route`. When Yahya routes a turn to a specialist agent,
+ * the SSE stream emits one of these so the UI can render the chain
+ * as a collapsible row ("→ contacts.lead_qualifier · 4 tools · 1.2s").
+ *
+ * `status` flips as the sub-agent progresses; `result` carries the
+ * final summary string once `status === 'done'`.
+ */
+export interface SubagentBlock {
+  type: 'subagent'
+  id: string
+  agentCode: string
+  agentName?: string
+  reason?: string
+  parentRunId?: string
+  /** Nested tool calls / sub-agents observed during this run. */
+  trace?: Array<{ tool?: string; summary?: string; ok?: boolean }>
+  durationMs?: number
+  result?: string
+  status: 'started' | 'streaming' | 'done' | 'error'
 }

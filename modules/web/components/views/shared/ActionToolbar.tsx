@@ -30,6 +30,8 @@ import {
   Plus,
   Zap,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Star,
   Lock,
   Unlock,
@@ -127,6 +129,16 @@ interface ActionToolbarProps {
   actions?: ToolbarAction[]
   onAction?: (action: ToolbarAction) => void
 
+  /**
+   * Record navigation — when a form is opened from a list, the list
+   * threads its ordered ids in here so the toolbar can render the
+   * ERPNext-style prev/next arrows. Omit both to hide the arrows.
+   */
+  onPrevRecord?: () => void
+  onNextRecord?: () => void
+  hasPrevRecord?: boolean
+  hasNextRecord?: boolean
+
   className?: string
   size?: 'sm' | 'default' | 'lg'
 }
@@ -148,6 +160,10 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   showPrint = false,
   actions = [],
   onAction,
+  onPrevRecord,
+  onNextRecord,
+  hasPrevRecord,
+  hasNextRecord,
   className,
   size = 'sm',
 }) => {
@@ -177,10 +193,40 @@ export const ActionToolbar: React.FC<ActionToolbarProps> = ({
   // If nothing to render, bail
   const hasBound = boundActions.length > 0 && record && onExecuteAction && isActionLoading
   const hasCustom = visibleActions.length > 0
-  if (!showPrint && !hasBound && !hasCustom) return null
+  const hasNav = !!(onPrevRecord || onNextRecord)
+  if (!showPrint && !hasBound && !hasCustom && !hasNav) return null
 
   return (
     <div className={`flex items-center gap-2 ${className || ''}`}>
+      {/* Record navigation — ERPNext-style prev/next chevrons for
+          moving through the record set that opened this form. Hidden
+          entirely when the caller doesn't pass any nav handlers. */}
+      {hasNav && (
+        <div className="flex items-center gap-0.5 rounded-md border bg-muted/30">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 rounded-e-none"
+            onClick={onPrevRecord}
+            disabled={!hasPrevRecord}
+            aria-label="Previous record"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <div className="h-4 w-px bg-border" />
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 rounded-s-none"
+            onClick={onNextRecord}
+            disabled={!hasNextRecord}
+            aria-label="Next record"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      )}
+
       {/* DB-driven bound actions */}
       {hasBound && (
         <RecordActions

@@ -1,0 +1,25 @@
+{
+  "name": "Templates",
+  "code": "templates",
+  "version": "1.0.0",
+  "description": "Business templates — provision a workspace from a vertical-specific recipe (cars dealership, cafe, law firm, clinic, etc.). A template enables the right modules, seeds canonical data, installs industry skills, and configures dashboards so a new tenant gets a working backbone in seconds instead of weeks. Yahya can both INSTALL existing templates and AUTHOR new ones for any vertical the customer describes.",
+  "author": "Buildlish",
+  "category": "Platform",
+  "system": false,
+  "application": true,
+  "moduleClass": "TemplatesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "ai", "knowledge"],
+  "models": [
+    "business_templates",
+    "template_instances",
+    "template_runs"
+  ],
+  "app": {
+    "icon": "layout-template",
+    "color": "#0EA5E9",
+    "sequence": 6,
+    "category": "Platform",
+    "description": "Vertical templates for instant business setup"
+  }
+}

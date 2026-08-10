@@ -2,19 +2,12 @@
   "name": "HRMS",
   "code": "hrms",
   "version": "1.0.0",
-  "description": "Human Resource Management suite — employees, attendance, leaves, payroll, recruitment. Umbrella module that scans `./modules/` for first-class sub-modules.",
+  "description": "Human Resource Management suite — umbrella loader. Scans `./modules/` for first-class HR sub-modules and boots each as its own launcher-visible app.",
   "category": "Human Resources",
   "system": false,
-  "application": true,
+  "application": false,
   "moduleClass": "HrmsModule",
   "entryPoint": "./index.ts",
   "dependencies": ["base", "contacts"],
-  "submodules": true,
-  "app": {
-    "icon": "users",
-    "color": "#6366f1",
-    "sequence": 25,
-    "category": "Human Resources",
-    "description": "End-to-end HR: employees, departments, attendance, leaves, payroll, and recruitment."
-  }
+  "submodules": true
 }

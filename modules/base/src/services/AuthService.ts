@@ -1,4 +1,5 @@
-import { hash, compare } from "bcryptjs";
+import bcrypt from "bcryptjs";
+const { hash, compare } = bcrypt;
 import jwt from "jsonwebtoken";
 import { User, Session, Language } from "../../models";
 import { config, logger, db, DomainEngine } from "@buildlish/core";

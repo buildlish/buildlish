@@ -9,6 +9,17 @@ export { EventBus } from './EventBus'
 export type { BusEvent } from './EventBus'
 export { rateLimiter } from './RateLimiter'
 export type { RateLimitOptions } from './RateLimiter'
+export {
+  MetricsCollector,
+  getMetrics,
+  initMetrics,
+  metrics,
+  httpMetricsMiddleware,
+  createMetricsMiddleware,
+  normalizeRoute,
+} from './MetricsCollector'
+export type { MetricLabels, MetricsConfig } from './MetricsCollector'
+export { BusinessMetrics } from './BusinessMetrics'
 export { RemoteService, RemoteServiceError } from './RemoteService'
 export type { RemoteCallOptions } from './RemoteService'
 export {

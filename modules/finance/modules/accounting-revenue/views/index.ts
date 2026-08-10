@@ -43,7 +43,7 @@ const poFields: FM = {
   state: { type: 'enum' }, completedAt: { type: 'datetime', readonly: true },
   revenueAccountId: { type: 'many2one', reference: 'acc_accounts' },
   salespersonId: { type: 'many2one', reference: 'users' },
-  departmentId: { type: 'many2one', reference: 'departments' },
+  departmentId: { type: 'many2one', reference: 'hr_departments' },
 }
 const allocFields: FM = {
   contractId: { type: 'many2one', reference: 'acc_revenue_contracts' },

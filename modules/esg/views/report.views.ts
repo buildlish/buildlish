@@ -1,0 +1,82 @@
+export const reportViews = [
+  {
+    id: 'esg_report.list',
+    name: 'Reports',
+    model: 'EsgReport',
+    type: 'list',
+    module: 'esg',
+    is_default: true,
+    definition: {
+      id: 'esg_report.list',
+      name: 'Reports',
+      type: 'list',
+      model: 'EsgReport',
+      search: true, create: true, edit: true, delete: true,
+      orderBy: ['period'],
+      fields: {
+        name: { type: 'string', string: 'Report' },
+        period: { type: 'string', string: 'Period' },
+        overallScore: { type: 'decimal', string: 'Overall Score' },
+        rating: { type: 'string', string: 'Rating' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
+      },
+      filters: [
+        { id: 'draft', name: 'Draft', domain: [['status', 'in', ['draft', 'in_review']]], default: true },
+        { id: 'published', name: 'Published', domain: [['status', '=', 'published']] },
+        { id: 'all', name: 'All', domain: [] },
+      ],
+    },
+  },
+  {
+    id: 'esg_report.form',
+    name: 'Report',
+    model: 'EsgReport',
+    type: 'form',
+    module: 'esg',
+    is_default: true,
+    definition: {
+      id: 'esg_report.form',
+      name: 'Report',
+      type: 'form',
+      model: 'EsgReport',
+      edit: true,
+      fields: {
+        name: { type: 'string', string: 'Report', required: true },
+        frameworkId: { type: 'uuid', string: 'Framework', widget: 'many2one', relation: 'esg_frameworks' },
+        period: { type: 'string', string: 'Period', required: true },
+        periodStart: { type: 'date', string: 'Period Start' },
+        periodEnd: { type: 'date', string: 'Period End' },
+        status: { type: 'enum', string: 'Status', widget: 'badge' },
+        environmentalScore: { type: 'decimal', string: 'Environmental Score' },
+        socialScore: { type: 'decimal', string: 'Social Score' },
+        governanceScore: { type: 'decimal', string: 'Governance Score' },
+        overallScore: { type: 'decimal', string: 'Overall Score' },
+        rating: { type: 'string', string: 'Rating' },
+        preparedById: { type: 'uuid', string: 'Prepared By', widget: 'many2one', relation: 'users' },
+        approvedById: { type: 'uuid', string: 'Approved By', widget: 'many2one', relation: 'users' },
+        publishedAt: { type: 'datetime', string: 'Published At' },
+        documentUrl: { type: 'url', string: 'Document' },
+        summary: { type: 'text', string: 'Summary' },
+      },
+      layout: {
+        header: [{ columns: 3, fields: ['name', 'period', 'status'] }],
+        tabs: [
+          {
+            name: 'Scores',
+            groups: [
+              { columns: 4, fields: ['environmentalScore', 'socialScore', 'governanceScore', 'overallScore'] },
+              { columns: 2, fields: ['rating', 'frameworkId'] },
+            ],
+          },
+          {
+            name: 'Details',
+            groups: [
+              { columns: 2, fields: ['periodStart', 'periodEnd', 'preparedById', 'approvedById', 'publishedAt', 'documentUrl'] },
+              { columns: 1, fields: ['summary'] },
+            ],
+          },
+        ],
+      },
+    },
+  },
+]

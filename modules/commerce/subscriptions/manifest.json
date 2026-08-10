@@ -1,0 +1,18 @@
+{
+  "name": "Subscriptions",
+  "code": "commerce.subscriptions",
+  "version": "1.0.0",
+  "description": "Recurring orders / membership plans. Cycle engine ticks every hour, creates a draft cart for due subscriptions, runs payment via the original PaymentSession (or initialises a new one), and handles dunning on failure. Extends accounting-recurring's billing model for storefront semantics (pause, skip, swap).",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "SubscriptionsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products", "contacts", "commerce.cart", "commerce.providers"],
+  "models": [
+    "commerce_subscription_plans",
+    "commerce_subscriptions",
+    "commerce_subscription_cycles"
+  ]
+}

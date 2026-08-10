@@ -1,0 +1,32 @@
+{
+  "name": "Live Chat",
+  "code": "livechat",
+  "version": "1.0.0",
+  "description": "Customer-facing live chat widget + chatbot orchestration. Multi-channel inbox (web widget, WhatsApp, Messenger, Instagram), routing rules, chatbot flows, escalate-to-helpdesk hand-off, visitor history, presence, typing indicators. Replaces Intercom + Crisp + Tidio + Drift. Reuses helpdesk_canned_responses and escalates into helpdesk_tickets — no duplication.",
+  "category": "Productivity",
+  "system": false,
+  "application": true,
+  "moduleClass": "LiveChatModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "helpdesk"
+  ],
+  "app": {
+    "icon": "message-circle",
+    "color": "#22D3EE",
+    "sequence": 51,
+    "category": "Productivity",
+    "description": "Live chat widget, chatbot, multi-channel inbox"
+  },
+  "models": [
+    "lc_channels",
+    "lc_visitors",
+    "lc_conversations",
+    "lc_messages",
+    "lc_bot_flows",
+    "lc_bot_flow_steps",
+    "lc_routing_rules"
+  ]
+}

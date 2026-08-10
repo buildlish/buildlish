@@ -1,0 +1,13 @@
+{
+  "name": "Storefront",
+  "code": "commerce.storefront",
+  "version": "1.0.0",
+  "description": "Public storefront API mounted at /store/*. Anonymous-friendly, rate-limited, CORS-permissive (per-channel domain allowlist). Wraps the cart engine + product catalog + promotion engine in shopper-friendly endpoints. Sets the session-token cookie that anchors cart resumption across page loads.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "StorefrontModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products", "commerce.cart", "commerce.promotions", "commerce.sales_channels"]
+}

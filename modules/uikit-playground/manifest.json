@@ -1,0 +1,18 @@
+{
+  "name": "UI Kit Playground",
+  "code": "uikit_playground",
+  "version": "1.0.0",
+  "description": "Kitchen-sink demo of the new v0.2 view types (modal / spreadsheet / mindmap / whiteboard) rendered against real workspace data. Not shipped in production — hide via 'application: false' once you've verified.",
+  "author": "Buildlish",
+  "category": "Tools",
+  "system": false,
+  "application": true,
+  "dependencies": ["base"],
+  "app": {
+    "icon": "flask-conical",
+    "color": "#a855f7",
+    "sequence": 999,
+    "category": "Tools",
+    "description": "Verify the new view types against real data."
+  }
+}

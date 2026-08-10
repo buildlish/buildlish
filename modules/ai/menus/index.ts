@@ -13,6 +13,11 @@ export const menus: MenuDefinition[] = [
     sequence: 10,
     children: [
       {
+        // Points at LlmProvider — the AI module's own provider model,
+        // which ships list+form views in ai/views/index.ts. The richer
+        // BuilderProvider view from the builder module is an optional
+        // upgrade; surfacing it here would couple the AI app's boot
+        // path to the builder module being installed and seeded.
         name: 'Providers',
         code: 'ai_providers',
         icon: 'plug',

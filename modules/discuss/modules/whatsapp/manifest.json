@@ -1,0 +1,29 @@
+{
+  "name": "WhatsApp",
+  "code": "discuss.whatsapp",
+  "version": "1.0.0",
+  "description": "First-class WhatsApp Business integration for Discuss. Extends Channel/Conversation/Message with Meta Cloud API specifics: approved templates (24h window fallback), phone-number registry, contact profiles, interactive messages (buttons/lists/flows), media uploads, and per-conversation billing. The adapter implements the Meta Cloud API directly so we get message status callbacks, template send, and webhook verification — features the generic Composio bridge can't reach.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "WhatsAppModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": [
+    "wa_phone_numbers",
+    "wa_templates",
+    "wa_template_components",
+    "wa_contacts",
+    "wa_conversation_windows",
+    "wa_media_assets"
+  ],
+  "app": {
+    "icon": "message-circle",
+    "color": "#25D366",
+    "sequence": 41,
+    "category": "Communication",
+    "description": "WhatsApp Business — templates, 24h-window, interactive messages, on Meta Cloud API"
+  }
+}

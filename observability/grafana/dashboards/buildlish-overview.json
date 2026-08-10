@@ -1,0 +1,126 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "title": "Buildlish — Overview",
+  "uid": "buildlish-overview",
+  "tags": ["buildlish"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": { "list": [] },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Runtime — HTTP & process",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP request rate (req/s by status)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum by (status) (rate(buildlish_http_requests_total[5m]))", "legendFormat": "{{status}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "HTTP latency p95 (s by route)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum by (le, route) (rate(buildlish_http_request_duration_seconds_bucket[5m])))", "legendFormat": "{{route}}" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "In-flight requests",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "expr": "buildlish_http_requests_in_flight" } ]
+    },
+    {
+      "type": "stat",
+      "title": "5xx error rate (%)",
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percent" } },
+      "targets": [
+        { "expr": "100 * sum(rate(buildlish_http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(buildlish_http_requests_total[5m])), 1)" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Event-loop lag p99 (s)",
+      "gridPos": { "h": 4, "w": 12, "x": 12, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "expr": "buildlish_nodejs_eventloop_lag_p99_seconds", "legendFormat": "p99" } ]
+    },
+    {
+      "type": "row",
+      "title": "Business — product telemetry",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 }
+    },
+    {
+      "type": "stat",
+      "title": "Apps built (last 1h)",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "expr": "sum(increase(buildlish_apps_built_total{status=\"success\"}[1h]))" } ]
+    },
+    {
+      "type": "stat",
+      "title": "Build p50 / p95 (s)",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum by (le) (rate(buildlish_app_build_duration_seconds_bucket[30m])))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(buildlish_app_build_duration_seconds_bucket[30m])))", "legendFormat": "p95" }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Active tenants",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "expr": "buildlish_active_tenants" } ]
+    },
+    {
+      "type": "stat",
+      "title": "LLM spend (last 24h, USD)",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" } },
+      "targets": [ { "expr": "sum(increase(buildlish_llm_cost_usd_total[24h]))" } ]
+    },
+    {
+      "type": "timeseries",
+      "title": "LLM tokens/s (by provider/model/type)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum by (provider, model, type) (rate(buildlish_llm_tokens_total[5m]))", "legendFormat": "{{provider}}/{{model}} {{type}}" }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Apps built rate (by template)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 19 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum by (template) (rate(buildlish_apps_built_total{status=\"success\"}[15m]))", "legendFormat": "{{template}}" }
+      ]
+    }
+  ],
+  "__inputs": [
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "type": "datasource",
+      "pluginId": "prometheus"
+    }
+  ]
+}

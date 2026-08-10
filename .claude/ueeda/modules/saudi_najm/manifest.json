@@ -1,0 +1,24 @@
+{
+  "name": "Saudi Najm",
+  "code": "saudi_najm",
+  "version": "0.1.0",
+  "description": "Najm accident reporting and insurance claim integration.",
+  "category": "Ueeda",
+  "domain": "saudi",
+  "system": false,
+  "moduleClass": "UeedaSaudiNajmModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "phone",
+    "color": "#16a34a",
+    "sequence": 550,
+    "category": "Ueeda",
+    "description": "Najm accident reporting and insurance claim integration."
+  },
+  "data": []
+}

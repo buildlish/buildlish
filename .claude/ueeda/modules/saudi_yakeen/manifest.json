@@ -1,0 +1,25 @@
+{
+  "name": "Saudi Yakeen",
+  "code": "saudi_yakeen",
+  "version": "0.1.0",
+  "description": "National ID / Iqama identity verification.",
+  "category": "Ueeda",
+  "domain": "saudi",
+  "system": false,
+  "moduleClass": "UeedaSaudiYakeenModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "user-check",
+    "color": "#16a34a",
+    "sequence": 520,
+    "category": "Ueeda",
+    "description": "National ID / Iqama identity verification."
+  },
+  "data": []
+}

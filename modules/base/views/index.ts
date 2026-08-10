@@ -1,6 +1,6 @@
 export { companyViews } from './company.views'
 export { userViews } from './user.views'
-export { departmentViews } from './department.views'
+// Department views moved to hrms.employees.
 export { branchViews } from './branch.views'
 export { currencyViews } from './currency.views'
 export { languageViews } from './language.views'
@@ -31,7 +31,6 @@ export { integrationViews } from './integration.views'
 
 import { companyViews } from './company.views'
 import { userViews } from './user.views'
-import { departmentViews } from './department.views'
 import { branchViews } from './branch.views'
 import { currencyViews } from './currency.views'
 import { languageViews } from './language.views'
@@ -63,7 +62,6 @@ import { integrationViews } from './integration.views'
 export const allViews = [
   ...companyViews,
   ...userViews,
-  ...departmentViews,
   ...branchViews,
   ...currencyViews,
   ...languageViews,

@@ -1,0 +1,13 @@
+{
+  "name": "OpenAPI",
+  "code": "openapi",
+  "version": "1.0.0",
+  "description": "Auto-generated OpenAPI 3.0 spec served at /openapi.json + interactive docs at /docs (Swagger UI) and /redoc (ReDoc). Walks the live ModelRegistry — every installed module's models + actions show up automatically without spec maintenance.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": true,
+  "application": false,
+  "moduleClass": "OpenApiModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"]
+}

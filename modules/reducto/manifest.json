@@ -1,0 +1,21 @@
+{
+  "name": "Reducto",
+  "code": "reducto",
+  "version": "1.0.0",
+  "description": "Reducto document parsing provider. Connects Buildlish documents to Reducto's parse / extract / split / pipeline APIs so PDFs, images, and scanned forms become structured chunks, markdown, and schema-driven field values without per-format code.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": false,
+  "moduleClass": "ReductoModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "documents"],
+  "models": [
+    "reducto_credentials",
+    "reducto_configs",
+    "reducto_parse_jobs"
+  ],
+  "data": [
+    "data/reducto_configs.ts"
+  ],
+  "menus_app": "finance"
+}

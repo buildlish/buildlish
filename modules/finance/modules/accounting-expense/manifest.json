@@ -10,7 +10,8 @@
   "dependencies": [
     "base",
     "contacts",
-    "accounting"
+    "accounting",
+    "hrms.employees"
   ],
   "models": [
     "acc_expense_policies",
@@ -20,6 +21,9 @@
     "acc_expense_lines",
     "acc_expense_approvals",
     "acc_expense_reimbursements"
+  ],
+  "data": [
+    "data/expense_policies.ts"
   ],
   "menus_app": "accounting"
 }

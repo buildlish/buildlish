@@ -34,12 +34,33 @@ export function Composer() {
     }
   }
 
+  const canSend = !!value.trim() && !streaming
+
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); submit() }}
-      className="border-t border-foreground/10 bg-background p-3"
+      className="bg-background p-2.5"
     >
-      <div className="rounded-xl border border-foreground/15 bg-foreground/[0.015] focus-within:border-foreground/35 focus-within:bg-background transition-colors">
+      {/* Composer surface — modern minimal.
+       *
+       * Earlier iteration had a multi-colour Aurora gradient ring
+       * (coral → yellow → teal → indigo) that fired on focus via a
+       * masked ::before layer. It looked branded but the indigo end
+       * read as a "purple border" against most chat surfaces and
+       * fought the message content above. This version drops the
+       * gradient for a single neutral border that strengthens on
+       * focus, plus a soft elevation shadow — same affordance, none
+       * of the chromatic noise. */}
+      <div
+        className={[
+          'group relative rounded-2xl bg-foreground/[0.02]',
+          'border border-foreground/10',
+          'transition-[border-color,box-shadow,background-color] duration-200',
+          'focus-within:bg-background',
+          'focus-within:border-foreground/25',
+          'focus-within:shadow-[0_8px_24px_-14px_rgba(0,0,0,0.18)]',
+        ].join(' ')}
+      >
         <textarea
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -51,11 +72,26 @@ export function Composer() {
           }
           rows={2}
           disabled={streaming}
-          className="w-full resize-none bg-transparent px-3.5 py-2.5 text-sm placeholder:text-foreground/40 focus:outline-none disabled:opacity-60"
+          // `focus-visible:shadow-none` is load-bearing: the host's
+          // global styles attach a 4px `--ring` (purple) box-shadow to
+          // every `:focus-visible` element for accessibility. That's
+          // the right call on buttons/links, but on the textarea it
+          // fights the container's `focus-within:border-foreground/25`
+          // — the user sees a purple ring inside the composer's
+          // neutral border. We let the container own the focus signal
+          // and silence the textarea's own ring. Specificity of the
+          // Tailwind utility (0,2,0) beats the global `:focus-visible`
+          // rule (0,1,0).
+          className="w-full resize-none bg-transparent px-3.5 pt-2.5 pb-1 text-[13px] leading-relaxed placeholder:text-foreground/40 focus:outline-none focus-visible:shadow-none disabled:opacity-60"
         />
-        <div className="flex items-center justify-between px-2 pb-2">
-          <div className="flex items-center gap-1 text-foreground/55">
-            <button type="button" className="h-7 w-7 rounded hover:bg-foreground/[0.05] flex items-center justify-center" aria-label="Attach">
+        <div className="flex items-center justify-between px-1.5 pb-1.5">
+          <div className="flex items-center gap-0.5 text-foreground/55">
+            <button
+              type="button"
+              aria-label="Attach"
+              title="Attach file"
+              className="h-7 w-7 rounded-md hover:bg-foreground/[0.06] hover:text-foreground flex items-center justify-center transition-colors"
+            >
               <Paperclip className="h-3.5 w-3.5" />
             </button>
             <button
@@ -69,23 +105,38 @@ export function Composer() {
               }
               aria-label={listening ? 'Stop voice input' : 'Start voice input'}
               className={[
-                'h-7 w-7 rounded flex items-center justify-center transition-colors',
+                'h-7 w-7 rounded-md flex items-center justify-center transition-colors',
                 listening
                   ? 'bg-red-500/15 text-red-500 animate-pulse'
-                  : 'hover:bg-foreground/[0.05] disabled:opacity-30 disabled:cursor-not-allowed',
+                  : 'hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-30 disabled:cursor-not-allowed',
               ].join(' ')}
             >
               <Mic className="h-3.5 w-3.5" />
             </button>
           </div>
+          {/* Send — circular, brand copper. Disabled state collapses
+              to a neutral surface so the gradient doesn't compete
+              with the textarea content while empty. */}
           <button
             type="submit"
-            disabled={!value.trim() || streaming}
-            className="h-7 px-3 rounded-md text-white text-xs font-medium flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
-            style={{ background: '#FF6B5A' }}
+            disabled={!canSend}
+            aria-label="Send"
+            className={[
+              'h-7 w-7 rounded-full flex items-center justify-center transition-all',
+              canSend
+                ? 'text-white shadow-sm hover:brightness-110 active:scale-95'
+                : 'bg-foreground/10 text-foreground/30 cursor-not-allowed',
+            ].join(' ')}
+            style={
+              canSend
+                ? {
+                    background:
+                      'linear-gradient(135deg, #D97757 0%, #C26B7A 55%, #9F6BC9 100%)',
+                  }
+                : undefined
+            }
           >
-            <Send className="h-3 w-3" />
-            Send
+            <Send className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>

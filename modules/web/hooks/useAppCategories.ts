@@ -38,8 +38,11 @@ async function fetchOnce(token: string): Promise<AppCategory[]> {
   inflight = (async () => {
     try {
       // Order by sequence so consumers can render in the admin-chosen
-      // order without extra sorting in the component.
-      const res = await fetch('/api/v1/app_categories?limit=200&order=sequence', {
+      // order without extra sorting in the component. `limit=0` is the
+      // server-side "no cap" sentinel — categories are bounded by humans
+      // (a handful per workspace), never by data, so paginating is
+      // wrong-shaped.
+      const res = await fetch('/api/v1/app_categories?limit=0&order=sequence', {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (!res.ok) return []

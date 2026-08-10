@@ -1,0 +1,50 @@
+{
+  "code": "sample-relabel-contacts",
+  "name": "Sample — relabel Contacts → Clients",
+  "description": "Reference pack. Demonstrates label override, view hide_field, view extend, and menu relabel. Safe to import; import is a no-op until you set scopeTenantId to a real tenant.",
+  "version": "1.0.0",
+  "schemaVersion": 2,
+  "priority": 200,
+  "tags": ["sample", "reference"],
+  "operations": [
+    {
+      "target": "label",
+      "op": "override",
+      "key": "contact.module.title",
+      "value": "Clients"
+    },
+    {
+      "target": "menu",
+      "op": "relabel",
+      "code": "contacts_menu",
+      "name": "Clients"
+    },
+    {
+      "target": "view",
+      "op": "hide_field",
+      "view": "contact.list",
+      "field": "vatNumber"
+    },
+    {
+      "target": "view",
+      "op": "extend",
+      "view": "contact.list",
+      "patch": {
+        "fields": {
+          "loyaltyTier": {
+            "type": "enum",
+            "string": "Loyalty Tier",
+            "widget": "badge"
+          }
+        },
+        "filters": [
+          {
+            "id": "vip",
+            "name": "VIP only",
+            "domain": [["loyaltyTier", "=", "gold"]]
+          }
+        ]
+      }
+    }
+  ]
+}

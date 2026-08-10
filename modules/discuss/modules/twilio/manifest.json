@@ -1,0 +1,22 @@
+{
+  "name": "Twilio",
+  "code": "discuss.twilio",
+  "version": "1.0.0",
+  "description": "First-class Twilio SMS / WhatsApp channel for Discuss. Messages REST API send + form-encoded inbound and status callbacks.",
+  "author": "Buildlish",
+  "category": "Communication",
+  "system": false,
+  "application": false,
+  "menus_app": "discuss",
+  "moduleClass": "TwilioModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "discuss"],
+  "models": ["twilio_connections"],
+  "app": {
+    "icon": "phone",
+    "color": "#F22F46",
+    "sequence": 49,
+    "category": "Communication",
+    "description": "Twilio — SMS & WhatsApp"
+  }
+}

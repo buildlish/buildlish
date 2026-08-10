@@ -5,7 +5,7 @@ import {
   Registry,
   collectDefaultMetrics,
 } from "prom-client";
-import type { Request, Response, Application } from "express";
+import type { Request, Response, Application, NextFunction } from "express";
 
 export interface MetricLabels {
   [key: string]: string;
@@ -121,6 +121,16 @@ export class MetricsCollector {
   ) {
     this.httpRequestsTotal.inc({ method, route, status });
     this.httpRequestDuration.observe({ method, route }, durationMs / 1000);
+  }
+
+  /** Increment the in-flight request gauge (call when a request starts). */
+  markRequestStart() {
+    this.httpRequestsInFlight.inc();
+  }
+
+  /** Decrement the in-flight request gauge (call when a request ends). */
+  markRequestEnd() {
+    this.httpRequestsInFlight.dec();
   }
 
   setHttpRequestsInFlight(count: number) {
@@ -255,3 +265,44 @@ export function createMetricsMiddleware() {
 }
 
 export const metrics = getMetrics();
+
+/**
+ * Collapse high-cardinality path segments (UUIDs, numeric ids) to `:id`
+ * and cap depth so the `route` label stays bounded — unbounded label
+ * cardinality is the #1 way to blow up a Prometheus server.
+ */
+export function normalizeRoute(path: string): string {
+  return path
+    .split("?")[0]!
+    .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "/:id")
+    .replace(/\/\d+/g, "/:id")
+    .split("/")
+    .slice(0, 5)
+    .join("/") || "/";
+}
+
+/**
+ * Express middleware that times every request into the prom-client
+ * registry (counter + histogram) and tracks in-flight requests. Pair
+ * with a `/metrics` route backed by `getMetrics().getMetrics()`.
+ */
+export function httpMetricsMiddleware() {
+  return function httpMetrics(req: Request, res: Response, next: NextFunction) {
+    if (req.path === "/metrics" || req.path === "/metrics/json") return next();
+    const collector = getMetrics();
+    const start = process.hrtime.bigint();
+    collector.markRequestStart();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      collector.markRequestEnd();
+      const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+      const route = normalizeRoute(req.originalUrl || req.path);
+      collector.recordHttpRequest(req.method, route, res.statusCode, durationMs);
+    };
+    res.on("finish", finish);
+    res.on("close", finish);
+    next();
+  };
+}

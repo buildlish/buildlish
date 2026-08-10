@@ -1,0 +1,19 @@
+{
+  "name": "Cart",
+  "code": "commerce.cart",
+  "version": "1.0.0",
+  "description": "Shopper-facing cart + checkout state machine. Anchored to a sales channel + region; resolves prices through the channel's pricelist + region's tax. Holds inventory via reservations during the checkout window so two carts can't oversell. Converts to an existing sales_order on completion — no parallel order table.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "CartModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "products", "contacts", "commerce.region", "commerce.sales_channels"],
+  "models": [
+    "commerce_carts",
+    "commerce_cart_lines",
+    "commerce_cart_addresses",
+    "commerce_cart_reservations"
+  ]
+}

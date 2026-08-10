@@ -1,0 +1,14 @@
+{
+  "name": "Co-editing",
+  "code": "coediting",
+  "version": "1.0.0",
+  "description": "Real-time co-editing transport — durable per-document update log, snapshot+delta WebSocket protocol, pluggable backend (default = log-based last-writer-wins; swap in Yjs for CRDT, or a server-side OT engine for ordered ops). Rides on the presence module's room infrastructure for fan-out.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": true,
+  "application": false,
+  "moduleClass": "CoeditingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "presence"],
+  "models": ["coedit_documents", "coedit_updates"]
+}

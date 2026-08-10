@@ -49,7 +49,7 @@ export class Project extends BaseModel {
                     help: 'Customer the project is delivered for' },
     managerId:    { type: 'uuid', reference: { table: 'users', field: 'id', onDelete: 'SET NULL' } },
     sponsorId:    { type: 'uuid', reference: { table: 'users', field: 'id', onDelete: 'SET NULL' } },
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     branchId:     { type: 'uuid', reference: { table: 'branches', field: 'id', onDelete: 'SET NULL' } },
     companyId:    { type: 'uuid', reference: { table: 'companies', field: 'id', onDelete: 'SET NULL' } },
     parentProjectId: { type: 'uuid', reference: { table: 'projects', field: 'id', onDelete: 'SET NULL' },

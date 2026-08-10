@@ -31,8 +31,24 @@ export class CustomizationManifest extends BaseModel {
     name: { type: 'string', required: true, length: 200 },
     description: { type: 'text' },
 
-    // Manifest schema version — for future migrations
-    schemaVersion: { type: 'integer', default: 1 },
+    // Stable code for export/import round-trip and drift detection.
+    // Two packs with the same code in the same tenant collide on
+    // upsert — that's deliberate so re-importing a Git-tracked pack
+    // file refreshes the existing row instead of duplicating.
+    code: { type: 'string', length: 120 },
+
+    // Semver of the pack itself — bumped when the operations list
+    // changes. Used to skip re-apply when nothing has moved.
+    packVersion: { type: 'string', length: 32, default: '1.0.0' },
+
+    // Path/URL the pack was imported from, if any. Drift detection
+    // diffs `operations` against the file at this location and warns
+    // when the DB has been edited out from under the source of truth.
+    sourceFile: { type: 'string', length: 500 },
+
+    // Manifest schema version — for future migrations of the
+    // operations format itself.
+    schemaVersion: { type: 'integer', default: 2 },
 
     // Resolution priority — higher overrides lower
     priority: { type: 'integer', default: 100, required: true },
@@ -71,5 +87,6 @@ export class CustomizationManifest extends BaseModel {
     { columns: ['scopeUserId'] },
     { columns: ['scopeRoleId'] },
     { columns: ['scopeModuleCode'] },
+    { columns: ['code'] },
   ]
 }

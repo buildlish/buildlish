@@ -10,13 +10,17 @@
   "dependencies": [
     "base",
     "contacts",
-    "accounting"
+    "accounting",
+    "ai"
   ],
   "models": [
     "acc_inbox_items",
     "acc_inbox_connections",
     "acc_inbox_blocklist",
-    "acc_match_candidates"
+    "acc_match_candidates",
+    "acc_match_rules",
+    "acc_match_runs",
+    "acc_match_learned_patterns"
   ],
   "menus_app": "accounting"
 }

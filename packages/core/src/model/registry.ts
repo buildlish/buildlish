@@ -3,11 +3,39 @@ import { logger } from '../logger'
 import type { ModelExtension } from './ModelExtension'
 import { applyExtension } from './ModelExtension'
 
+// Back the registry state with a process-global symbol so all import
+// paths share the SAME underlying store. Without this, the ESM +
+// CJS-interop world produces two ModelRegistry class objects (one per
+// resolution path: package-specifier vs absolute-file-URL), each with
+// its own static `models` map. Base would register into one map while
+// the gateway's API router queried the other, producing 404s like
+// "Model timezones not found in registry" even though boot logged
+// "Model registered: timezones".
+interface RegistryState {
+  models: Map<string, typeof BaseModel>
+  initialized: boolean
+  pendingExtensions: Map<string, ModelExtension[]>
+  appliedExtensions: Map<string, ModelExtension[]>
+}
+const REGISTRY_KEY = Symbol.for('@buildlish/core.ModelRegistry')
+type GlobalWithRegistry = typeof globalThis & { [REGISTRY_KEY]?: RegistryState }
+const __g = globalThis as GlobalWithRegistry
+const __state: RegistryState =
+  __g[REGISTRY_KEY] ?? (__g[REGISTRY_KEY] = {
+    models: new Map(),
+    initialized: false,
+    pendingExtensions: new Map(),
+    appliedExtensions: new Map(),
+  })
+
 export class ModelRegistry {
-  private static models = new Map<string, typeof BaseModel>()
-  private static initialized = false
-  private static pendingExtensions = new Map<string, ModelExtension[]>()
-  private static appliedExtensions = new Map<string, ModelExtension[]>()
+  // Static accessors proxy to the global state so duplicate class
+  // objects (loaded via different ESM URLs) still operate on one map.
+  private static get models(): Map<string, typeof BaseModel> { return __state.models }
+  private static get initialized(): boolean { return __state.initialized }
+  private static set initialized(v: boolean) { __state.initialized = v }
+  private static get pendingExtensions(): Map<string, ModelExtension[]> { return __state.pendingExtensions }
+  private static get appliedExtensions(): Map<string, ModelExtension[]> { return __state.appliedExtensions }
 
   static register(name: string, model: typeof BaseModel) {
     this.models.set(name, model)

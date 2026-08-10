@@ -3,8 +3,11 @@
  * Converts TipTap JSON → pdfmake document definition → PDF buffer.
  */
 
-// pdfmake v0.3.x: singleton instance with setFonts/createPdf/getBuffer API
-const pdfmake: any = require('pdfmake')
+// pdfmake v0.3.x: singleton instance with setFonts/createPdf/getBuffer API.
+// Loaded via createRequire because pdfmake ships CJS only and the package
+// surface relies on a side-effect singleton (no clean ESM default).
+import { createRequire as __createRequire } from 'module'
+const pdfmake: any = __createRequire(import.meta.url)('pdfmake')
 import type { TDocumentDefinitions, Content } from 'pdfmake/interfaces'
 import type { TipTapDocumentDefinition } from '../tiptap-document-types'
 import type { DocumentContext } from '../document-types'

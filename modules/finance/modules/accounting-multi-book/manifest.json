@@ -1,19 +1,25 @@
 {
   "name": "Multi-Book Accounting",
-  "code": "accounting-multi-book",
+  "code": "@accounting-multi-book",
   "version": "1.0.0",
   "description": "Parallel ledgers — IFRS, US GAAP, local GAAP, tax book, management book — posted from the same business event with per-book accounting policies (revenue timing, depreciation method, lease classification). Rivals NetSuite Multi-Book and SAP Parallel Ledger.",
   "category": "Finance",
   "system": false,
   "moduleClass": "AccountingMultiBookModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "accounting"],
+  "dependencies": [
+    "base",
+    "accounting"
+  ],
   "models": [
     "acc_accounting_books",
     "acc_book_mappings",
     "acc_book_policies",
     "acc_dual_postings",
     "acc_book_close_runs"
+  ],
+  "data": [
+    "data/accounting_books.ts"
   ],
   "menus_app": "finance"
 }

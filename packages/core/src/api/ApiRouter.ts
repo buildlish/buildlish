@@ -123,7 +123,11 @@ export class ApiRouter {
       )
       apiInfo.routes.push(`GET ${endpoint}`)
 
-      // GET /api/v1/modelname/schema — Model field definitions (for report designer binding)
+      // GET /api/v1/modelname/schema — Model field definitions. Now
+      // includes enum values, reference table, length, default, AI
+      // metadata, and computed/virtual flags so clients (report
+      // designer, AI dashboard auto-builder) can make smart layout
+      // decisions without a second round-trip.
       app.get(
         `${endpoint}/schema`,
         ...authMiddleware,
@@ -131,14 +135,31 @@ export class ApiRouter {
           const schema = modelClass.schema || {}
           const fields: Record<string, any> = {}
           for (const [name, def] of Object.entries(schema)) {
+            const d = def as any
             fields[name] = {
-              type: (def as any).type,
-              string: (def as any).string || name,
-              required: !!(def as any).required,
-              relation: (def as any).relation,
+              type: d.type,
+              string: d.string || name,
+              required: !!d.required,
+              unique: !!d.unique,
+              primary: !!d.primary,
+              relation: d.relation,
+              reference: d.reference,        // { table, field, onDelete }
+              enum: d.enum,                  // string[]
+              selection: d.selection,        // [value, label][]
+              length: d.length,
+              default: d.default,
+              translate: !!d.translate,
+              computed: !!d.compute || !!d.virtual,
+              ai: d.ai,                      // { description, role, examples, danger }
             }
           }
-          res.json({ model: modelName, fields })
+          res.json({
+            model: modelName,
+            // Top-level AI metadata + display hints for the model itself.
+            ai: (modelClass as any).ai,
+            nameField: ((modelClass as any).ai?.nameField) || 'name',
+            fields,
+          })
         })
       )
       apiInfo.routes.push(`GET ${endpoint}/schema`)

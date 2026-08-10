@@ -170,4 +170,48 @@ export class Document extends BaseModel {
     { columns: ['aliasOfDocumentId'] },
     { columns: ['inboxItemId'] },
   ]
+
+  // ─── Server actions ─────────────────────────────────────────────
+
+  /**
+   * Manually re-run the extraction worker for one or more documents.
+   * Useful when a DocumentType's extractionTemplate has changed and
+   * existing rows need re-parsing.
+   */
+  static async actionReextract(ids: string[]) {
+    const { runExtractionForDocument } = await import('../src/extraction')
+    let ok = 0, failed = 0
+    for (const id of ids) {
+      try { await runExtractionForDocument(id); ok++ }
+      catch { failed++ }
+    }
+    return {
+      effect: 'notification' as const,
+      type: failed === 0 ? 'success' : 'warning',
+      title: 'Re-extraction complete',
+      message: `Re-extracted ${ok} / ${ids.length} document${ids.length === 1 ? '' : 's'}${failed ? ` — ${failed} failed` : ''}.`,
+    }
+  }
+
+  /**
+   * Re-run target-mapping fan-out without re-extracting. Picks up newly
+   * added DocumentTargetMapping rows for documents that already have
+   * extracted field values.
+   */
+  static async actionApplyTargetMappings(ids: string[]) {
+    const { applyTargetMappings } = await import('../src/targetMapping')
+    let applied = 0, staged = 0, skipped = 0, failed = 0
+    for (const id of ids) {
+      try {
+        const r = await applyTargetMappings(id, { trigger: 'manual' })
+        applied += r.applied; staged += r.staged; skipped += r.skipped; failed += r.failed
+      } catch { failed++ }
+    }
+    return {
+      effect: 'notification' as const,
+      type: failed > 0 ? 'warning' : (applied + staged > 0 ? 'success' : 'info'),
+      title: 'Target mapping fan-out',
+      message: `Applied ${applied}, staged ${staged}, skipped ${skipped}${failed ? `, failed ${failed}` : ''}.`,
+    }
+  }
 }

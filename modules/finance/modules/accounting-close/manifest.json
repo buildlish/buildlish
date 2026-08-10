@@ -17,5 +17,8 @@
     "acc_close_tasks",
     "acc_close_exceptions"
   ],
+  "data": [
+    "data/close_task_templates.ts"
+  ],
   "menus_app": "accounting"
 }

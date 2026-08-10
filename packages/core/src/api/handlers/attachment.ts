@@ -158,7 +158,7 @@ export async function handleAttachmentUpload(req: Request, res: Response) {
  * Mounted in place of the global apiAuthenticate so signed-URL requests
  * aren't rejected before the handler runs.
  */
-export function attachmentDownloadAuth(req: Request, res: Response, next: any) {
+export async function attachmentDownloadAuth(req: Request, res: Response, next: any) {
   const id = req.params.id as string;
   if (
     MediaUrlSigner.verifyDownloadUrl(
@@ -169,9 +169,9 @@ export function attachmentDownloadAuth(req: Request, res: Response, next: any) {
   ) {
     return next();
   }
-  // Lazy-import to avoid a circular dep between this handler and the
-  // middleware module.
-  const { apiAuthenticate } = require("../middleware/apiAuth");
+  // Lazy dynamic import to avoid a circular dep between this handler
+  // and the middleware module.
+  const { apiAuthenticate } = await import("../middleware/apiAuth.js");
   return apiAuthenticate(req, res, next);
 }
 

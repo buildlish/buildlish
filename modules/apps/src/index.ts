@@ -1,76 +1,28 @@
-import { ModuleModel } from '@buildlish/module-base'
 import { registerRoutes } from './routes'
 import type { Express } from '@buildlish/core'
 
+/**
+ * Apps module — Odoo-style install/uninstall surface.
+ *
+ * `AppsModule.initialize()` is intentionally a no-op. Every `modules`
+ * row is owned by `ModuleLoader.syncModulesToDatabase` (which reads
+ * each discovered manifest and upserts the row), and every status
+ * flip is owned by `installModule()` / `uninstallModule()` /
+ * `upgradeModule()`. We used to hand-seed base/web/apps rows here
+ * and hardcode `status: 'installed'` for them — pure legacy that
+ * duplicated the manifest sync and drifted from it. Removed.
+ *
+ * The apps module's actual job is mounting the install API routes
+ * (`registerRoutes(app)` below) and exposing the ModuleManager UI
+ * via its `components/pages/apps_browser.tsx` page.
+ */
 export class AppsModule {
   static async initialize(): Promise<void> {
-    // ModuleModel is now registered by the base module
-    // Just seed initial module data
-    await this.seedData()
+    // Nothing to seed — the manifest-driven sync owns the modules table.
   }
 
-  static async seedData(): Promise<void> {
-    await this.seedModules()
-  }
-
-  private static async seedModules(): Promise<void> {
-    const modules = [
-      {
-        name: 'Base',
-        code: 'base',
-        description: 'Core foundation module providing basic models and functionality',
-        version: '1.0.0',
-        type: 'system',
-        status: 'installed',
-        isActive: true,
-        isSystem: true,
-        path: '/modules/base',
-        dependencies: [],
-        author: 'Buildlish',
-        category: 'Foundation'
-      },
-      {
-        name: 'Web Interface',
-        code: 'web',
-        description: 'Web interface module providing React components and UI',
-        version: '1.0.0',
-        type: 'system',
-        status: 'installed',
-        isActive: true,
-        isSystem: true,
-        path: '/modules/web',
-        dependencies: ['base'],
-        author: 'Buildlish',
-        category: 'Interface'
-      },
-      {
-        name: 'Apps Manager',
-        code: 'apps',
-        description: 'Module management system for installing and managing applications',
-        version: '1.0.0',
-        type: 'system',
-        status: 'installed',
-        isActive: true,
-        isSystem: true,
-        path: '/modules/apps',
-        dependencies: ['base', 'web'],
-        author: 'Buildlish',
-        category: 'Management'
-      }
-    ]
-
-    for (const moduleData of modules) {
-      try {
-        const existingModule = await ModuleModel.findOne({ code: moduleData.code })
-        if (!existingModule) {
-          await ModuleModel.create(moduleData)
-        }
-      } catch (error: any) {
-        // Duplicate key — module already seeded (e.g. tenant_id mismatch on old rows)
-        if (error.code === '23505') continue
-        console.error(`Failed to seed module ${moduleData.code}:`, error)
-      }
-    }
+  static async generateApis(app: Express): Promise<void> {
+    registerRoutes(app)
   }
 }
 
@@ -78,5 +30,6 @@ export function initializeAppsModule(app: Express): void {
   registerRoutes(app)
 }
 
-// Re-export from base for backwards compatibility
+// Re-export from base so older callers using
+// `@buildlish/module-apps` for the ModuleModel keep working.
 export { ModuleModel } from '@buildlish/module-base'

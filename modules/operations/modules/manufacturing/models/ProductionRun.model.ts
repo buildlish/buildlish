@@ -109,7 +109,7 @@ export class ProductionRun extends BaseModel {
     aiPredictedCompletionAt: { type: 'datetime' },
 
     // ─── Multi-dim (denorm to GL) ───────────────────────────────────
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     projectId: { type: 'uuid', reference: { table: 'projects', field: 'id', onDelete: 'SET NULL' } },
     analyticAccountId: { type: 'uuid', reference: { table: 'acc_analytic_accounts', field: 'id', onDelete: 'SET NULL' } },
 

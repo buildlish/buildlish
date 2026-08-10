@@ -18,11 +18,18 @@ class DatabaseConnection {
       return
     }
 
+    // `DATABASE_CONN_TIMEOUT_MS` overrides the pool-acquire timeout.
+    // Default: 30s in dev / on Supabase (absorbs boot-burst from many
+    // modules seeding in parallel), explicit env value otherwise.
+    const connTimeoutEnv = parseInt(process.env.DATABASE_CONN_TIMEOUT_MS || '', 10)
+    const connTimeout = Number.isFinite(connTimeoutEnv) && connTimeoutEnv > 0
+      ? connTimeoutEnv
+      : (config.isSupabase() ? 10000 : 30000)
     const poolConfig: PoolConfig = {
       connectionString: databaseUrl,
       max: config.get('DATABASE_POOL_SIZE') || 20,
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: config.isSupabase() ? 10000 : 2000,
+      connectionTimeoutMillis: connTimeout,
     }
 
     // Supabase (and most hosted PG providers) require SSL

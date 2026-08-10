@@ -19,7 +19,7 @@ import helmet from 'helmet'
 import morgan from 'morgan'
 import compression from 'compression'
 import { authRoutes, databaseRoutes, oauth2Routes, tenantRoutes, surfacesRoutes, versionsRoutes } from '@buildlish/module-base'
-import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, metricsMiddleware, metricsEndpoint, extractTraceContext, initWebRtcSignaling, mountSoapServer, createGrpcServer, mountJsonRpcServer } from '@buildlish/core'
+import { logger, config, websocketService, ModuleLoader, ModuleValidationEngine, requestContextMiddleware, httpMetricsMiddleware, getMetrics, BusinessMetrics, extractTraceContext, initWebRtcSignaling, mountSoapServer, createGrpcServer, mountJsonRpcServer, eventBus } from '@buildlish/core'
 
 const app = express()
 const preferredPort = parseInt(config.get('PORT') || '3000')
@@ -81,9 +81,19 @@ app.use((req, _res, next) => {
 // Request context (correlation IDs for all logs)
 app.use(requestContextMiddleware('gateway'))
 
-// Metrics collection (Prometheus-compatible)
-app.use(metricsMiddleware())
-app.get('/metrics', metricsEndpoint)
+// Metrics collection (Prometheus — prom-client registry): per-route HTTP
+// histograms, default Node runtime metrics (GC, event-loop lag, heap), and
+// Buildlish business telemetry (apps built, build latency, LLM tokens/cost).
+BusinessMetrics.init()
+app.use(httpMetricsMiddleware())
+app.get('/metrics', async (_req, res) => {
+  try {
+    res.set('Content-Type', 'text/plain; version=0.0.4; charset=utf-8')
+    res.send(await getMetrics().getMetrics())
+  } catch (err: any) {
+    res.status(500).send(`# metrics error: ${err?.message}`)
+  }
+})
 
 // Logging and compression
 app.use(morgan('combined'))
@@ -321,6 +331,11 @@ async function startServer() {
     app.post('/api/admin/reload', apiAuthenticate, async (_req: any, res: any) => {
       try {
         const result = await loader.reloadModules(app)
+        // Notify the views router (and any other listener) so caches
+        // tied to the old module state get flushed immediately —
+        // otherwise the freshly-seeded rows stay invisible to the API
+        // until the view cache TTL expires.
+        eventBus.emit('modules:reloaded', result)
         res.json({ success: true, data: result })
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message })
@@ -331,6 +346,7 @@ async function startServer() {
     app.post('/api/admin/modules/:code/upgrade', apiAuthenticate, async (req: any, res: any) => {
       try {
         const result = await loader.upgradeModule(req.params.code, app)
+        eventBus.emit('module:upgraded', { code: req.params.code, result })
         res.json(result)
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message })
@@ -341,6 +357,7 @@ async function startServer() {
     app.post('/api/admin/modules/:code/install', apiAuthenticate, async (req: any, res: any) => {
       try {
         const result = await loader.installModule(req.params.code, app)
+        eventBus.emit('module:installed', { code: req.params.code, result })
         res.json(result)
       } catch (error: any) {
         res.status(500).json({ success: false, error: error.message })

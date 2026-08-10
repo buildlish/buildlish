@@ -1,13 +1,18 @@
 {
-  "name": "Employee Lifecycle",
+  "name": "Lifecycle",
   "code": "lifecycle",
   "version": "1.0.0",
   "description": "First-class employee lifecycle events — promotions, transfers, grievances, appointment letters, and full-and-final settlements on exit. Plus a polymorphic change-event ledger that captures every mutation to an employee record (improving on ERPNext's per-doctype property_history tables).",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "LifecycleModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees"
+  ],
   "models": [
     "hr_employee_change_events",
     "hr_employee_promotions",
@@ -17,5 +22,12 @@
     "hr_appointment_letters",
     "hr_full_and_final_statements",
     "hr_full_and_final_lines"
-  ]
+  ],
+  "app": {
+    "icon": "git-branch",
+    "color": "#a855f7",
+    "sequence": 120,
+    "category": "Human Resources",
+    "description": "Promotions, transfers, grievances, appointment letters, F&F"
+  }
 }

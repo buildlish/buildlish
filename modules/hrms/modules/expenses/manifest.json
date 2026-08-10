@@ -5,13 +5,25 @@
   "description": "Employee expense management — category catalog, per-category policy rules, expense reports with line items, multi-level approval, and reimbursement tracking through payroll or bank transfer.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "ExpensesModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "hrms.employees"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "hrms.employees"
+  ],
   "models": [
     "hr_expense_categories",
     "hr_expense_policies",
     "hr_expense_reports",
     "hr_expense_lines"
-  ]
+  ],
+  "app": {
+    "icon": "receipt",
+    "color": "#84cc16",
+    "sequence": 450,
+    "category": "Human Resources",
+    "description": "Expense categories, policies, reports, line items, reimbursements"
+  }
 }

@@ -6,8 +6,17 @@
   "author": "Buildlish",
   "category": "Management",
   "system": true,
+  "application": true,
   "loadOrder": "first",
   "moduleClass": "AppsModule",
   "entryPoint": "./src/index.ts",
-  "dependencies": ["base"]
+  "dependencies": ["base"],
+  "app": {
+    "name": "Apps",
+    "description": "Browse, install, and uninstall application modules.",
+    "icon": "layout-grid",
+    "color": "#4f46e5",
+    "category": "Management",
+    "sequence": 5
+  }
 }

@@ -5,9 +5,15 @@
   "description": "Salary components, salary structures, payroll runs, payslips. Formula-driven payslip computation with per-employee structure assignment via EmploymentContract.",
   "category": "Human Resources",
   "system": false,
+  "application": true,
   "moduleClass": "PayrollModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "hrms.employees", "hrms.leaves", "hrms.attendance"],
+  "dependencies": [
+    "base",
+    "hrms.employees",
+    "hrms.leaves",
+    "hrms.attendance"
+  ],
   "models": [
     "hr_salary_components",
     "hr_salary_structures",
@@ -26,5 +32,12 @@
     "data/salary_components.ts",
     "data/gratuity_rules.ts",
     "data/income_tax_slabs.ts"
-  ]
+  ],
+  "app": {
+    "icon": "wallet",
+    "color": "#059669",
+    "sequence": 420,
+    "category": "Human Resources",
+    "description": "Salary components, structures, payroll runs, payslips, gratuity"
+  }
 }

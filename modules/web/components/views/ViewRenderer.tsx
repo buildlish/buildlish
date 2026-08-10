@@ -9,7 +9,7 @@ import { getQuickFilterDomain } from '@/lib/searchApi'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar, ClipboardList, GitBranch, GanttChart, Activity, Table2, Image, BarChart3, MapPin, Search, Pencil } from 'lucide-react'
+import { AlertCircle, AlertTriangle, List, Columns3, LayoutGrid, Calendar, ClipboardList, GitBranch, GanttChart, Activity, Table2, Image, BarChart3, MapPin, Search, Pencil, Sparkles, Grid3x3, Network, Palette } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n'
 import { getPage } from '@/lib/pageRegistry'
 import { useModelViews } from '@/hooks/useModelQuery'
@@ -43,7 +43,11 @@ const VIEW_TYPE_ICONS: Record<string, React.ReactNode> = {
   list: <List className="h-4 w-4" />,
   kanban: <Columns3 className="h-4 w-4" />,
   calendar: <Calendar className="h-4 w-4" />,
+  // `dashboard` and `insights` share the same component but are two
+  // distinct surfaces — dashboard is manual composition (grid icon),
+  // insights is AI-powered (sparkles).
   dashboard: <LayoutGrid className="h-4 w-4" />,
+  insights: <Sparkles className="h-4 w-4" />,
   report: <ClipboardList className="h-4 w-4" />,
   tree: <GitBranch className="h-4 w-4" />,
   gantt: <GanttChart className="h-4 w-4" />,
@@ -53,6 +57,9 @@ const VIEW_TYPE_ICONS: Record<string, React.ReactNode> = {
   graph: <BarChart3 className="h-4 w-4" />,
   map: <MapPin className="h-4 w-4" />,
   search: <Search className="h-4 w-4" />,
+  spreadsheet: <Grid3x3 className="h-4 w-4" />,
+  mindmap: <Network className="h-4 w-4" />,
+  whiteboard: <Palette className="h-4 w-4" />,
 }
 
 export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, viewId: _viewId, token }) => {
@@ -63,7 +70,10 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     list: t('base.view.list'),
     kanban: t('base.view.kanban'),
     calendar: t('base.view.calendar'),
-    dashboard: t('base.view.dashboard'),
+    // Two distinct surfaces: Dashboard (manual composition) and
+    // Insights (AI-powered auto-build with insights panel).
+    dashboard: t('base.view.dashboard') || 'Dashboard',
+    insights: t('base.view.insights') || 'Insights',
     report: t('base.view.report') || 'Report',
     tree: t('base.view.tree') || 'Tree',
     gantt: t('base.view.gantt') || 'Gantt',
@@ -73,6 +83,9 @@ export const ViewRenderer: React.FC<ViewRendererProps> = ({ model, viewType, vie
     graph: t('base.view.graph') || 'Graph',
     map: t('base.view.map') || 'Map',
     search: t('base.view.search') || 'Search',
+    spreadsheet: t('base.view.spreadsheet') || 'Spreadsheet',
+    mindmap: t('base.view.mindmap') || 'Mindmap',
+    whiteboard: t('base.view.whiteboard') || 'Whiteboard',
   }
 
   // Fetch all views for this model via react-query (cached, deduplicated)

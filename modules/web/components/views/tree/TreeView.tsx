@@ -10,6 +10,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '../shared/EmptyState'
 import {
   Dialog,
   DialogContent,
@@ -744,9 +745,17 @@ export const TreeView: React.FC<TreeViewProps> = ({
                     fieldEntries.length +
                     (definition.edit !== false || definition.delete !== false ? 1 : 0)
                   }
-                  className="h-32 text-center text-muted-foreground text-sm"
+                  className="p-0"
                 >
-                  {t('base.msg.no_data')}
+                  <EmptyState
+                    type={searchParams?.search?.trim() ? 'no_filter' : 'no_data'}
+                    className="py-12"
+                    action={!searchParams?.search?.trim() && definition.create !== false ? {
+                      label: t('base.action.create'),
+                      onClick: () => openCreateDialog(),
+                      icon: <Plus className="h-4 w-4" />,
+                    } : undefined}
+                  />
                 </TableCell>
               </TableRow>
             ) : (

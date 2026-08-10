@@ -1,0 +1,24 @@
+{
+  "name": "Rental Pricing",
+  "code": "rental_pricing",
+  "version": "0.1.0",
+  "description": "Rate cards (daily / weekly / monthly), seasons, discounts, surge.",
+  "category": "Ueeda",
+  "domain": "rental",
+  "system": false,
+  "moduleClass": "UeedaRentalPricingModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "tag",
+    "color": "#f59e0b",
+    "sequence": 340,
+    "category": "Ueeda",
+    "description": "Rate cards (daily / weekly / monthly), seasons, discounts, surge."
+  },
+  "data": []
+}

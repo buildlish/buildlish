@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { format, parseISO } from 'date-fns'
-import { Calendar as CalendarIcon, X } from 'lucide-react'
+import { Calendar as CalendarIcon, X, Filter } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -18,26 +18,28 @@ interface DashboardFiltersProps {
 
 export const DashboardFilters: React.FC<DashboardFiltersProps> = ({ filters, values, onChange }) => {
   const { t } = useTranslation()
-  const hasActiveFilters = Object.keys(values).length > 0
+  const activeCount = Object.values(values).filter(v => v !== null && v !== undefined && v !== '').length
 
   return (
-    <div className="flex items-center gap-3 flex-wrap">
+    <div className="rounded-lg border bg-muted/20 px-3 py-2 flex items-center gap-3 flex-wrap">
+      <Filter className="h-4 w-4 text-muted-foreground" />
       {filters.map(filter => (
         <div key={filter.field} className="flex items-center gap-1.5">
           <span className="text-sm text-muted-foreground whitespace-nowrap">{t(filter.label)}:</span>
           <FilterInput filter={filter} value={values[filter.field]} onChange={onChange} t={t} />
         </div>
       ))}
-      {hasActiveFilters && (
+      {activeCount > 0 && (
         <Button
           variant="ghost"
           size="sm"
-          className="h-8 px-2 text-muted-foreground"
+          className="h-8 px-2 ms-auto text-muted-foreground"
           onClick={() => {
             for (const f of filters) onChange(f.field, null)
           }}
         >
           <X className="h-3.5 w-3.5 me-1" /> {t('base.filter.clear')}
+          <span className="ms-1.5 rounded-full bg-muted px-1.5 py-0.5 text-xs">{activeCount}</span>
         </Button>
       )}
     </div>

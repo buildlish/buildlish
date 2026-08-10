@@ -11,7 +11,8 @@
     "base",
     "contacts",
     "accounting",
-    "accounting-assets"
+    "accounting-assets",
+    "hrms.employees"
   ],
   "models": [
     "acc_leases",

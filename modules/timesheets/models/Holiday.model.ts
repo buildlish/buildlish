@@ -31,7 +31,7 @@ export class Holiday extends BaseModel {
     countryCode: { type: 'string', length: 2 },
     countryId:   { type: 'uuid', reference: { table: 'countries', field: 'id', onDelete: 'CASCADE' } },
     branchId:    { type: 'uuid', reference: { table: 'branches', field: 'id', onDelete: 'CASCADE' } },
-    departmentId:{ type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'CASCADE' } },
+    departmentId:{ type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'CASCADE' } },
 
     // ── Behavior ──
     isHalfDay:    { type: 'boolean', default: false },

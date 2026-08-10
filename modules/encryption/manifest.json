@@ -1,0 +1,15 @@
+{
+  "name": "Field Encryption",
+  "code": "encryption",
+  "version": "1.0.0",
+  "description": "Per-tenant envelope encryption for PII fields (SSNs, bank accounts, government IDs, etc.). DEK-per-tenant wrapped by a process-level KEK from env; transparent encrypt-on-write / decrypt-on-read for any model that opts a field in. Key rotation, search by deterministic hash, and an audit-friendly read trail.",
+  "author": "Buildlish",
+  "category": "Foundation",
+  "system": true,
+  "application": false,
+  "loadOrder": "first",
+  "moduleClass": "EncryptionModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base"],
+  "models": ["tenant_encryption_keys"]
+}

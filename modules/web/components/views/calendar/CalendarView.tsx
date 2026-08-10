@@ -397,7 +397,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   // ---- Render ----
 
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col relative">
       <DnDCalendar
         localizer={localizer}
         events={events}
@@ -425,6 +425,20 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           toolbar: CustomToolbar as any,
         }}
       />
+
+      {/* Subtle floating empty-state banner over the calendar grid.
+       *  We keep the grid interactive (date navigation, slot
+       *  click-to-create) and just hint that the current view has no
+       *  records — matches the Map view's overlay pattern. */}
+      {!loading && events.length === 0 && (
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-10">
+          <div className="bg-background/90 backdrop-blur-sm rounded-lg border px-4 py-2 shadow-sm">
+            <p className="text-sm text-muted-foreground text-center">
+              {t('base.calendar.no_events_period') || 'No events in this period — click a slot to create one'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Quick-create dialog */}
       <Dialog open={quickCreateOpen} onOpenChange={setQuickCreateOpen}>

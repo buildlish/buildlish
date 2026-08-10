@@ -2,7 +2,7 @@ export const deliveryViews = [
   {
     id: 'webhook_delivery.list',
     name: 'Webhook Deliveries',
-    model: 'WebhookDelivery',
+    model: 'WebhookEventDelivery',
     type: 'list',
     module: 'webhook',
     is_default: true,
@@ -10,7 +10,7 @@ export const deliveryViews = [
       id: 'webhook_delivery.list',
       name: 'Webhook Deliveries',
       type: 'list',
-      model: 'WebhookDelivery',
+      model: 'WebhookEventDelivery',
       search: true,
       create: false,
       edit: false,
@@ -37,7 +37,7 @@ export const deliveryViews = [
   {
     id: 'webhook_delivery.form',
     name: 'Delivery Detail',
-    model: 'WebhookDelivery',
+    model: 'WebhookEventDelivery',
     type: 'form',
     module: 'webhook',
     is_default: true,
@@ -45,7 +45,7 @@ export const deliveryViews = [
       id: 'webhook_delivery.form',
       name: 'Delivery Detail',
       type: 'form',
-      model: 'WebhookDelivery',
+      model: 'WebhookEventDelivery',
       edit: false,
       fields: {
         deliveredAt: { type: 'datetime', string: 'Delivered' },

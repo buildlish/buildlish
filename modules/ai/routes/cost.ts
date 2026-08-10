@@ -1,7 +1,5 @@
-import type { Request, Response, Router as RouterType } from '@buildlish/core'
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { Router } = require('express') as { Router: () => RouterType }
-import { db } from '@buildlish/core'
+import type { Request, Response, RouterType } from '@buildlish/core'
+import { Router, db } from '@buildlish/core'
 
 /**
  * Cost dashboard endpoints.

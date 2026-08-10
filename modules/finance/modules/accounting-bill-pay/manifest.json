@@ -1,13 +1,17 @@
 {
   "name": "Bill Pay",
-  "code": "accounting-bill-pay",
+  "code": "@accounting-bill-pay",
   "version": "1.0.0",
   "description": "Vendor payment automation: scheduled disbursements, batch payment runs, vendor bank vault, bank file export (SEPA pain.001, ACH NACHA, SWIFT MT103, BACS, EFT), approval-gated release, and 2-way confirmation against bank statements. Replaces Bill.com / Tipalti / SAP Ariba payment runs.",
   "category": "Finance",
   "system": false,
   "moduleClass": "AccountingBillPayModule",
   "entryPoint": "./index.ts",
-  "dependencies": ["base", "contacts", "accounting"],
+  "dependencies": [
+    "base",
+    "contacts",
+    "accounting"
+  ],
   "models": [
     "acc_vendor_bank_relationships",
     "acc_payment_runs",

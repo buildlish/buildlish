@@ -1,0 +1,17 @@
+{
+  "name": "Gift Cards",
+  "code": "commerce.gift_cards",
+  "version": "1.0.0",
+  "description": "Gift-card balance + redemption. Cards are first-class records with a remaining balance; redemption applies amount to a cart's totalAmount as a virtual payment line. Cards can be physical or digital, single-use or recurring.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "GiftCardsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "commerce.cart"],
+  "models": [
+    "commerce_gift_cards",
+    "commerce_gift_card_redemptions"
+  ]
+}

@@ -10,7 +10,7 @@
   "moduleClass": "MailModule",
   "entryPoint": "./index.ts",
   "dependencies": ["notification"],
-  "models": ["mail_channels", "mail_channel_members", "mail_messages", "mail_followers"],
+  "models": ["mail_channels", "mail_channel_members", "mail_messages", "mail_followers", "record_favourites", "record_shares"],
   "app": {
     "name": "Discuss",
     "icon": "message-circle",

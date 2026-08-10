@@ -1,0 +1,31 @@
+{
+  "name": "GDPR & Privacy",
+  "code": "gdpr",
+  "version": "1.0.0",
+  "description": "Privacy & data-subject compliance: DSAR queue (access/export/delete/rectify/portability/restriction), data-map registry of where PII lives, processor inventory, breach log, DPIA records, consent ledger (extends marketing_consent_logs), retention rules. Covers GDPR / UK GDPR / CCPA / KSA PDPL / UAE PDPL / India DPDP / LGPD.",
+  "category": "Compliance",
+  "system": false,
+  "application": true,
+  "moduleClass": "GdprModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "shield-check",
+    "color": "#0891B2",
+    "sequence": 54,
+    "category": "Compliance",
+    "description": "DSARs, data map, consent ledger, breach log, retention"
+  },
+  "models": [
+    "gdpr_data_subject_requests",
+    "gdpr_data_map_entries",
+    "gdpr_data_processors",
+    "gdpr_consent_records",
+    "gdpr_retention_rules",
+    "gdpr_breach_logs",
+    "gdpr_dpia_records"
+  ]
+}

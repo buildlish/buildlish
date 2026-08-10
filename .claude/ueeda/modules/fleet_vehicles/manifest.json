@@ -1,0 +1,25 @@
+{
+  "name": "Fleet Vehicles",
+  "code": "fleet_vehicles",
+  "version": "0.1.0",
+  "description": "The Vehicle entity — VIN, plate, status, lifecycle, location, ownership.",
+  "category": "Ueeda",
+  "domain": "fleet",
+  "system": false,
+  "moduleClass": "UeedaFleetVehiclesModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "products",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "car",
+    "color": "#0ea5e9",
+    "sequence": 100,
+    "category": "Ueeda",
+    "description": "The Vehicle entity — VIN, plate, status, lifecycle, location, ownership."
+  },
+  "data": []
+}

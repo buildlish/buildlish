@@ -1,0 +1,24 @@
+{
+  "name": "Rental Allocation",
+  "code": "rental_allocation",
+  "version": "0.1.0",
+  "description": "Vehicle ↔ contract matching engine; swap logic.",
+  "category": "Ueeda",
+  "domain": "rental",
+  "system": false,
+  "moduleClass": "UeedaRentalAllocationModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "ueeda"
+  ],
+  "models": [],
+  "app": {
+    "icon": "shuffle",
+    "color": "#f59e0b",
+    "sequence": 330,
+    "category": "Ueeda",
+    "description": "Vehicle ↔ contract matching engine; swap logic."
+  },
+  "data": []
+}

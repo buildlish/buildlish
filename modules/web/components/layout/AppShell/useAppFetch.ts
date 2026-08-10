@@ -25,15 +25,11 @@ export function useAppFetch(token: string): void {
 
     const fetchApps = (retries = 8) => {
       if (cancelled) return
-      const domain = encodeURIComponent(
-        JSON.stringify([
-          ['status', '=', 'installed'],
-          ['isActive', '=', true],
-          ['application', '=', true],
-          ['hidden', '=', false],
-        ]),
-      )
-      fetch(`/api/v1/modules?limit=100&domain=${domain}`, {
+      // `/api/modules/launcher` returns only installed+application apps
+      // that own at least one menu, so ghost apps (sub-modules that
+      // inherit into a parent, or pure-API modules accidentally flagged
+      // application:true) never reach the launcher.
+      fetch(`/api/modules/launcher`, {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',

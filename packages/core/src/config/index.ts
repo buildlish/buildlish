@@ -1,10 +1,11 @@
 import { z } from "zod";
 import dotenv from "dotenv";
 import path from "path";
+import { existsSync } from "fs";
 
 // Load .env from project root - find root by looking for package.json
 let currentDir = process.cwd();
-while (!require("fs").existsSync(path.join(currentDir, "turbo.json"))) {
+while (!existsSync(path.join(currentDir, "turbo.json"))) {
   const parentDir = path.dirname(currentDir);
   if (parentDir === currentDir) break; // reached filesystem root
   currentDir = parentDir;

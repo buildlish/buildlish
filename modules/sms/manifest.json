@@ -1,0 +1,31 @@
+{
+  "name": "SMS Gateway",
+  "code": "sms",
+  "version": "1.0.0",
+  "description": "Provider-abstracted SMS / WhatsApp / RCS / voice gateway. Pool of owned numbers, multi-provider failover (Twilio, MessageBird, Unifonic-KSA, Vonage, AWS SNS, WhatsApp Cloud), per-message tracking with carrier delivery receipts, opt-out compliance (STOP keywords, DNC lists), inbound webhook routing, template management. Used by livechat, marketing, helpdesk, membership, rental, collections.",
+  "category": "Communication",
+  "system": true,
+  "application": true,
+  "moduleClass": "SmsModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "smartphone",
+    "color": "#16A34A",
+    "sequence": 55,
+    "category": "Communication",
+    "description": "SMS, WhatsApp, RCS, voice — provider-abstracted"
+  },
+  "models": [
+    "sms_providers",
+    "sms_numbers",
+    "sms_templates",
+    "sms_conversations",
+    "sms_messages",
+    "sms_delivery_receipts",
+    "sms_opt_outs"
+  ]
+}

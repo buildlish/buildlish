@@ -1,0 +1,8 @@
+{
+  "name": "@buildlish/module-hrms-assets",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "dependencies": { "@buildlish/core": "workspace:*" }
+}

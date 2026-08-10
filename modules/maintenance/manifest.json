@@ -1,0 +1,31 @@
+{
+  "name": "Maintenance",
+  "code": "maintenance",
+  "version": "1.0.0",
+  "description": "Equipment & asset maintenance (CMMS): preventive plans, corrective work orders, meter readings, condition monitoring, parts consumption, downtime tracking, technician dispatch, MTBF/MTTR analytics. Covers shop floor, fleet, facilities. Replaces Fiix + UpKeep + MaintainX.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "MaintenanceModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "hrms"
+  ],
+  "app": {
+    "icon": "wrench",
+    "color": "#10B981",
+    "sequence": 47,
+    "category": "Operations",
+    "description": "CMMS — equipment maintenance, work orders, meter readings"
+  },
+  "models": [
+    "maint_equipment_categories",
+    "maint_equipment",
+    "maint_teams",
+    "maint_plans",
+    "maint_requests",
+    "maint_meter_readings",
+    "maint_parts_consumption"
+  ]
+}

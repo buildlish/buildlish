@@ -23,17 +23,32 @@ export const providerViews = [
       id: 'builderprovider.form', name: 'AI Provider', type: 'form', model: 'BuilderProvider', edit: true,
       header: {
         actions: ['test_provider', 'migrate_to_vault'],
+        smartButtons: [
+          { label: 'Vault Entry', icon: 'key-round', model: 'secrets', domain: [['code', '=', '{secretCode}']] },
+        ],
       },
       fields: {
         name: { type: 'string', string: 'Name', required: true },
         code: { type: 'string', string: 'Code', required: true },
         provider: { type: 'enum', string: 'Provider Type', required: true },
         model: { type: 'string', string: 'Model ID', required: true },
-        // Plaintext input — automatically migrated to the vault on save.
-        // After save the value is empty and `secretCode` points at the vault entry.
-        apiKey: { type: 'password', string: 'API Key (paste to set)' },
-        secretCode: { type: 'string', string: 'Vault Code', readonly: true },
-        secretScope: { type: 'enum', string: 'Vault Scope' },
+        apiKey: {
+          type: 'password',
+          string: 'API Key',
+          placeholder: 'Paste a key to set or rotate',
+          help: 'Stored in the central Secrets vault — the row only keeps a pointer. Leave empty to keep the current key.',
+        },
+        secretCode: {
+          type: 'string',
+          string: 'Vault Code',
+          readonly: true,
+          help: 'Lookup key in the Secrets vault. Auto-generated as builder.provider.<code>.api_key on first save.',
+        },
+        secretScope: {
+          type: 'enum',
+          string: 'Vault Scope',
+          help: 'Where the central vault looks for the key — system, company, user, project, or module.',
+        },
         baseUrl: { type: 'url', string: 'Base URL' },
         maxTokens: { type: 'integer', string: 'Max Tokens' },
         temperature: { type: 'decimal', string: 'Temperature' },

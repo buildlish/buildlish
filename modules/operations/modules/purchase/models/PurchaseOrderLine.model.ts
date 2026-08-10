@@ -50,7 +50,7 @@ export class PurchaseOrderLine extends BaseModel {
 
     // Analytic dims for accounting allocation
     projectId: { type: 'uuid', reference: { table: 'projects', field: 'id', onDelete: 'SET NULL' } },
-    departmentId: { type: 'uuid', reference: { table: 'departments', field: 'id', onDelete: 'SET NULL' } },
+    departmentId: { type: 'uuid', reference: { table: 'hr_departments', field: 'id', onDelete: 'SET NULL' } },
     customFields: { type: 'jsonb' },
   }
 

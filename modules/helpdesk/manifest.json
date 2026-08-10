@@ -1,0 +1,32 @@
+{
+  "name": "Helpdesk",
+  "code": "helpdesk",
+  "version": "1.0.0",
+  "description": "Universal helpdesk / ticketing: customer-facing tickets, queues with SLA policies, agent assignment, multi-channel intake (email / portal / chat / WhatsApp), public-token reply links, satisfaction surveys, knowledge-base deflection. Beats Zendesk / Freshdesk / Odoo Helpdesk with native CRM + documents integration.",
+  "category": "Operations",
+  "system": false,
+  "application": true,
+  "moduleClass": "HelpdeskModule",
+  "entryPoint": "./index.ts",
+  "dependencies": [
+    "base",
+    "contacts"
+  ],
+  "app": {
+    "icon": "life-buoy",
+    "color": "#06B6D4",
+    "sequence": 40,
+    "category": "Operations",
+    "description": "Customer support tickets with SLAs and multi-channel intake"
+  },
+  "models": [
+    "helpdesk_queues",
+    "helpdesk_sla_policies",
+    "helpdesk_tickets",
+    "helpdesk_ticket_messages",
+    "helpdesk_ticket_tags",
+    "helpdesk_ticket_satisfaction",
+    "helpdesk_ticket_links",
+    "helpdesk_canned_responses"
+  ]
+}

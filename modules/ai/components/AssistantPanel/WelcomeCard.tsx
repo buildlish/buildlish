@@ -82,25 +82,28 @@ export function WelcomeCard({ name, title, subtitle }: WelcomeCardProps) {
   const blurb = subtitle ?? 'Ask anything about your data. I run on the workflows, integrations, and tools your team has connected.'
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Hero — copy is brand-neutral by default; AssistantPanel
-          overrides via props when a tenant brand is active. */}
+          overrides via props when a tenant brand is active. Padding
+          trimmed (p-4) and mark inlined next to the greeting so the
+          card reads as a single header block rather than a tall
+          stacked banner that dominates the empty state. */}
       <div
-        className="relative overflow-hidden rounded-2xl p-5 text-white"
+        className="relative overflow-hidden rounded-2xl p-4 text-white"
         style={{ background: 'linear-gradient(135deg, #0F0B1F 0%, #261447 60%, #4C1D95 100%)' }}
       >
         <div
           aria-hidden
-          className="absolute -top-8 -right-8 h-40 w-40 rounded-full blur-3xl opacity-50"
+          className="absolute -top-8 -right-8 h-32 w-32 rounded-full blur-3xl opacity-50"
           style={{ background: YAHYA_GRADIENT }}
         />
-        <div className="relative flex items-start gap-5">
-          <div className="min-w-0">
-            <YahyaMark size={28} />
-            <h3 className="mt-3 text-lg font-semibold tracking-tight">
+        <div className="relative flex items-start gap-3">
+          <YahyaMark size={22} />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-[15px] font-semibold tracking-tight leading-snug">
               {greeting}
             </h3>
-            <p className="mt-1.5 text-[13px] text-white/70 leading-relaxed max-w-[320px]">
+            <p className="mt-1 text-[12.5px] text-white/65 leading-relaxed">
               {blurb}
             </p>
           </div>

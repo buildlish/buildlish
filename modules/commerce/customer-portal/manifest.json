@@ -1,0 +1,13 @@
+{
+  "name": "Customer Portal",
+  "code": "commerce.customer_portal",
+  "version": "1.0.0",
+  "description": "Self-serve surface for logged-in shoppers — order history, address book, return requests, gift-card balance lookup. Mounted at /store/account/* (public + cookie-authenticated). Storefront customers embed it via iframe OR build their own UI on top of the same API.",
+  "category": "Commerce",
+  "system": false,
+  "application": false,
+  "menus_app": "commerce",
+  "moduleClass": "CustomerPortalModule",
+  "entryPoint": "./index.ts",
+  "dependencies": ["base", "contacts", "commerce.cart", "commerce.returns", "commerce.gift_cards"]
+}
